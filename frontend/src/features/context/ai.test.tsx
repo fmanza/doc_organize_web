@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { callsTo, session, stubApi, USER } from '../../test/api';
 import { PROJECT, runOut } from '../../test/fixtures';
 import { renderRoute } from '../../test/render';
+import { allScopeEstimate } from './useContext';
 
 const RUN_ID = '66666666-6666-4666-8666-666666666666';
 const NO_MANIFEST = {
@@ -299,5 +300,15 @@ describe('ContextPage con IA', () => {
     await user.click(await screen.findByRole('button', { name: 'Pedir borrador' }));
 
     expect(await screen.findByText(/rechazó la clave del borrador/)).toBeInTheDocument();
+  });
+});
+
+describe('allScopeEstimate', () => {
+  it('cuenta también los sin clasificar: con «Todos los documentos» también van a la IA', () => {
+    expect(allScopeEstimate({ documents_count: 150, unclassified_count: 30 })).toEqual({
+      count: 180,
+      minutes: 60,
+    });
+    expect(allScopeEstimate({ documents_count: 1, unclassified_count: 0 })).toEqual({ count: 1, minutes: 1 });
   });
 });

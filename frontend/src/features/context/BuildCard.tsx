@@ -22,6 +22,7 @@ import {
   AI_CLASSIFY_TASK,
   buildParams,
   type ContextBuildParams,
+  allScopeEstimate,
   type ContextOut,
   DEFAULT_OUTPUT_FOLDER,
   type NotReady,
@@ -30,9 +31,6 @@ import {
 } from './useContext';
 
 type AiScope = NonNullable<ContextBuildParams['ai_scope']>;
-
-/** Segundos por documento de la clasificación con IA medidos en doc_organize 2.7.0 con un modelo local (qwen2.5:14b). */
-const ALL_SECONDS_PER_DOCUMENT = 20;
 
 /**
  * Paso 2 · Construir: con qué taxonomía se construye (y «Cambiar», que vuelve al paso 1), carpeta, umbral, sitio e IA.
@@ -171,12 +169,7 @@ export function BuildCard({
         {withAi && aiAvailable && aiScope === 'all' && (
           // doc_organize 2.7.0: una llamada por documento; con un modelo externo sale todo el corpus (D2: avisar).
           <Alert color="orange" title={t('context.ai.allTitle')}>
-            {context
-              ? t('context.ai.allCostKnown', {
-                  count: context.documents_count,
-                  minutes: Math.max(1, Math.round((context.documents_count * ALL_SECONDS_PER_DOCUMENT) / 60)),
-                })
-              : t('context.ai.allCost')}{' '}
+            {context ? t('context.ai.allCostKnown', allScopeEstimate(context)) : t('context.ai.allCost')}{' '}
             {t('context.ai.allBudget')}
           </Alert>
         )}
