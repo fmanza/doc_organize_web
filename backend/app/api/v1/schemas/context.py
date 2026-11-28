@@ -320,6 +320,10 @@ class ContextDocumentOut(_Out):
     ai_confidence: float | None = None
     ai_reasoning: str | None = None
     material_type_confidence: float | None = None
+    #: doc_organize 2.7.0: lo que propusieron las reglas en el tipo de material aunque lo sustituyera la IA
+    #: (``ai_scope="all"``). Nulo en contextos anteriores o si las reglas no asignaron tipo.
+    rules_material_type: str | None = None
+    rules_material_type_confidence: float | None = None
     # 1.6.0 (G42): por qué no se clasificó; los sin clasificar traen también sus propiedades y lo que propusieron las
     # reglas por debajo del umbral (``rules_domain``, ``rules_confidence``). Nulo en contextos anteriores.
     unclassified_reason: Literal["incomplete_artifacts", "below_threshold"] | None = None

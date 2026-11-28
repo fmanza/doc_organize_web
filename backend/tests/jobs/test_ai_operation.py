@@ -480,6 +480,65 @@ def test_ai_scope_fills_empty_tag_axes_only_when_asked(
         assert bool(doc["axes"].get("accion")) is filled
 
 
+#: Con un tipo de material que las reglas asignan (``original`` por «factura») y otro que solo la IA elige (``copia``).
+TYPED_TEMPLATE = ACTION_TEMPLATE.replace(
+    """      - slug: original
+        name: Original
+""",
+    """      - slug: original
+        name: Original
+        keywords: [factura]
+      - slug: copia
+        name: Copia
+""",
+)
+
+
+def test_ai_scope_all_replaces_the_rules_and_keeps_their_proposal(
+    run: Any, project: Project, db: Session, litellm: FakeLiteLLM, user_client: TestClient, admin: Any
+) -> None:
+    """doc_organize 2.7.0: con ``all`` la IA clasifica todos los documentos en los ejes que organizan y sustituye lo de
+    las reglas; la propuesta de las reglas en el tipo queda en ``rules_material_type``, las sustituciones se cuentan y
+    los ejes que solo etiquetan no se piden."""
+    admin_client = login_as(user_client, admin.username, ADMIN_PASSWORD)
+    assert admin_client.put("/api/v1/taxonomy-templates/tipos", json={"markdown": TYPED_TEMPLATE}).status_code == 201
+    litellm.answers["classify"] = classify_answer(
+        {"domains": ["informes"], "material_types": ["copia"], "accion": ["migrar"]}
+    )
+    ctx, params = run(
+        {
+            "operation": "context_build",
+            "catalog": "template",
+            "template_name": "tipos",
+            "build_site": False,
+            "ai_classification": True,
+            "ai_scope": "all",
+        }
+    )
+
+    result = operation.run_build(ctx, params, project).stored()
+
+    ai = result["ai"]
+    assert ai["scope"] == "all" and ai["calls"] == 4 and ai["replaced"] > 0
+    assert all("accion" not in (request.schema or {}).get("properties", {}) for request in litellm.sent("classify"))
+    page = user_client.get(f"/api/v1/projects/{project.id}/context/documents", params={"domain": "informes"}).json()
+    assert len(page["items"]) == 4, "la IA lleva todo a «informes», también las facturas de las reglas"
+    replaced = [doc for doc in page["items"] if doc["rules_domain"] == "facturas"]
+    assert replaced, "las reglas habían colocado las facturas"
+    for doc in replaced:
+        assert doc["axes"]["domains"][0]["classified_by"] == "ai"
+        assert doc["material_type"] == "copia" and doc["rules_material_type"] == "original"
+        assert doc["rules_material_type_confidence"] is not None
+        assert not doc["axes"].get("accion")
+    assert f"IA: {ai['replaced']} ejes sustituidos" in _events(db, ctx.run_id)
+
+
+def test_ai_scope_all_needs_a_template_or_the_manifest(user_client: TestClient, project: Project) -> None:
+    body = {"operation": "context_build", "catalog": "discover", "ai_classification": True, "ai_scope": "all"}
+    assert user_client.post(f"/api/v1/projects/{project.id}/runs", json=body).status_code == 422
+    assert ContextBuildParams.model_validate({**body, "catalog": "manifest"}).ai_scope == "all"
+
+
 def test_missing_axes_needs_a_catalog_with_tag_axes(user_client: TestClient, project: Project) -> None:
     body = {"operation": "context_build", "catalog": "discover", "ai_classification": True, "ai_scope": "missing_axes"}
     response = user_client.post(f"/api/v1/projects/{project.id}/runs", json=body)

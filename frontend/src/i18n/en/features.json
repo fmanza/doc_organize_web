@@ -781,7 +781,8 @@
           },
           "scope": {
             "unclassified": "What the rules do not classify",
-            "missing_axes": "Also empty label axes"
+            "missing_axes": "Also empty label axes",
+            "all": "Every document"
           }
         },
         "ai_enrichment": {
@@ -808,7 +809,8 @@
         "cached": "Resolved from the AI cache",
         "prompt_tokens": "Input tokens",
         "completion_tokens": "Output tokens",
-        "response_format": "Response format"
+        "response_format": "Response format",
+        "replaced": "Axes replaced by the AI"
       },
       "ai_enrichment": {
         "enabled": "AI descriptions",
@@ -1313,7 +1315,8 @@
       "statuses": {
         "borrador": "Draft",
         "confirmado": "Confirmed"
-      }
+      },
+      "belowThreshold": "Below the threshold"
     },
     "documents": {
       "filter": "Filter documents",
@@ -1370,7 +1373,8 @@
       "ai": "AI: {{domain}} ({{confidence}})",
       "notApplied": "Not applied",
       "reasoning": "AI's reasoning: {{reasoning}}",
-      "material": "Material type: {{confidence}}"
+      "material": "Material type: {{confidence}}",
+      "rulesMaterial": "Rules, material type: {{material}} ({{confidence}})"
     },
     "manifest": {
       "title": "Taxonomy manifest",
@@ -1462,12 +1466,18 @@
       "scope": "What is sent to the AI",
       "scopes": {
         "unclassified": "What the rules do not classify",
-        "missing_axes": "Empty axes as well"
+        "missing_axes": "Empty axes as well",
+        "all": "Every document"
       },
       "scopeHelp": {
         "unclassified": "Only documents that the rules do not place in a folder (domain or material type).",
-        "missing_axes": "Also documents with an empty tag axis. Axes without rules (rules: false) are always empty after the rules: with them, all documents are sent, up to the maximum number of documents to classify per run. The AI only fills in what is empty: it never changes what the rules or a person decided."
-      }
+        "missing_axes": "Also documents with an empty tag axis. Axes without rules (rules: false) are always empty after the rules: with them, all documents are sent, up to the maximum number of documents to classify per run. The AI only fills in what is empty: it never changes what the rules or a person decided.",
+        "all": "Every document goes to the AI, which classifies the domain and the material type and replaces what the rules assigned (what a person decided is never asked). Tag-only axes are not requested. Measured in doc_organize: far more accurate than the rules, but one call per document."
+      },
+      "allTitle": "One AI call per document",
+      "allCostKnown": "That is {{count}} documents: around {{minutes}} min with a local model. With an external model, the content of all of them leaves for the AI service.",
+      "allCost": "Each document is one call (with a local model, around 20 s per document). With an external model, the content of all of them leaves for the AI service.",
+      "allBudget": "If the documents exceed the classification maximum per run, those past the limit keep the rules' values: the context would be mixed."
     },
     "unclassified": {
       "reason": "Reason",
@@ -2032,7 +2042,8 @@
     "scopes": {
       "off": "No AI",
       "unclassified": "What the rules do not classify",
-      "missing_axes": "Empty axes as well"
+      "missing_axes": "Empty axes as well",
+      "all": "Every document"
     },
     "model": "Model for classifying",
     "budget": "Maximum documents with AI",
@@ -2059,7 +2070,10 @@
     },
     "changes_one": "{{count}} value change compared with the current context",
     "changes_other": "{{count}} value changes compared with the current context",
-    "changesTitle": "Documents that change"
+    "changesTitle": "Documents that change",
+    "allWarning": "With «Every document» each reference document is one call, up to the maximum of documents with AI.",
+    "replaced": "{{count}} axes replaced",
+    "majority": "Always the most frequent"
   },
   "diagnostics": {
     "title": "Diagnostics",

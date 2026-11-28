@@ -31,6 +31,9 @@ import {
 
 type AiScope = NonNullable<ContextBuildParams['ai_scope']>;
 
+/** Segundos por documento de la clasificación con IA medidos en doc_organize 2.7.0 con un modelo local (qwen2.5:14b). */
+const ALL_SECONDS_PER_DOCUMENT = 20;
+
 /**
  * Paso 2 · Construir: con qué taxonomía se construye (y «Cambiar», que vuelve al paso 1), carpeta, umbral, sitio e IA.
  * La taxonomía se elige en el paso 1; aquí solo se dice por qué no se puede construir todavía.
@@ -155,7 +158,7 @@ export function BuildCard({
               value={aiScope}
               onChange={(value) => setScope(value as AiScope)}
               aria-labelledby="alcance-ia"
-              data={(['unclassified', 'missing_axes'] as const).map((value) => ({
+              data={(['unclassified', 'missing_axes', 'all'] as const).map((value) => ({
                 value,
                 label: t(`context.ai.scopes.${value}`),
               }))}
@@ -164,6 +167,18 @@ export function BuildCard({
               {t(`context.ai.scopeHelp.${aiScope}`)}
             </Text>
           </Stack>
+        )}
+        {withAi && aiAvailable && aiScope === 'all' && (
+          // doc_organize 2.7.0: una llamada por documento; con un modelo externo sale todo el corpus (D2: avisar).
+          <Alert color="orange" title={t('context.ai.allTitle')}>
+            {context
+              ? t('context.ai.allCostKnown', {
+                  count: context.documents_count,
+                  minutes: Math.max(1, Math.round((context.documents_count * ALL_SECONDS_PER_DOCUMENT) / 60)),
+                })
+              : t('context.ai.allCost')}{' '}
+            {t('context.ai.allBudget')}
+          </Alert>
         )}
         {withAi && aiAvailable && (
           <Alert color="grape" title={t('context.ai.egressTitle')}>

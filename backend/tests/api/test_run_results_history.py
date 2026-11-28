@@ -74,6 +74,8 @@ EVALUATION_SERVED: dict[str, Any] = {
                 "accuracy_by_classified_by": {},
                 "labelled_by_classified_by": {},
                 "confusions": [],
+                "majority_value": None,  # doc_organize 2.7.0: sin ella en los informes anteriores
+                "majority_accuracy": None,
                 "future_metric": 7,
             }
         },

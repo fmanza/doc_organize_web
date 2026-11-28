@@ -84,6 +84,8 @@ def _row(project_id: int, seq: int, doc: ContextDoc, namer: DocumentNamer) -> di
         "ai_confidence": doc.ai_confidence,
         "ai_reasoning": _cut(doc.ai_reasoning, 500),
         "material_type_confidence": doc.material_type_confidence,
+        "rules_material_type": _cut(doc.rules_material_type, 128),
+        "rules_material_type_confidence": doc.rules_material_type_confidence,
         "unclassified_reason": doc.unclassified_reason if doc.domain_slug is None else None,
         # W5: clave de las decisiones, huella del original y versión.
         "document_key": doc.document_key,
@@ -292,15 +294,16 @@ def _log_ai(ctx: JobContext, outcome: ContextOutcome) -> None:
     if outcome.ai is not None:
         # La IA solo recibe lo que las reglas no clasificaron (y, con `missing_axes`, lo que tiene algún eje de etiqueta
         # vacío): sin el total, «24 enviados» de 213 parecía un fallo.
-        which = (
-            "los que las reglas no clasificaron o tenían vacío algún eje de etiqueta"
-            if outcome.ai.get("scope") == "missing_axes"
-            else "los que las reglas no clasificaron"
-        )
+        which = {
+            "missing_axes": "los que las reglas no clasificaron o tenían vacío algún eje de etiqueta",
+            "all": "todos: la IA clasifica dominio y tipo de material y sustituye lo de las reglas",
+        }.get(str(outcome.ai.get("scope")), "los que las reglas no clasificaron")
         ctx.log(
             f"IA: {outcome.ai['calls']} de {len(outcome.documents)} documentos enviados ({which}); "
             f"{outcome.ai['classified']} clasificados, {outcome.ai['failed']} con error."
         )
+        if outcome.ai.get("replaced"):  # doc_organize 2.7.0: con «all», ejes en que la IA cambió lo de las reglas
+            ctx.log(f"IA: {outcome.ai['replaced']} ejes sustituidos (la IA puso un valor distinto del de las reglas).")
         if outcome.ai.get("cached"):  # doc_organize 2.0: caché de resultados de IA, sin llamar al modelo
             ctx.log(f"IA: {outcome.ai['cached']} documentos resueltos con la caché de IA, sin llamar al modelo.")
         if outcome.ai["stopped"]:

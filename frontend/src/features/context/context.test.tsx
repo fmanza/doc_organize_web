@@ -108,7 +108,22 @@ describe('ContextPage', () => {
     stubApi({
       ...session(USER),
       'GET /api/v1/projects/7': { body: PROJECT },
-      'GET /api/v1/projects/7/context': { body: CONTEXT },
+      'GET /api/v1/projects/7/context': {
+        body: {
+          ...CONTEXT,
+          domains: [
+            ...CONTEXT.domains,
+            // doc_organize 2.6.0 (W1): el marcador nace en borrador; se lee como lo que quedó bajo el umbral.
+            {
+              slug: 'sin-clasificar',
+              name: 'Sin clasificar',
+              description: null,
+              status: 'borrador',
+              documents: 1,
+            },
+          ],
+        },
+      },
       'GET /api/v1/projects/7/context/documents': { body: { items: [DOCUMENT], total: 1 } },
       'GET /api/v1/taxonomy-templates': { body: TEMPLATES },
     });
@@ -125,6 +140,8 @@ describe('ContextPage', () => {
     );
     expect(screen.queryByText(/comparten nombre/)).not.toBeInTheDocument(); // sin G30 (3.0)
     expect(await screen.findByText('2024/enero/factura.pdf')).toBeInTheDocument();
+    expect(screen.getByText('Por debajo del umbral')).toBeInTheDocument();
+    expect(screen.getByText('Borrador')).toBeInTheDocument(); // «facturas» sigue en borrador
     expect(screen.getByRole('button', { name: 'Borrar contexto' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: '6. Entregar' }));
@@ -160,6 +177,9 @@ describe('ContextPage', () => {
               ai_domain: 'facturas',
               ai_confidence: 0.9,
               ai_reasoning: 'Habla de importes.',
+              // doc_organize 2.7.0: con «Todos los documentos», lo que proponían las reglas en el tipo.
+              rules_material_type: 'manual',
+              rules_material_type_confidence: 0.42,
             },
           ],
           total: 1,
@@ -180,6 +200,7 @@ describe('ContextPage', () => {
     expect(screen.getByText('Cómo se clasificó')).toBeInTheDocument();
     expect(screen.getByText('Reglas: informes (31 %)')).toBeInTheDocument();
     expect(screen.getByText('IA: facturas (90 %)')).toBeInTheDocument();
+    expect(screen.getByText('Reglas, tipo de material: manual (42 %)')).toBeInTheDocument();
     expect(screen.queryByText('No aplicada')).not.toBeInTheDocument();
     expect(screen.getByText('Motivo de la IA: Habla de importes.')).toBeInTheDocument();
 

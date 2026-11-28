@@ -142,7 +142,8 @@ class ContextRequest:
         site_timeout: Segundos máximos de ``zensical build``.
         ai: Conexión de la familia ``litellm`` (doc_organize 2.0, cliente único), o ``None`` = sin IA.
         ai_scope: Qué clasifica la IA (``ContextBuilder.build(ai_scope=)``): ``off``, ``unclassified`` (lo que las
-            reglas dejan sin clasificar, la Sub-fase B de 1.x) o ``missing_axes``.
+            reglas dejan sin clasificar, la Sub-fase B de 1.x), ``missing_axes`` o ``all`` (2.7.0: todos los documentos;
+            la IA sustituye lo de las reglas en los ejes que organizan).
         enrich: Descripción y palabras clave con IA de los documentos que no las declaran (1.5.0, tarea ``enrich``).
     """
 
@@ -210,6 +211,9 @@ class ContextDoc:
     ai_confidence: float | None = None
     ai_reasoning: str | None = None
     material_type_confidence: float | None = None
+    #: doc_organize 2.7.0: lo que asignaron las reglas en el tipo de material aunque lo sustituyera la IA.
+    rules_material_type: str | None = None
+    rules_material_type_confidence: float | None = None
     #: Sin clasificar (1.6.0): ``incomplete_artifacts`` o ``below_threshold``; nulo si está clasificado o el contexto es
     #: anterior a 1.6.0.
     unclassified_reason: str | None = None
@@ -824,6 +828,8 @@ def _traceability(document: Any) -> dict[str, Any]:
         "ai_confidence": document.ai_confidence,
         "ai_reasoning": document.ai_reasoning,
         "material_type_confidence": document.material_type_confidence,
+        "rules_material_type": document.rules_material_type,
+        "rules_material_type_confidence": document.rules_material_type_confidence,
     }
 
 

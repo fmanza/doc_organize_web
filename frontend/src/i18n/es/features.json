@@ -781,7 +781,8 @@
           },
           "scope": {
             "unclassified": "Lo que las reglas no clasifican",
-            "missing_axes": "También los ejes de etiqueta vacíos"
+            "missing_axes": "También los ejes de etiqueta vacíos",
+            "all": "Todos los documentos"
           }
         },
         "ai_enrichment": {
@@ -808,7 +809,8 @@
         "cached": "Resueltos con la caché de IA",
         "prompt_tokens": "Tokens de entrada",
         "completion_tokens": "Tokens de salida",
-        "response_format": "Formato de respuesta"
+        "response_format": "Formato de respuesta",
+        "replaced": "Ejes sustituidos por la IA"
       },
       "ai_enrichment": {
         "enabled": "Descripciones con IA",
@@ -1313,7 +1315,8 @@
       "statuses": {
         "borrador": "Borrador",
         "confirmado": "Confirmado"
-      }
+      },
+      "belowThreshold": "Por debajo del umbral"
     },
     "documents": {
       "filter": "Filtrar documentos",
@@ -1370,7 +1373,8 @@
       "ai": "IA: {{domain}} ({{confidence}})",
       "notApplied": "No aplicada",
       "reasoning": "Motivo de la IA: {{reasoning}}",
-      "material": "Tipo de material: {{confidence}}"
+      "material": "Tipo de material: {{confidence}}",
+      "rulesMaterial": "Reglas, tipo de material: {{material}} ({{confidence}})"
     },
     "manifest": {
       "title": "Manifiesto de taxonomía",
@@ -1462,12 +1466,18 @@
       "scope": "Qué se envía a la IA",
       "scopes": {
         "unclassified": "Lo que las reglas no clasifican",
-        "missing_axes": "También los ejes vacíos"
+        "missing_axes": "También los ejes vacíos",
+        "all": "Todos los documentos"
       },
       "scopeHelp": {
         "unclassified": "Solo los documentos que las reglas no colocan en carpeta (dominio o tipo de material).",
-        "missing_axes": "Además, los documentos con algún eje de etiqueta vacío. Los ejes sin reglas (rules: false) siempre están vacíos tras las reglas: con ellos van todos los documentos, hasta el máximo de documentos de clasificar por ejecución. La IA solo rellena lo vacío: nunca cambia lo que decidieron las reglas o una persona."
-      }
+        "missing_axes": "Además, los documentos con algún eje de etiqueta vacío. Los ejes sin reglas (rules: false) siempre están vacíos tras las reglas: con ellos van todos los documentos, hasta el máximo de documentos de clasificar por ejecución. La IA solo rellena lo vacío: nunca cambia lo que decidieron las reglas o una persona.",
+        "all": "Todos los documentos van a la IA, que clasifica el dominio y el tipo de material y sustituye lo que asignaron las reglas (lo decidido por una persona no se pregunta). Los ejes que solo etiquetan no se piden. Medido en doc_organize: mucho más preciso que las reglas, pero una llamada por documento."
+      },
+      "allTitle": "Una llamada a la IA por documento",
+      "allCostKnown": "Son {{count}} documentos: del orden de {{minutes}} min con un modelo local. Con un modelo externo, el contenido de todos sale hacia el servicio de IA.",
+      "allCost": "Cada documento es una llamada (con un modelo local, del orden de 20 s por documento). Con un modelo externo, el contenido de todos sale hacia el servicio de IA.",
+      "allBudget": "Si los documentos superan el máximo de clasificar por ejecución, los que pasen del tope se quedan con lo de las reglas: el contexto saldría mixto."
     },
     "unclassified": {
       "reason": "Motivo",
@@ -2032,7 +2042,8 @@
     "scopes": {
       "off": "Sin IA",
       "unclassified": "Lo que las reglas no clasifican",
-      "missing_axes": "También los ejes vacíos"
+      "missing_axes": "También los ejes vacíos",
+      "all": "Todos los documentos"
     },
     "model": "Modelo para clasificar",
     "budget": "Máximo de documentos con IA",
@@ -2059,7 +2070,10 @@
     },
     "changes_one": "{{count}} cambio de valor frente al contexto actual",
     "changes_other": "{{count}} cambios de valor frente al contexto actual",
-    "changesTitle": "Documentos que cambian"
+    "changesTitle": "Documentos que cambian",
+    "allWarning": "Con «Todos los documentos» cada documento de la referencia es una llamada, hasta el máximo de documentos con IA.",
+    "replaced": "{{count}} ejes sustituidos",
+    "majority": "Siempre el más frecuente"
   },
   "diagnostics": {
     "title": "Diagnóstico",
