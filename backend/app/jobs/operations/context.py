@@ -297,6 +297,10 @@ def _log_ai(ctx: JobContext, outcome: ContextOutcome) -> None:
         which = {
             "missing_axes": "los que las reglas no clasificaron o tenían vacío algún eje de etiqueta",
             "all": "todos: la IA clasifica dominio y tipo de material y sustituye lo de las reglas",
+            "all_axes": (
+                "todos: la IA clasifica dominio y tipo de material, sustituye lo de las reglas y rellena los ejes de "
+                "etiqueta vacíos"
+            ),
         }.get(str(outcome.ai.get("scope")), "los que las reglas no clasificaron")
         ctx.log(
             f"IA: {outcome.ai['calls']} de {len(outcome.documents)} documentos enviados ({which}); "

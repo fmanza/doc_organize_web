@@ -782,7 +782,8 @@
           "scope": {
             "unclassified": "What the rules do not classify",
             "missing_axes": "Also empty label axes",
-            "all": "Every document"
+            "all": "Every document",
+            "all_axes": "Every document and the empty label axes"
           }
         },
         "ai_enrichment": {
@@ -1477,7 +1478,10 @@
       "allTitle": "One AI call per document",
       "allCostKnown": "That is {{count}} documents: around {{minutes}} min with a local model. With an external model, the content of all of them leaves for the AI service.",
       "allCost": "Each document is one call (with a local model, around 20 s per document). With an external model, the content of all of them leaves for the AI service.",
-      "allBudget": "If the documents exceed the classification maximum per run, those past the limit keep the rules' values: the context would be mixed."
+      "allBudget": "If the documents exceed the classification maximum per run, those past the limit keep the rules' values: the context would be mixed.",
+      "tagAxes": "Also the empty label axes",
+      "tagAxesHelp": "In the same call, the AI also fills the label-only axes that are empty, such as one without rules (for example, a migration action), which otherwise stays empty. It does not change what the rules put in those axes. It takes about 36 % longer.",
+      "tagAxesTruncation": "With the label axes the answers are longer: in the doc_organize measurement, 1 in 100 was cut off and that document kept the rules' values."
     },
     "unclassified": {
       "reason": "Reason",
@@ -2072,6 +2076,7 @@
     "changes_other": "{{count}} value changes compared with the current context",
     "changesTitle": "Documents that change",
     "allWarning": "With «Every document» each reference document is one call, up to the maximum of documents with AI.",
+    "tagAxes": "Also the empty label axes",
     "replaced": "{{count}} axes replaced",
     "majority": "Always the most frequent"
   },

@@ -142,8 +142,9 @@ class ContextRequest:
         site_timeout: Segundos máximos de ``zensical build``.
         ai: Conexión de la familia ``litellm`` (doc_organize 2.0, cliente único), o ``None`` = sin IA.
         ai_scope: Qué clasifica la IA (``ContextBuilder.build(ai_scope=)``): ``off``, ``unclassified`` (lo que las
-            reglas dejan sin clasificar, la Sub-fase B de 1.x), ``missing_axes`` o ``all`` (2.7.0: todos los documentos;
-            la IA sustituye lo de las reglas en los ejes que organizan).
+            reglas dejan sin clasificar, la Sub-fase B de 1.x), ``missing_axes``, ``all`` (2.7.0: todos los documentos;
+            la IA sustituye lo de las reglas en los ejes que organizan) o ``all_axes`` (2.8.0: lo de ``all`` y, en la
+            misma llamada, los ejes de etiqueta vacíos, que solo se rellenan).
         enrich: Descripción y palabras clave con IA de los documentos que no las declaran (1.5.0, tarea ``enrich``).
     """
 

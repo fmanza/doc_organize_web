@@ -493,12 +493,19 @@ export function appendProfile(manifest: string, profile: string): string {
 
 /** Segundos por documento de la clasificación con IA medidos en doc_organize 2.7.0 con un modelo local (qwen2.5:14b). */
 const ALL_SECONDS_PER_DOCUMENT = 20;
+/** Con los ejes de etiqueta en la misma llamada (`all_axes`, 2.8.0): un 36 % más en la medición F0. */
+const ALL_AXES_SECONDS_PER_DOCUMENT = 27;
 
 /**
  * Documentos y minutos aproximados de «Todos los documentos» con el contexto anterior: van a la IA los clasificados
- * (`documents_count`, solo los que tienen dominio) **y** los que quedaron sin clasificar.
+ * (`documents_count`, solo los que tienen dominio) **y** los que quedaron sin clasificar. `tagAxes`: también los ejes
+ * de etiqueta vacíos (`all_axes`), con respuestas más largas.
  */
-export function allScopeEstimate(context: Pick<ContextOut, 'documents_count' | 'unclassified_count'>) {
+export function allScopeEstimate(
+  context: Pick<ContextOut, 'documents_count' | 'unclassified_count'>,
+  tagAxes = false,
+) {
   const count = context.documents_count + context.unclassified_count;
-  return { count, minutes: Math.max(1, Math.round((count * ALL_SECONDS_PER_DOCUMENT) / 60)) };
+  const seconds = tagAxes ? ALL_AXES_SECONDS_PER_DOCUMENT : ALL_SECONDS_PER_DOCUMENT;
+  return { count, minutes: Math.max(1, Math.round((count * seconds) / 60)) };
 }
