@@ -5,6 +5,12 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-11-29
+
+Adopta doc_organize 2.7.0: la IA sobre todos los documentos al construir el contexto y al comparar cambios. Sin
+endpoints nuevos; una migración aditiva (`3002`). Se actualiza desde la 3.1.0 cambiando la imagen (la migración se
+aplica al arrancar).
+
 ### Added
 
 - **backend, frontend**: doc_organize 2.7.0 y «Todos los documentos» (`ai_scope="all"`) al construir el contexto y en
