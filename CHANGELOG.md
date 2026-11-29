@@ -5,6 +5,11 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.3.1] - 2026-11-29
+
+Corrige la estimación de tiempo de «También los ejes de etiqueta vacíos». Sin cambios en el backend ni migraciones; se
+actualiza desde la 3.3.0 cambiando la imagen.
+
 ### Fixed
 
 - **frontend**: el aviso de coste de «También los ejes de etiqueta vacíos» estima unos 40 s por documento (antes 27 s,
