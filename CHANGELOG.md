@@ -5,6 +5,12 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+### Fixed
+
+- **frontend**: el aviso de coste de «También los ejes de etiqueta vacíos» estima unos 40 s por documento (antes 27 s,
+  un 36 % más según la medición de la librería). En la construcción real de CALIDAD_VD con la 3.3.0 cada llamada tardó
+  unos 40 s, frente a unos 22 s sin la casilla. La ayuda de la casilla y la guía dicen «en torno al doble».
+
 ## [3.3.0] - 2026-11-29
 
 Adopta doc_organize 2.8.0: «Todos los documentos» puede rellenar también los ejes de etiqueta vacíos. Sin endpoints

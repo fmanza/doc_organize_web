@@ -159,7 +159,9 @@ documentos». Marcada, en la **misma llamada** la IA rellena además los ejes qu
 reglas, como uno sin reglas (una «acción» de migración), que de otro modo se quedaría vacío en todos los documentos. Lo
 que pusieron las reglas en esos ejes no se pide ni se cambia. Va desmarcada por defecto porque:
 
-- Tarda en torno a un **36 % más** (respuestas más largas, las mismas llamadas); el aviso de coste lo tiene en cuenta.
+- Tarda en torno al **doble** (las mismas llamadas, con respuestas más largas): en CALIDAD_VD, unos 40 s por documento
+  frente a unos 22 s sin la casilla. La caché de la IA lo reduce si hay documentos con el mismo contenido. El aviso de
+  coste lo tiene en cuenta.
 - En la medición de doc_organize (100 documentos, una plantilla con un eje sin reglas), el tipo subió de 0,78 a 0,83
   y el dominio de 0,57 a 0,58, pero el intervalo del dominio fue demasiado ancho para asegurar que no empeora.
 - 1 respuesta de cada 100 se cortó por el tope de tokens de la tarea; ese documento se queda con lo de las reglas (el

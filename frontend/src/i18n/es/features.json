@@ -1480,7 +1480,7 @@
       "allCost": "Cada documento es una llamada (con un modelo local, del orden de 20 s por documento). Con un modelo externo, el contenido de todos sale hacia el servicio de IA.",
       "allBudget": "Si los documentos superan el máximo de clasificar por ejecución, los que pasen del tope se quedan con lo de las reglas: el contexto saldría mixto.",
       "tagAxes": "También los ejes de etiqueta vacíos",
-      "tagAxesHelp": "En la misma llamada, la IA rellena además los ejes que solo etiquetan y están vacíos, como uno sin reglas (por ejemplo, una acción de migración), que si no se queda vacío. No cambia lo que pusieron las reglas en esos ejes. Tarda en torno a un 36 % más.",
+      "tagAxesHelp": "En la misma llamada, la IA rellena además los ejes que solo etiquetan y están vacíos, como uno sin reglas (por ejemplo, una acción de migración), que si no se queda vacío. No cambia lo que pusieron las reglas en esos ejes. Tarda en torno al doble.",
       "tagAxesTruncation": "Con los ejes de etiqueta las respuestas son más largas: en la medición de doc_organize, 1 de cada 100 se cortó y ese documento se quedó con lo de las reglas."
     },
     "unclassified": {

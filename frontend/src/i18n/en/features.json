@@ -1480,7 +1480,7 @@
       "allCost": "Each document is one call (with a local model, around 20 s per document). With an external model, the content of all of them leaves for the AI service.",
       "allBudget": "If the documents exceed the classification maximum per run, those past the limit keep the rules' values: the context would be mixed.",
       "tagAxes": "Also the empty label axes",
-      "tagAxesHelp": "In the same call, the AI also fills the label-only axes that are empty, such as one without rules (for example, a migration action), which otherwise stays empty. It does not change what the rules put in those axes. It takes about 36 % longer.",
+      "tagAxesHelp": "In the same call, the AI also fills the label-only axes that are empty, such as one without rules (for example, a migration action), which otherwise stays empty. It does not change what the rules put in those axes. It takes about twice as long.",
       "tagAxesTruncation": "With the label axes the answers are longer: in the doc_organize measurement, 1 in 100 was cut off and that document kept the rules' values."
     },
     "unclassified": {
