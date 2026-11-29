@@ -344,10 +344,10 @@ describe('allScopeEstimate', () => {
     expect(allScopeEstimate({ documents_count: 1, unclassified_count: 0 })).toEqual({ count: 1, minutes: 1 });
   });
 
-  it('con los ejes de etiqueta (all_axes) cuenta un 36 % más por documento', () => {
+  it('con los ejes de etiqueta (all_axes) cuenta el doble por documento', () => {
     expect(allScopeEstimate({ documents_count: 150, unclassified_count: 30 }, true)).toEqual({
       count: 180,
-      minutes: 81,
+      minutes: 120,
     });
   });
 });

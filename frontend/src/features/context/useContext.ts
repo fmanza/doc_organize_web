@@ -493,8 +493,11 @@ export function appendProfile(manifest: string, profile: string): string {
 
 /** Segundos por documento de la clasificación con IA medidos en doc_organize 2.7.0 con un modelo local (qwen2.5:14b). */
 const ALL_SECONDS_PER_DOCUMENT = 20;
-/** Con los ejes de etiqueta en la misma llamada (`all_axes`, 2.8.0): un 36 % más en la medición F0. */
-const ALL_AXES_SECONDS_PER_DOCUMENT = 27;
+/**
+ * Con los ejes de etiqueta en la misma llamada (`all_axes`, 2.8.0): unos 40 s por llamada en CALIDAD_VD con la 3.3.0
+ * (respuestas un 49 % más largas). La medición F0 de la librería daba un 36 % más; se quedaba corta.
+ */
+const ALL_AXES_SECONDS_PER_DOCUMENT = 40;
 
 /**
  * Documentos y minutos aproximados de «Todos los documentos» con el contexto anterior: van a la IA los clasificados
