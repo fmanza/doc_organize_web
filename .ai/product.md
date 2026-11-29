@@ -2,8 +2,9 @@
 
 - **Qué es**: aplicación web multiusuario (FastAPI + React) que expone la funcionalidad de la librería doc_organize y
   sustituye a su web integrada.
-- **Versión actual**: 3.2.0 con doc_organize 2.7.0 («Todos los documentos» con la IA, ejes sustituidos, propuesta
-  de las reglas por eje y la mayoría en «Comparar cambios»), sobre la 3.1.0 (menú contraíble a iconos y filtros de
+- **Versión actual**: 3.3.0 con doc_organize 2.8.0 («Todos los documentos» también con los ejes de etiqueta
+  vacíos), sobre la 3.2.0 («Todos los documentos» con la IA, ejes sustituidos, propuesta de las reglas por eje y la
+  mayoría en «Comparar cambios»), la 3.1.0 (menú contraíble a iconos y filtros de
   ejecuciones completos), la 3.0.0 (línea base de migraciones, sin compatibilidad heredada y ejecuciones tipadas),
   la 2.8.0 (mantenimiento), la 2.7.0 (bloquear y borrar usuarios con siempre un administrador activo,
   filtros de usuarios por rol y estado, y exclusión de carpetas en todo el proyecto), la 2.6.0 (idioma de la
