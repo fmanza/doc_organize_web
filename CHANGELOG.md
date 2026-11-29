@@ -5,6 +5,11 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-11-29
+
+Adopta doc_organize 2.8.0: «Todos los documentos» puede rellenar también los ejes de etiqueta vacíos. Sin endpoints
+nuevos ni migraciones; se actualiza desde la 3.2.0 cambiando la imagen.
+
 ### Added
 
 - **backend, frontend**: doc_organize 2.8.0 y la casilla **«También los ejes de etiqueta vacíos»** con «Todos los

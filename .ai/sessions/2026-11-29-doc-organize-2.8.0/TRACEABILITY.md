@@ -4,8 +4,8 @@
 - id: 2026-11-29-doc-organize-2.8.0
 - fecha: 2026-11-29
 - rama: `feat/doc-organize-2.8.0` (desde `develop`, `2aa5bd0`)
-- skill: new_feature (dependencia)
-- fase: PLAN + AUDIT_PLAN (`GO_CONDICIONAL`, C1-C4) → IMPLEMENT → AUDIT_CODE
+- skill: new_feature (dependencia) + version_closure
+- fase: PLAN + AUDIT_PLAN (`GO_CONDICIONAL`, C1-C4) → IMPLEMENT → AUDIT_CODE → VERSION
 
 ## Prompt issued
 Tras C4 de la 3.2.0 (`accion` vacío en CALIDAD_VD): «Si, empieza por recuperar accion» → cambio en la librería
@@ -25,7 +25,8 @@ Tras C4 de la 3.2.0 (`accion` vacío en CALIDAD_VD): «Si, empieza por recuperar
 | Artefacto | Ruta | Estado |
 |---|---|---|
 | PLAN + AUDIT_PLAN | [PLAN.md](PLAN.md) | hecho |
-| Implementación | rama `feat/doc-organize-2.8.0` | PR a `develop` |
+| Implementación | #157 · `c090a61` | fusionado |
+| Release 3.3.0 | rama `release/3.3.0` | PR a `develop` |
 | AUDIT_CODE | [AUDIT_CODE.md](AUDIT_CODE.md) | sin bloqueantes |
 
 ## Directrices para Futuras IAs
