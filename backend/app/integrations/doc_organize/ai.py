@@ -275,6 +275,8 @@ def classification_stats(context: Any) -> dict[str, Any]:
     return {
         **phase_stats(phase),
         "classified": int(phase.assigned),
+        # doc_organize 2.7.0: ejes en que la IA puso un valor distinto del de las reglas (con ``ai_scope="all"``).
+        "replaced": int(phase.replaced),
         "scope": str(context.ai_stats.scope),
         "model": context.model_for_task("classify"),
     }

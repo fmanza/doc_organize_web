@@ -490,3 +490,15 @@ export function profileMode(catalog: Catalog, aiConfigured: boolean, hasProfile:
 export function appendProfile(manifest: string, profile: string): string {
   return `${manifest.replace(/\s+$/, '')}\n\n${profile.trim()}\n`;
 }
+
+/** Segundos por documento de la clasificación con IA medidos en doc_organize 2.7.0 con un modelo local (qwen2.5:14b). */
+const ALL_SECONDS_PER_DOCUMENT = 20;
+
+/**
+ * Documentos y minutos aproximados de «Todos los documentos» con el contexto anterior: van a la IA los clasificados
+ * (`documents_count`, solo los que tienen dominio) **y** los que quedaron sin clasificar.
+ */
+export function allScopeEstimate(context: Pick<ContextOut, 'documents_count' | 'unclassified_count'>) {
+  const count = context.documents_count + context.unclassified_count;
+  return { count, minutes: Math.max(1, Math.round((count * ALL_SECONDS_PER_DOCUMENT) / 60)) };
+}

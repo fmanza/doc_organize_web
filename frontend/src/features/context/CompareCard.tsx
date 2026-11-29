@@ -36,7 +36,7 @@ export function CompareCard({
   const run = useQualityRun(projectId);
   const templates = useTemplates();
   const [template, setTemplate] = useState<string | null>(null);
-  const [scope, setScope] = useState<'off' | 'unclassified' | 'missing_axes'>('off');
+  const [scope, setScope] = useState<'off' | 'unclassified' | 'missing_axes' | 'all'>('off');
   const [model, setModel] = useState('');
   const [profile, setProfile] = useState('');
   const [budget, setBudget] = useState<number | string>(50);
@@ -67,7 +67,7 @@ export function CompareCard({
             label={t('quality.scope')}
             value={scope}
             allowDeselect={false}
-            data={(['off', 'unclassified', 'missing_axes'] as const).map((value) => ({
+            data={(['off', 'unclassified', 'missing_axes', 'all'] as const).map((value) => ({
               value,
               label: t(`quality.scopes.${value}`),
             }))}
@@ -98,7 +98,12 @@ export function CompareCard({
           onChange={(e) => setProfile(e.currentTarget.value)}
           rows={3}
         />
-        {scope !== 'off' && <Alert color="orange">{t('quality.aiWarning')}</Alert>}
+        {scope !== 'off' && (
+          <Alert color="orange">
+            {t('quality.aiWarning')}
+            {scope === 'all' && ` ${t('quality.allWarning')}`}
+          </Alert>
+        )}
         {run.error && <ErrorAlert error={run.error} />}
         {run.failure && (
           <Alert color="red" role="alert">
@@ -135,6 +140,8 @@ export function CompareCard({
               tokens: (result.ai?.prompt_tokens ?? 0) + (result.ai?.completion_tokens ?? 0),
               model: result.ai?.model ?? '—',
             })}
+            {(result.ai?.replaced ?? 0) > 0 &&
+              ` · ${t('quality.replaced', { count: result.ai?.replaced ?? 0 })}`}
           </Text>
           <Table aria-label={t('quality.comparison')}>
             <Table.Thead>
@@ -142,6 +149,7 @@ export function CompareCard({
                 <Table.Th>{t('quality.axis')}</Table.Th>
                 <Table.Th>{t('quality.current')}</Table.Th>
                 <Table.Th>{t('quality.candidate')}</Table.Th>
+                <Table.Th>{t('quality.majority')}</Table.Th>
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
@@ -164,6 +172,10 @@ export function CompareCard({
                           {Math.round((axis.accuracy - before) * 100)}
                         </Badge>
                       )}
+                    </Table.Td>
+                    {/* doc_organize 2.7.0: asignar siempre el valor más frecuente; sin superarlo, no hay mejora. */}
+                    <Table.Td>
+                      {axis.majority_value ? `«${axis.majority_value}» ${pct(axis.majority_accuracy)}` : '—'}
                     </Table.Td>
                   </Table.Tr>
                 );

@@ -132,11 +132,32 @@ Con plantilla o manifiesto, **«Qué se envía a la IA»** (2.1) elige qué docu
 |---|---|
 | Lo que las reglas no clasifican (por defecto) | Los que las reglas no colocan en carpeta (dominio o tipo de material) |
 | También los ejes vacíos | Además, los que tienen vacío algún eje que solo etiqueta |
+| Todos los documentos (3.2.0) | Todos: la IA clasifica el dominio y el tipo de material y **sustituye** lo de las reglas |
 
 Un eje sin reglas (`rules: false` en el manifiesto, por ejemplo una «acción» que solo puede decidir la IA o una persona)
 está siempre vacío tras las reglas: con «También los ejes vacíos» van **todos** los documentos, hasta el máximo de
-documentos de clasificar por ejecución. En los dos casos la IA solo rellena lo vacío. El resultado de la ejecución dice
-qué opción se usó.
+documentos de clasificar por ejecución. Con esas dos opciones la IA solo rellena lo vacío. El resultado de la ejecución
+dice qué opción se usó.
+
+**«Todos los documentos»** (doc_organize 2.7.0) es para cuando las reglas aciertan poco: en la medición de doc_organize
+sobre 100 documentos de un SGSI, la IA acertó el dominio en el 53 % y el tipo en el 79 %, frente al 20 % y 20 % de las
+reglas (y el 35 % y 55 % de asignar siempre el valor más frecuente). A cambio:
+
+- Es **una llamada por documento** (con un modelo local, del orden de 20 s por documento). Al reconstruir sin cambios,
+  la caché de IA evita repetirlas.
+- Con un modelo externo, el contenido de **todos** los documentos sale hacia el servicio de IA.
+- Si los documentos superan el máximo de clasificar por ejecución, los que pasan del tope se quedan con lo de las
+  reglas: el contexto sale mixto. Súbelo antes en «IA › Parámetros» (máximo de documentos a clasificar por ejecución).
+- Lo decidido por una persona en [Revisar clasificación](contexto.md#revisar-clasificación-20) no se pregunta ni se
+  cambia, y los ejes que solo etiquetan no se piden.
+- La cola de revisión no se llena de «la IA no coincide con las reglas» (serían casi todos los documentos).
+- El resultado de la ejecución dice cuántos ejes sustituyó la IA, y «Cómo se clasificó» enseña lo que habían propuesto
+  las reglas en el dominio y en el tipo de material.
+
+No es el valor por defecto: pruébalo antes en [Comparar cambios](contexto.md#calidad-20), que también ofrece «Todos los
+documentos» y muestra, por eje, la exactitud de asignar siempre el valor más frecuente para saber si la prueba la
+supera. Las **reglas de desempate** del perfil del proyecto (`.doc_organize/profile.md`) son la forma de orientar a la
+IA en los casos dudosos.
 
 - El modelo responde con salida `json_schema` estricta: solo puede elegir valores del catálogo, nunca inventa otros.
 - Con cada valor da una **cita** literal del documento. Si la cita no aparece en el texto enviado, el valor queda con

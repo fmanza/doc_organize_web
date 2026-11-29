@@ -270,6 +270,7 @@ def dry_run(
         "ai": {
             "scope": str(result.context.ai_stats.scope),
             "calls": int(stats.sent),
+            "replaced": int(stats.replaced),
             "failed": int(stats.failed),
             "stopped": stats.stopped,
             "prompt_tokens": int(stats.prompt_tokens),

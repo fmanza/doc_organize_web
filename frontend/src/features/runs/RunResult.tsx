@@ -65,6 +65,7 @@ const COUNTS = new Set([
   'missing_originals',
   'calls',
   'classified',
+  'replaced',
   'applied',
   'sample_documents',
   'total_documents',

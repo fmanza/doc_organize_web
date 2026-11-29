@@ -13,7 +13,7 @@ mismo que antes de tiparlos:
 Desde el PR 3b la API devuelve estos modelos (``RunOut`` es una unión discriminada por ``operation``) y se serializan
 siempre como se guardaron: solo las claves escritas (y las desconocidas), nunca un ``null`` por cada campo que la
 operación no escribió. Los informes que vienen de doc_organize (evaluación, comprobación por reglas
-y auditor) declaran los campos verificados en doc_organize 2.5.0; el resto de sus claves se conserva
+y auditor) declaran los campos verificados en doc_organize 2.7.0; el resto de sus claves se conserva
 (``extra="allow"``).
 
 Para leer un resultado guardado: :func:`parse_result` (por operación) o :func:`parse_result_as` (con el modelo). Si no
@@ -257,6 +257,8 @@ class AiPhaseResult(_Open):
     response_format: str | None = None
     classified: int | None = None
     applied: int | None = None
+    #: doc_organize 2.7.0: ejes en que la IA puso un valor distinto del de las reglas (``ai_scope="all"``).
+    replaced: int | None = None
     scope: str | None = None
     model: str | None = None
 
@@ -314,7 +316,7 @@ class TaxonomyDraftResult(RunResult):
 
 
 # --- calidad ---------------------------------------------------------------------------------------------------------
-# Informes de doc_organize 2.5.0 (``model_dump`` de sus modelos, con sus mismos valores por defecto):
+# Informes de doc_organize 2.7.0 (``model_dump`` de sus modelos, con sus mismos valores por defecto):
 # ``EvaluationReport``, ``AxisEvaluation`` y ``LabelConfusion`` (``context/evaluation.py``), ``DocumentChange``
 # (``context/dry_run.py``), ``TaxonomyRulesReport``, ``AxisRulesReport`` y ``NearMiss`` (``context/taxonomy_check.py``)
 # y ``TaxonomyAudit``, ``AxisAudit`` y ``AuditFinding`` (``context/review_agent.py``). Se serializan enteros (con los
@@ -351,6 +353,10 @@ class AxisEvaluation(_Report):
     accuracy_by_classified_by: dict[str, float] = Field(default_factory=dict)
     labelled_by_classified_by: dict[str, int] = Field(default_factory=dict)
     confusions: list[LabelConfusion] = Field(default_factory=list)
+    #: doc_organize 2.7.0: el valor más frecuente de la referencia y la exactitud de asignarlo siempre (línea base de
+    #: mayoría); nulos sin etiquetas o en informes anteriores.
+    majority_value: str | None = None
+    majority_accuracy: float | None = None
 
 
 class EvaluationReport(_Report):
@@ -382,6 +388,8 @@ class ContextEvaluateResult(RunResult):
 class DryRunAiResult(_Open):
     scope: str | None = None
     calls: int | None = None
+    #: doc_organize 2.7.0: ejes en que la IA puso un valor distinto del de las reglas (``ai_scope="all"``).
+    replaced: int | None = None
     failed: int | None = None
     stopped: str | None = None
     prompt_tokens: int | None = None

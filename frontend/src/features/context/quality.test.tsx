@@ -50,9 +50,20 @@ const QUALITY = {
     finished_at: '2026-11-20T10:00:00Z',
     result: {
       baseline: REPORT,
-      candidate: { ...REPORT, axes: { domains: { ...REPORT.axes.domains, accuracy: 1 } } },
+      // doc_organize 2.7.0: la línea base de mayoría del eje y los ejes que sustituyó la IA.
+      candidate: {
+        ...REPORT,
+        axes: {
+          domains: {
+            ...REPORT.axes.domains,
+            accuracy: 1,
+            majority_value: 'facturas',
+            majority_accuracy: 0.3333,
+          },
+        },
+      },
       documents: 3,
-      ai: { calls: 1, prompt_tokens: 100, completion_tokens: 20, model: 'modelo-prueba' },
+      ai: { calls: 1, replaced: 2, prompt_tokens: 100, completion_tokens: 20, model: 'modelo-prueba' },
       changes_total: 1,
       changes: [{ document_key: '2025/receta.txt', axis: 'domains', before: [], after: ['informes'] }],
     },
@@ -83,6 +94,8 @@ describe('Calidad', () => {
     const compare = screen.getByRole('region', { name: 'Comparar cambios' });
     expect(within(compare).getByText('100 %')).toBeInTheDocument();
     expect(within(compare).getByText('+33')).toBeInTheDocument();
+    expect(within(compare).getByText('«facturas» 33 %')).toBeInTheDocument();
+    expect(within(compare).getByText(/2 ejes sustituidos/)).toBeInTheDocument();
     expect(within(compare).getByText('1 cambio de valor frente al contexto actual')).toBeInTheDocument();
     expect(within(compare).getByText('2025/receta.txt')).toBeInTheDocument();
 

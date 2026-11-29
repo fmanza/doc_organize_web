@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { callsTo, session, stubApi, USER } from '../../test/api';
 import { PROJECT, runOut } from '../../test/fixtures';
 import { renderRoute } from '../../test/render';
+import { allScopeEstimate } from './useContext';
 
 const RUN_ID = '66666666-6666-4666-8666-666666666666';
 const NO_MANIFEST = {
@@ -142,6 +143,44 @@ describe('ContextPage con IA', () => {
     });
   });
 
+  it('«Todos los documentos» avisa del coste y del tope y lo pide al construir (doc_organize 2.7.0)', async () => {
+    const fetchMock = stubApi({
+      ...BASE,
+      ...status({ classify: true }),
+      'POST /api/v1/projects/7/runs': {
+        status: 202,
+        body: runOut({ id: RUN_ID, operation: 'context_build' }),
+      },
+      [`GET /api/v1/runs/${RUN_ID}`]: { body: runOut({ id: RUN_ID, operation: 'context_build' }) },
+    });
+    const user = userEvent.setup();
+
+    renderRoute('/projects/7/context?paso=construir');
+
+    const toggle = await screen.findByRole('switch', { name: /Clasificar con IA/ });
+    await waitFor(() => expect(toggle).toBeEnabled());
+    await user.click(toggle);
+    // Por carpetas no se ofrece: la librería solo lo acepta con plantilla o manifiesto.
+    expect(screen.queryByRole('radio', { name: 'Todos los documentos' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: '1. Taxonomía' }));
+    await user.click(await screen.findByRole('radio', { name: 'Manifiesto del proyecto' }));
+    await user.click(screen.getByRole('link', { name: '2. Construir' }));
+    expect(screen.queryByText('Una llamada a la IA por documento')).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('radio', { name: 'Todos los documentos' }));
+    expect(screen.getByText('Una llamada a la IA por documento')).toBeInTheDocument();
+    expect(screen.getByText(/el contexto saldría mixto/)).toBeInTheDocument();
+    expect(screen.getByText(/Los ejes que solo etiquetan no se piden/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Construir' }));
+
+    await waitFor(() => expect(callsTo(fetchMock, 'POST', '/api/v1/projects/7/runs')).toHaveLength(1));
+    const [request] = callsTo(fetchMock, 'POST', '/api/v1/projects/7/runs');
+    expect(await request?.clone().json()).toMatchObject({
+      catalog: 'manifest',
+      ai_classification: true,
+      ai_scope: 'all',
+    });
+  });
+
   it('completar descripciones con IA va aparte de clasificar (1.5.0)', async () => {
     const fetchMock = stubApi({
       ...BASE,
@@ -261,5 +300,15 @@ describe('ContextPage con IA', () => {
     await user.click(await screen.findByRole('button', { name: 'Pedir borrador' }));
 
     expect(await screen.findByText(/rechazó la clave del borrador/)).toBeInTheDocument();
+  });
+});
+
+describe('allScopeEstimate', () => {
+  it('cuenta también los sin clasificar: con «Todos los documentos» también van a la IA', () => {
+    expect(allScopeEstimate({ documents_count: 150, unclassified_count: 30 })).toEqual({
+      count: 180,
+      minutes: 60,
+    });
+    expect(allScopeEstimate({ documents_count: 1, unclassified_count: 0 })).toEqual({ count: 1, minutes: 1 });
   });
 });

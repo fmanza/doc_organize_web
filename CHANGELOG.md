@@ -5,6 +5,28 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+### Added
+
+- **backend, frontend**: doc_organize 2.7.0 y «Todos los documentos» (`ai_scope="all"`) al construir el contexto y en
+  «Comparar cambios»: la IA clasifica dominio y tipo de material de todos los documentos y sustituye lo de las reglas
+  (lo decidido por personas no se pregunta; los ejes que solo etiquetan no se piden). Solo con plantilla o manifiesto
+  (422 si no). Antes de lanzar, aviso con el tiempo estimado (documentos con dominio y sin clasificar), de privacidad
+  con un modelo externo y del tope de documentos por ejecución.
+- **backend, frontend**: `replaced` (ejes en que la IA cambió el valor de las reglas) en el resultado de la
+  construcción, en la prueba en seco y en el log de la ejecución.
+- **backend, frontend**: propuesta de las reglas para el tipo de material (`rules_material_type` y su confianza) en el
+  detalle del documento cuando difiere del tipo final. Migración `3002` aditiva (dos columnas nulas); los contextos
+  anteriores las dejan vacías hasta reconstruir.
+- **frontend**: en «Comparar cambios», columna «Siempre el más frecuente» por eje (`majority_value` y
+  `majority_accuracy`), para ver si la clasificación supera asignar siempre el valor más común.
+
+### Changed
+
+- **backend**: doc_organize 2.5.0 → 2.7.0 (wheel por URL con hash, ADR-006). Firmas de la capa anticorrupción
+  verificadas en `v2.7.0`.
+- **frontend**: el dominio `sin-clasificar` (en borrador desde doc_organize 2.6.0) se muestra como «Por debajo del
+  umbral» en lugar de «Borrador».
+
 ## [3.1.0] - 2026-11-27
 
 Mejoras de la interfaz de administración y navegación, sin cambio de contrato HTTP ni migraciones. Sigue con

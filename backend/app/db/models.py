@@ -697,6 +697,10 @@ class ContextDocument(Base):
     ai_confidence: Mapped[float | None] = mapped_column(Float, default=None)
     ai_reasoning: Mapped[str | None] = mapped_column(String(500), default=None)
     material_type_confidence: Mapped[float | None] = mapped_column(Float, default=None)
+    #: Lo que asignaron las reglas en el tipo de material aunque lo sustituyera la IA (``ai_scope="all"``, doc_organize
+    #: 2.7.0; migración ``3002``), como ``rules_domain`` en el dominio. Nulos en contextos anteriores.
+    rules_material_type: Mapped[str | None] = mapped_column(String(128), default=None)
+    rules_material_type_confidence: Mapped[float | None] = mapped_column(Float, default=None)
     #: Por qué no se clasificó (1.6.0, G42): ``incomplete_artifacts`` (sin ``.md`` o ``.json``) o ``below_threshold``
     #: (las reglas no llegan al umbral y la IA no lo asignó). Nulo si está clasificado o en contextos anteriores.
     unclassified_reason: Mapped[str | None] = mapped_column(String(32), default=None)

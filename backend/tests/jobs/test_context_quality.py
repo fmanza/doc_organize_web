@@ -203,3 +203,39 @@ def test_dry_run_compares_without_saving(
     assert stored.details["calls"] == result["ai"]["calls"]  # type: ignore[index]
     public = user_client.get(f"/api/v1/runs/{ctx2.run_id}").json()["params"]
     assert "profile_markdown" not in public and "template_markdown" not in public
+
+
+def test_dry_run_with_ai_on_every_document(
+    run: Any,
+    project: Project,
+    db: Session,
+    user_client: TestClient,
+    admin: User,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """doc_organize 2.7.0: ``ai_scope="all"`` en «Comparar cambios» envía todos los documentos de la referencia; el
+    informe trae la línea base de mayoría de cada eje."""
+    admin_client = login_as(user_client, admin.username, ADMIN_PASSWORD)
+    assert admin_client.put("/api/v1/taxonomy-templates/ejes", json={"markdown": AXES_TEMPLATE}).status_code == 201
+    ctx, params = run(DOMAINS)
+    operation.run_build(ctx, params, project)
+    _finish(db, ctx)
+    _upload(user_client, project, GOLD)
+    proxy = FakeLiteLLM(keys={KEY}).install(monkeypatch)
+    proxy.answers["classify"] = classify_answer({"domains": ["informes"], "material_types": ["original"]})
+
+    ctx2, params2 = run(
+        {
+            "operation": "context_dry_run",
+            "gold": "xlsx",
+            "catalog": "template",
+            "template_name": "ejes",
+            "ai_scope": "all",
+        }
+    )
+    result = quality.run_dry_run(ctx2, params2, project).stored()
+
+    assert result["ai"]["scope"] == "all" and result["ai"]["calls"] == result["documents"] == 3
+    assert result["ai"]["replaced"] >= 1  # las reglas colocaron facturas; la IA dice «informes»
+    domains = result["candidate"]["axes"]["domains"]
+    assert domains["majority_value"] and domains["majority_accuracy"] is not None

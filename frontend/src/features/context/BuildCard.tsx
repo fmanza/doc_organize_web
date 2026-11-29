@@ -22,6 +22,7 @@ import {
   AI_CLASSIFY_TASK,
   buildParams,
   type ContextBuildParams,
+  allScopeEstimate,
   type ContextOut,
   DEFAULT_OUTPUT_FOLDER,
   type NotReady,
@@ -155,7 +156,7 @@ export function BuildCard({
               value={aiScope}
               onChange={(value) => setScope(value as AiScope)}
               aria-labelledby="alcance-ia"
-              data={(['unclassified', 'missing_axes'] as const).map((value) => ({
+              data={(['unclassified', 'missing_axes', 'all'] as const).map((value) => ({
                 value,
                 label: t(`context.ai.scopes.${value}`),
               }))}
@@ -164,6 +165,13 @@ export function BuildCard({
               {t(`context.ai.scopeHelp.${aiScope}`)}
             </Text>
           </Stack>
+        )}
+        {withAi && aiAvailable && aiScope === 'all' && (
+          // doc_organize 2.7.0: una llamada por documento; con un modelo externo sale todo el corpus (D2: avisar).
+          <Alert color="orange" title={t('context.ai.allTitle')}>
+            {context ? t('context.ai.allCostKnown', allScopeEstimate(context)) : t('context.ai.allCost')}{' '}
+            {t('context.ai.allBudget')}
+          </Alert>
         )}
         {withAi && aiAvailable && (
           <Alert color="grape" title={t('context.ai.egressTitle')}>

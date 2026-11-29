@@ -37,6 +37,9 @@ import {
  * versiones) → 4 Revisar y 5 Calidad (rutas propias) → 6 Entregar → Historial. Los pasos siguen montados al cambiar de
  * uno a otro (`hidden`), así que el borrador del manifiesto, la selección y las ejecuciones seguidas no se pierden.
  */
+/** Slug del marcador de lo no clasificado (`UNCLASSIFIED_SLUG` de doc_organize 2.6.0). */
+const UNCLASSIFIED_SLUG = 'sin-clasificar';
+
 const CONTEXT_DOCUMENT_SORT: readonly ContextDocumentSort[] = [
   'title',
   'path',
@@ -110,7 +113,11 @@ export function Domains({ context, projectId }: { context: ContextOut; projectId
                 </Table.Td>
                 <Table.Td>
                   <Badge variant="light" color={item.status === 'confirmado' ? 'teal' : 'gray'}>
-                    {t(`context.domains.statuses.${item.status}`, { defaultValue: item.status })}
+                    {/* doc_organize 2.6.0 (W1): el marcador «sin-clasificar» nace en borrador; no es un dominio que
+                        confirmar sino lo que quedó por debajo del umbral. */}
+                    {item.slug === UNCLASSIFIED_SLUG
+                      ? t('context.domains.belowThreshold')
+                      : t(`context.domains.statuses.${item.status}`, { defaultValue: item.status })}
                   </Badge>
                 </Table.Td>
                 <Table.Td>{formatCount(item.documents)}</Table.Td>
@@ -384,7 +391,13 @@ function HowClassified({ doc, context }: { doc: ContextDocument; context: Contex
   const evidence = Object.values(doc.axes ?? {}).some((items) =>
     items.some((item) => item.evidence || item.classified_by === 'ai'),
   );
-  if (!doc.rules_domain && !doc.ai_domain && typeof materialConfidence !== 'number' && !evidence) {
+  if (
+    !doc.rules_domain &&
+    !doc.rules_material_type &&
+    !doc.ai_domain &&
+    typeof materialConfidence !== 'number' &&
+    !evidence
+  ) {
     return null;
   }
   return (
@@ -396,6 +409,15 @@ function HowClassified({ doc, context }: { doc: ContextDocument; context: Contex
             {t('context.how.rules', {
               domain: doc.rules_domain,
               confidence: percent(doc.rules_confidence ?? 0),
+            })}
+          </Text>
+        )}
+        {doc.rules_material_type && doc.rules_material_type !== doc.material_type && (
+          // doc_organize 2.7.0: con «Todos los documentos», lo que proponían las reglas en el tipo antes de la IA.
+          <Text size="xs">
+            {t('context.how.rulesMaterial', {
+              material: doc.rules_material_type,
+              confidence: percent(doc.rules_material_type_confidence ?? 0),
             })}
           </Text>
         )}

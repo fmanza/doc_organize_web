@@ -1895,6 +1895,8 @@ export interface components {
             model?: string | null;
             /** Prompt Tokens */
             prompt_tokens?: number | null;
+            /** Replaced */
+            replaced?: number | null;
             /** Response Format */
             response_format?: string | null;
             /** Scope */
@@ -2417,6 +2419,10 @@ export interface components {
             labelled_by_classified_by: {
                 [key: string]: number;
             };
+            /** Majority Accuracy */
+            majority_accuracy: number | null;
+            /** Majority Value */
+            majority_value: string | null;
             /**
              * Multiple
              * @default false
@@ -2723,7 +2729,10 @@ export interface components {
          *     ``ai_scope`` (2.1) dice qué se envía a la IA al clasificar (solo con ``ai_classification``): ``unclassified`` (por
          *     defecto) lo que las reglas no colocan en carpeta; ``missing_axes`` además los documentos con algún eje de etiqueta
          *     vacío (solo con plantilla o manifiesto: los otros catálogos no tienen ejes de etiqueta). Los ejes ``rules: false``
-         *     siempre están vacíos tras las reglas: con ellos van todos los documentos, hasta el tope de la tarea.
+         *     siempre están vacíos tras las reglas: con ellos van todos los documentos, hasta el tope de la tarea. ``all``
+         *     (doc_organize 2.7.0, solo con plantilla o manifiesto) envía todos los documentos y la IA **sustituye** lo que
+         *     asignaron las reglas en los ejes que organizan (dominio y tipo de material); no pregunta lo que decidió una persona
+         *     ni los ejes que solo etiquetan.
          *     ``ai_enrichment`` (1.5.0) pide a la IA (tarea ``enrich``) descripción y palabras clave de los documentos
          *     clasificados que no las declaran; tiene su propio presupuesto de documentos.
          */
@@ -2743,7 +2752,7 @@ export interface components {
              * @default unclassified
              * @enum {string}
              */
-            ai_scope: "unclassified" | "missing_axes";
+            ai_scope: "unclassified" | "missing_axes" | "all";
             /**
              * Build Site
              * @default true
@@ -2791,7 +2800,7 @@ export interface components {
              * @default unclassified
              * @enum {string}
              */
-            ai_scope: "unclassified" | "missing_axes";
+            ai_scope: "unclassified" | "missing_axes" | "all";
             /**
              * Build Site
              * @default true
@@ -3100,6 +3109,10 @@ export interface components {
             rules_confidence?: number | null;
             /** Rules Domain */
             rules_domain?: string | null;
+            /** Rules Material Type */
+            rules_material_type?: string | null;
+            /** Rules Material Type Confidence */
+            rules_material_type_confidence?: number | null;
             /** Title */
             title: string;
             /** Unclassified Reason */
@@ -3142,7 +3155,7 @@ export interface components {
              * @default off
              * @enum {string}
              */
-            ai_scope: "off" | "unclassified" | "missing_axes";
+            ai_scope: "off" | "unclassified" | "missing_axes" | "all";
             /**
              * Catalog
              * @default manifest
@@ -3181,7 +3194,7 @@ export interface components {
              * @default off
              * @enum {string}
              */
-            ai_scope: "off" | "unclassified" | "missing_axes";
+            ai_scope: "off" | "unclassified" | "missing_axes" | "all";
             /**
              * Catalog
              * @default manifest
@@ -4256,6 +4269,8 @@ export interface components {
             model?: string | null;
             /** Prompt Tokens */
             prompt_tokens?: number | null;
+            /** Replaced */
+            replaced?: number | null;
             /** Scope */
             scope?: string | null;
             /** Stopped */

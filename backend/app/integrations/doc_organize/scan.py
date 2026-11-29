@@ -4,7 +4,7 @@ Solo se llama desde el subproceso de un job: importa doc_organize **dentro** de 
 tipos propios con rutas absolutas del contenedor; el job las convierte en relativas a la ubicación antes de que
 lleguen a la BD o al usuario.
 
-Firma verificada en el tag ``v2.5.0`` (reverificada el 2026-11-26)::
+Firma verificada en el tag ``v2.7.0`` (reverificada el 2026-11-28, sin cambios desde v2.5.0)::
 
     ScanCommand().run_streaming(paths, output_dir, cache_db, folders_json, error_log_path=, history_log_path=, *,
                                 options: ScanOptions, on_progress: ProgressCallback, cancel_token: CancelToken)
