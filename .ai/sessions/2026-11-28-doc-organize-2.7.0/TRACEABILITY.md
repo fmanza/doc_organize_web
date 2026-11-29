@@ -30,9 +30,10 @@ Tras publicar doc_organize 2.7.0 (`ai_scope="all"`) y el `compare` del benchmark
 | Artefacto | Ruta | Estado |
 |---|---|---|
 | PLAN + AUDIT_PLAN | [PLAN.md](PLAN.md) · `644c5b0` | hecho |
-| Implementación | `be2ce07`, `6014051` | PR a `develop` |
+| Implementación | `be2ce07`, `6014051` | en #153 |
 | AUDIT_CODE | [AUDIT_CODE.md](AUDIT_CODE.md) | sin bloqueantes |
-| Release 3.2.0 | rama `release/3.2.0` | tras fusionar la funcionalidad |
+| Funcionalidad | #153 · `56d2abc` | fusionado |
+| Release 3.2.0 | rama `release/3.2.0` | PR a `develop` |
 
 ## Directrices para Futuras IAs
 - **[contexto IA]**: `ai_scope` es un `Literal` que solo se amplía; al añadir un valor, el validador de
