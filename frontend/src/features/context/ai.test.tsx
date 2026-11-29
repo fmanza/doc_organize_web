@@ -170,6 +170,7 @@ describe('ContextPage con IA', () => {
     expect(screen.getByText('Una llamada a la IA por documento')).toBeInTheDocument();
     expect(screen.getByText(/el contexto saldría mixto/)).toBeInTheDocument();
     expect(screen.getByText(/Los ejes que solo etiquetan no se piden/)).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /También los ejes de etiqueta vacíos/ })).not.toBeChecked();
     await user.click(screen.getByRole('button', { name: 'Construir' }));
 
     await waitFor(() => expect(callsTo(fetchMock, 'POST', '/api/v1/projects/7/runs')).toHaveLength(1));
@@ -179,6 +180,37 @@ describe('ContextPage con IA', () => {
       ai_classification: true,
       ai_scope: 'all',
     });
+  });
+
+  it('«Todos los documentos» con los ejes de etiqueta vacíos pide all_axes y avisa del corte (doc_organize 2.8.0)', async () => {
+    const fetchMock = stubApi({
+      ...BASE,
+      ...status({ classify: true }),
+      'POST /api/v1/projects/7/runs': {
+        status: 202,
+        body: runOut({ id: RUN_ID, operation: 'context_build' }),
+      },
+      [`GET /api/v1/runs/${RUN_ID}`]: { body: runOut({ id: RUN_ID, operation: 'context_build' }) },
+    });
+    const user = userEvent.setup();
+
+    renderRoute('/projects/7/context?paso=construir');
+
+    const toggle = await screen.findByRole('switch', { name: /Clasificar con IA/ });
+    await waitFor(() => expect(toggle).toBeEnabled());
+    await user.click(toggle);
+    await user.click(screen.getByRole('link', { name: '1. Taxonomía' }));
+    await user.click(await screen.findByRole('radio', { name: 'Manifiesto del proyecto' }));
+    await user.click(screen.getByRole('link', { name: '2. Construir' }));
+    await user.click(await screen.findByRole('radio', { name: 'Todos los documentos' }));
+    expect(screen.queryByText(/1 de cada 100 se cortó/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: /También los ejes de etiqueta vacíos/ }));
+    expect(screen.getByText(/1 de cada 100 se cortó/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Construir' }));
+
+    await waitFor(() => expect(callsTo(fetchMock, 'POST', '/api/v1/projects/7/runs')).toHaveLength(1));
+    const [request] = callsTo(fetchMock, 'POST', '/api/v1/projects/7/runs');
+    expect(await request?.clone().json()).toMatchObject({ catalog: 'manifest', ai_scope: 'all_axes' });
   });
 
   it('completar descripciones con IA va aparte de clasificar (1.5.0)', async () => {
@@ -310,5 +342,12 @@ describe('allScopeEstimate', () => {
       minutes: 60,
     });
     expect(allScopeEstimate({ documents_count: 1, unclassified_count: 0 })).toEqual({ count: 1, minutes: 1 });
+  });
+
+  it('con los ejes de etiqueta (all_axes) cuenta un 36 % más por documento', () => {
+    expect(allScopeEstimate({ documents_count: 150, unclassified_count: 30 }, true)).toEqual({
+      count: 180,
+      minutes: 81,
+    });
   });
 });

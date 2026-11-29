@@ -3,6 +3,7 @@ import {
   Anchor,
   Button,
   Card,
+  Checkbox,
   Group,
   NumberInput,
   SegmentedControl,
@@ -67,6 +68,10 @@ export function BuildCard({
   const [scope, setScope] = useState<AiScope>('unclassified');
   const scopable = catalog === 'template' || catalog === 'manifest';
   const aiScope: AiScope = scopable ? scope : 'unclassified';
+  // doc_organize 2.8.0: con «Todos los documentos», también los ejes de etiqueta vacíos (`all_axes`). Desmarcada por
+  // defecto: tarda más y en la medición no se probó que no empeore el dominio.
+  const [tagAxes, setTagAxes] = useState(false);
+  const sentScope: AiScope = aiScope === 'all' && tagAxes ? 'all_axes' : aiScope;
   const aiAvailable = status.data?.[AI_CLASSIFY_TASK] === true;
   const enrichmentAvailable = status.data?.enrich === true;
 
@@ -80,7 +85,7 @@ export function BuildCard({
         threshold,
         build_site: buildSite,
         ai_classification: withAi && aiAvailable,
-        ai_scope: withAi && aiAvailable ? aiScope : 'unclassified',
+        ai_scope: withAi && aiAvailable ? sentScope : 'unclassified',
         ai_enrichment: withEnrichment && enrichmentAvailable,
       }),
       { onSuccess: (run) => void navigate(`/runs/${run.id}`) },
@@ -164,13 +169,25 @@ export function BuildCard({
             <Text size="xs" c="dimmed">
               {t(`context.ai.scopeHelp.${aiScope}`)}
             </Text>
+            {aiScope === 'all' && (
+              <Checkbox
+                mt={4}
+                label={t('context.ai.tagAxes')}
+                description={t('context.ai.tagAxesHelp')}
+                checked={tagAxes}
+                onChange={(event) => setTagAxes(event.currentTarget.checked)}
+              />
+            )}
           </Stack>
         )}
         {withAi && aiAvailable && aiScope === 'all' && (
           // doc_organize 2.7.0: una llamada por documento; con un modelo externo sale todo el corpus (D2: avisar).
           <Alert color="orange" title={t('context.ai.allTitle')}>
-            {context ? t('context.ai.allCostKnown', allScopeEstimate(context)) : t('context.ai.allCost')}{' '}
+            {context
+              ? t('context.ai.allCostKnown', allScopeEstimate(context, tagAxes))
+              : t('context.ai.allCost')}{' '}
             {t('context.ai.allBudget')}
+            {tagAxes && ` ${t('context.ai.tagAxesTruncation')}`}
           </Alert>
         )}
         {withAi && aiAvailable && (

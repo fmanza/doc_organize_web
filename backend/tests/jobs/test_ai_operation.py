@@ -533,10 +533,45 @@ def test_ai_scope_all_replaces_the_rules_and_keeps_their_proposal(
     assert f"IA: {ai['replaced']} ejes sustituidos" in _events(db, ctx.run_id)
 
 
-def test_ai_scope_all_needs_a_template_or_the_manifest(user_client: TestClient, project: Project) -> None:
-    body = {"operation": "context_build", "catalog": "discover", "ai_classification": True, "ai_scope": "all"}
+def test_ai_scope_all_axes_also_fills_the_empty_tag_axes(
+    run: Any, project: Project, db: Session, litellm: FakeLiteLLM, user_client: TestClient, admin: Any
+) -> None:
+    """doc_organize 2.8.0: ``all_axes`` es ``all`` (sustituye dominio y tipo) y, en la misma llamada, rellena los ejes de
+    etiqueta vacíos (aquí ``accion``, ``rules: false``)."""
+    admin_client = login_as(user_client, admin.username, ADMIN_PASSWORD)
+    assert admin_client.put("/api/v1/taxonomy-templates/tipos", json={"markdown": TYPED_TEMPLATE}).status_code == 201
+    litellm.answers["classify"] = classify_answer(
+        {"domains": ["informes"], "material_types": ["copia"], "accion": ["migrar"]}
+    )
+    ctx, params = run(
+        {
+            "operation": "context_build",
+            "catalog": "template",
+            "template_name": "tipos",
+            "build_site": False,
+            "ai_classification": True,
+            "ai_scope": "all_axes",
+        }
+    )
+
+    result = operation.run_build(ctx, params, project).stored()
+
+    ai = result["ai"]
+    assert ai["scope"] == "all_axes" and ai["calls"] == 4 and ai["replaced"] > 0  # las mismas llamadas que «all»
+    assert all("accion" in (request.schema or {}).get("properties", {}) for request in litellm.sent("classify"))
+    page = user_client.get(f"/api/v1/projects/{project.id}/context/documents", params={"domain": "informes"}).json()
+    assert len(page["items"]) == 4
+    for doc in page["items"]:
+        assert doc["axes"]["domains"][0]["classified_by"] == "ai"
+        assert [(value["slug"], value["classified_by"]) for value in doc["axes"]["accion"]] == [("migrar", "ai")]
+    assert "rellena los ejes de etiqueta vacíos" in _events(db, ctx.run_id)
+
+
+@pytest.mark.parametrize("scope", ["all", "all_axes"])
+def test_ai_scope_all_needs_a_template_or_the_manifest(user_client: TestClient, project: Project, scope: str) -> None:
+    body = {"operation": "context_build", "catalog": "discover", "ai_classification": True, "ai_scope": scope}
     assert user_client.post(f"/api/v1/projects/{project.id}/runs", json=body).status_code == 422
-    assert ContextBuildParams.model_validate({**body, "catalog": "manifest"}).ai_scope == "all"
+    assert ContextBuildParams.model_validate({**body, "catalog": "manifest"}).ai_scope == scope
 
 
 def test_missing_axes_needs_a_catalog_with_tag_axes(user_client: TestClient, project: Project) -> None:

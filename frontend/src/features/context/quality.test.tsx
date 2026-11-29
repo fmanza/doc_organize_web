@@ -104,6 +104,43 @@ describe('Calidad', () => {
     const [request] = callsTo(fetchMock, 'POST', '/api/v1/projects/7/runs');
     expect(await request?.clone().json()).toEqual({ operation: 'context_evaluate', gold: 'xlsx' });
   });
+
+  it('con «Todos los documentos» ofrece los ejes de etiqueta vacíos y pide all_axes (doc_organize 2.8.0)', async () => {
+    const fetchMock = stubApi({
+      ...session(USER),
+      'GET /api/v1/projects/7': { body: PROJECT },
+      'GET /api/v1/projects/7/context/quality': { body: QUALITY },
+      'GET /api/v1/taxonomy-templates': { body: { items: [] } },
+      'POST /api/v1/projects/7/runs': {
+        status: 202,
+        body: runOut({ id: RUN_ID, operation: 'context_dry_run' }),
+      },
+      [`GET /api/v1/runs/${RUN_ID}`]: { body: runOut({ id: RUN_ID, operation: 'context_dry_run' }) },
+    });
+    const user = userEvent.setup();
+
+    renderRoute('/projects/7/context/quality');
+
+    const compare = await screen.findByRole('region', { name: 'Comparar cambios' });
+    expect(within(compare).queryByRole('checkbox', { name: /ejes de etiqueta/ })).not.toBeInTheDocument();
+    const [scope] = within(compare)
+      .getAllByLabelText('Clasificar con IA')
+      .filter((element) => element.tagName === 'INPUT');
+    if (!scope) throw new Error('sin selector de alcance');
+    await user.click(scope);
+    const listbox = document.getElementById(scope.getAttribute('aria-controls') ?? '');
+    await user.click(within(listbox as HTMLElement).getByRole('option', { name: 'Todos los documentos' }));
+    await user.click(within(compare).getByRole('checkbox', { name: /También los ejes de etiqueta vacíos/ }));
+    expect(within(compare).getByText(/1 de cada 100 se cortó/)).toBeInTheDocument();
+    await user.click(within(compare).getByRole('button', { name: 'Comparar' }));
+
+    await waitFor(() => expect(callsTo(fetchMock, 'POST', '/api/v1/projects/7/runs')).toHaveLength(1));
+    const [request] = callsTo(fetchMock, 'POST', '/api/v1/projects/7/runs');
+    expect(await request?.clone().json()).toMatchObject({
+      operation: 'context_dry_run',
+      ai_scope: 'all_axes',
+    });
+  });
 });
 
 describe('Informe del auditor', () => {

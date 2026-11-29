@@ -238,7 +238,8 @@ class ContextBuildParams(_Params):
     siempre están vacíos tras las reglas: con ellos van todos los documentos, hasta el tope de la tarea. ``all``
     (doc_organize 2.7.0, solo con plantilla o manifiesto) envía todos los documentos y la IA **sustituye** lo que
     asignaron las reglas en los ejes que organizan (dominio y tipo de material); no pregunta lo que decidió una persona
-    ni los ejes que solo etiquetan.
+    ni los ejes que solo etiquetan. ``all_axes`` (doc_organize 2.8.0, también solo con plantilla o manifiesto) es
+    ``all`` y, en la misma llamada, los ejes de etiqueta vacíos, que solo se rellenan.
     ``ai_enrichment`` (1.5.0) pide a la IA (tarea ``enrich``) descripción y palabras clave de los documentos
     clasificados que no las declaran; tiene su propio presupuesto de documentos.
     """
@@ -251,7 +252,7 @@ class ContextBuildParams(_Params):
     threshold: float = Field(default=0.5, ge=0, le=1)
     build_site: bool = True
     ai_classification: bool = False
-    ai_scope: Literal["unclassified", "missing_axes", "all"] = "unclassified"
+    ai_scope: Literal["unclassified", "missing_axes", "all", "all_axes"] = "unclassified"
     ai_enrichment: bool = False
     template_markdown: str | None = Field(default=None, max_length=MAX_TEMPLATE_BYTES)
 
@@ -268,8 +269,14 @@ class ContextBuildParams(_Params):
                 "«missing_axes» solo se usa con una plantilla o el manifiesto: los demás catálogos no tienen ejes de "
                 "etiqueta"
             )
-        if self.ai_classification and self.ai_scope == "all" and self.catalog not in ("template", "manifest"):
-            raise ValueError("«all» solo se usa con una plantilla o el manifiesto: la IA clasifica con sus ejes")
+        if (
+            self.ai_classification
+            and self.ai_scope in ("all", "all_axes")
+            and self.catalog not in ("template", "manifest")
+        ):
+            raise ValueError(
+                f"«{self.ai_scope}» solo se usa con una plantilla o el manifiesto: la IA clasifica con sus ejes"
+            )
         return self
 
 
@@ -320,7 +327,7 @@ class ContextDryRunParams(_Params):
     gold: Literal["xlsx", "decisions"] = "xlsx"
     catalog: Literal["template", "manifest"] = "manifest"
     template_name: TemplateName | None = None
-    ai_scope: Literal["off", "unclassified", "missing_axes", "all"] = "off"
+    ai_scope: Literal["off", "unclassified", "missing_axes", "all", "all_axes"] = "off"
     model_classify: Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}$")] | None = None
     profile_markdown: str | None = Field(default=None, max_length=32_768)
     max_documents: int = Field(default=50, ge=1, le=5000)

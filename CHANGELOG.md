@@ -5,6 +5,19 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+### Added
+
+- **backend, frontend**: doc_organize 2.8.0 y la casilla **«También los ejes de etiqueta vacíos»** con «Todos los
+  documentos», al construir y en «Comparar cambios» (`ai_scope="all_axes"`): en la misma llamada, la IA rellena además
+  los ejes que solo etiquetan y están vacíos (por ejemplo, uno `rules: false` como una acción de migración); no cambia
+  lo que pusieron las reglas en ellos. Desmarcada por defecto. El aviso de coste estima un 36 % más y avisa de que 1
+  respuesta de cada 100 se cortó en la medición de la librería. Solo con plantilla o manifiesto (422 si no).
+
+### Changed
+
+- **backend**: doc_organize 2.7.0 → 2.8.0 (wheel por URL con hash, ADR-006). Firmas de la capa anticorrupción
+  verificadas en `v2.8.0`.
+
 ## [3.2.0] - 2026-11-29
 
 Adopta doc_organize 2.7.0: la IA sobre todos los documentos al construir el contexto y al comparar cambios. Sin

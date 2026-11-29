@@ -2732,7 +2732,8 @@ export interface components {
          *     siempre están vacíos tras las reglas: con ellos van todos los documentos, hasta el tope de la tarea. ``all``
          *     (doc_organize 2.7.0, solo con plantilla o manifiesto) envía todos los documentos y la IA **sustituye** lo que
          *     asignaron las reglas en los ejes que organizan (dominio y tipo de material); no pregunta lo que decidió una persona
-         *     ni los ejes que solo etiquetan.
+         *     ni los ejes que solo etiquetan. ``all_axes`` (doc_organize 2.8.0, también solo con plantilla o manifiesto) es
+         *     ``all`` y, en la misma llamada, los ejes de etiqueta vacíos, que solo se rellenan.
          *     ``ai_enrichment`` (1.5.0) pide a la IA (tarea ``enrich``) descripción y palabras clave de los documentos
          *     clasificados que no las declaran; tiene su propio presupuesto de documentos.
          */
@@ -2752,7 +2753,7 @@ export interface components {
              * @default unclassified
              * @enum {string}
              */
-            ai_scope: "unclassified" | "missing_axes" | "all";
+            ai_scope: "unclassified" | "missing_axes" | "all" | "all_axes";
             /**
              * Build Site
              * @default true
@@ -2800,7 +2801,7 @@ export interface components {
              * @default unclassified
              * @enum {string}
              */
-            ai_scope: "unclassified" | "missing_axes" | "all";
+            ai_scope: "unclassified" | "missing_axes" | "all" | "all_axes";
             /**
              * Build Site
              * @default true
@@ -3155,7 +3156,7 @@ export interface components {
              * @default off
              * @enum {string}
              */
-            ai_scope: "off" | "unclassified" | "missing_axes" | "all";
+            ai_scope: "off" | "unclassified" | "missing_axes" | "all" | "all_axes";
             /**
              * Catalog
              * @default manifest
@@ -3194,7 +3195,7 @@ export interface components {
              * @default off
              * @enum {string}
              */
-            ai_scope: "off" | "unclassified" | "missing_axes" | "all";
+            ai_scope: "off" | "unclassified" | "missing_axes" | "all" | "all_axes";
             /**
              * Catalog
              * @default manifest

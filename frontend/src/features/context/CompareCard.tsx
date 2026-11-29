@@ -3,6 +3,7 @@ import {
   Badge,
   Button,
   Card,
+  Checkbox,
   Group,
   NumberInput,
   Select,
@@ -37,6 +38,8 @@ export function CompareCard({
   const templates = useTemplates();
   const [template, setTemplate] = useState<string | null>(null);
   const [scope, setScope] = useState<'off' | 'unclassified' | 'missing_axes' | 'all'>('off');
+  // doc_organize 2.8.0: con «Todos los documentos», también los ejes de etiqueta vacíos (`all_axes`).
+  const [tagAxes, setTagAxes] = useState(false);
   const [model, setModel] = useState('');
   const [profile, setProfile] = useState('');
   const [budget, setBudget] = useState<number | string>(50);
@@ -74,6 +77,14 @@ export function CompareCard({
             onChange={(value) => setScope((value ?? 'off') as typeof scope)}
           />
         </Group>
+        {scope === 'all' && (
+          <Checkbox
+            label={t('quality.tagAxes')}
+            description={t('context.ai.tagAxesHelp')}
+            checked={tagAxes}
+            onChange={(event) => setTagAxes(event.currentTarget.checked)}
+          />
+        )}
         <Group grow align="flex-end">
           <TextInput
             label={t('quality.model')}
@@ -102,6 +113,7 @@ export function CompareCard({
           <Alert color="orange">
             {t('quality.aiWarning')}
             {scope === 'all' && ` ${t('quality.allWarning')}`}
+            {scope === 'all' && tagAxes && ` ${t('context.ai.tagAxesTruncation')}`}
           </Alert>
         )}
         {run.error && <ErrorAlert error={run.error} />}
@@ -120,7 +132,7 @@ export function CompareCard({
                 gold: source,
                 catalog: template ? 'template' : 'manifest',
                 template_name: template,
-                ai_scope: scope,
+                ai_scope: scope === 'all' && tagAxes ? 'all_axes' : scope,
                 model_classify: model.trim() || null,
                 profile_markdown: profile.trim() ? profile : null,
                 max_documents: Number(budget) || 50,

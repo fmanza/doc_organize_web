@@ -149,13 +149,26 @@ reglas (y el 35 % y 55 % de asignar siempre el valor más frecuente). A cambio:
 - Si los documentos superan el máximo de clasificar por ejecución, los que pasan del tope se quedan con lo de las
   reglas: el contexto sale mixto. Súbelo antes en «IA › Parámetros» (máximo de documentos a clasificar por ejecución).
 - Lo decidido por una persona en [Revisar clasificación](contexto.md#revisar-clasificación-20) no se pregunta ni se
-  cambia, y los ejes que solo etiquetan no se piden.
+  cambia, y los ejes que solo etiquetan no se piden (salvo con la casilla de abajo).
 - La cola de revisión no se llena de «la IA no coincide con las reglas» (serían casi todos los documentos).
 - El resultado de la ejecución dice cuántos ejes sustituyó la IA, y «Cómo se clasificó» enseña lo que habían propuesto
   las reglas en el dominio y en el tipo de material.
 
+**«También los ejes de etiqueta vacíos»** (3.3.0, doc_organize 2.8.0) es una casilla que aparece con «Todos los
+documentos». Marcada, en la **misma llamada** la IA rellena además los ejes que solo etiquetan y están vacíos tras las
+reglas, como uno sin reglas (una «acción» de migración), que de otro modo se quedaría vacío en todos los documentos. Lo
+que pusieron las reglas en esos ejes no se pide ni se cambia. Va desmarcada por defecto porque:
+
+- Tarda en torno a un **36 % más** (respuestas más largas, las mismas llamadas); el aviso de coste lo tiene en cuenta.
+- En la medición de doc_organize (100 documentos, una plantilla con un eje sin reglas), el tipo subió de 0,78 a 0,83
+  y el dominio de 0,57 a 0,58, pero el intervalo del dominio fue demasiado ancho para asegurar que no empeora.
+- 1 respuesta de cada 100 se cortó por el tope de tokens de la tarea; ese documento se queda con lo de las reglas (el
+  log de la ejecución cuenta los fallos de la IA).
+
+Márcala si la plantilla tiene ejes que solo decide la IA o una persona y los quieres rellenos.
+
 No es el valor por defecto: pruébalo antes en [Comparar cambios](contexto.md#calidad-20), que también ofrece «Todos los
-documentos» y muestra, por eje, la exactitud de asignar siempre el valor más frecuente para saber si la prueba la
+documentos» (y su casilla) y muestra, por eje, la exactitud de asignar siempre el valor más frecuente para saber si la prueba la
 supera. Las **reglas de desempate** del perfil del proyecto (`.doc_organize/profile.md`) son la forma de orientar a la
 IA en los casos dudosos.
 

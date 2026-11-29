@@ -205,6 +205,7 @@ def test_dry_run_compares_without_saving(
     assert "profile_markdown" not in public and "template_markdown" not in public
 
 
+@pytest.mark.parametrize("scope", ["all", "all_axes"])
 def test_dry_run_with_ai_on_every_document(
     run: Any,
     project: Project,
@@ -212,9 +213,10 @@ def test_dry_run_with_ai_on_every_document(
     user_client: TestClient,
     admin: User,
     monkeypatch: pytest.MonkeyPatch,
+    scope: str,
 ) -> None:
     """doc_organize 2.7.0: ``ai_scope="all"`` en «Comparar cambios» envía todos los documentos de la referencia; el
-    informe trae la línea base de mayoría de cada eje."""
+    informe trae la línea base de mayoría de cada eje. 2.8.0: igual con ``all_axes``."""
     admin_client = login_as(user_client, admin.username, ADMIN_PASSWORD)
     assert admin_client.put("/api/v1/taxonomy-templates/ejes", json={"markdown": AXES_TEMPLATE}).status_code == 201
     ctx, params = run(DOMAINS)
@@ -230,12 +232,12 @@ def test_dry_run_with_ai_on_every_document(
             "gold": "xlsx",
             "catalog": "template",
             "template_name": "ejes",
-            "ai_scope": "all",
+            "ai_scope": scope,
         }
     )
     result = quality.run_dry_run(ctx2, params2, project).stored()
 
-    assert result["ai"]["scope"] == "all" and result["ai"]["calls"] == result["documents"] == 3
+    assert result["ai"]["scope"] == scope and result["ai"]["calls"] == result["documents"] == 3
     assert result["ai"]["replaced"] >= 1  # las reglas colocaron facturas; la IA dice «informes»
     domains = result["candidate"]["axes"]["domains"]
     assert domains["majority_value"] and domains["majority_accuracy"] is not None
