@@ -49,7 +49,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
 def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
     """Ajustes con carpetas temporales; limpia las cachés de proceso."""
     monkeypatch.setenv("DOW_ENVIRONMENT", "test")
-    for name in ("data", "workspace", "static"):
+    for name in ("data", "workspace", "static", "docs"):
         monkeypatch.setenv(f"DOW_{name.upper()}_DIR", str(tmp_path / name))
     monkeypatch.setenv("DOW_LOCATIONS_ROOT", str(tmp_path / "mnt"))
     # Los límites por IP (Fase 10) no deben frenar a los tests, que hacen todo desde «testclient»; los suyos los bajan.

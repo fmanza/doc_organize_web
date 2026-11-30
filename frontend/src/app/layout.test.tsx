@@ -138,3 +138,16 @@ describe('Layout: menú contraído a una barra de iconos', () => {
     expect(screen.queryByRole('button', { name: 'Desplegar el menú' })).not.toBeInTheDocument();
   });
 });
+
+describe('Ayuda (3.2)', () => {
+  it('la cabecera enlaza la documentación (/docs/) en una pestaña nueva', async () => {
+    stubApi(session(USER));
+
+    renderRoute('/');
+    const help = await screen.findByRole('link', { name: 'Ayuda (se abre en una pestaña nueva)' });
+
+    expect(help).toHaveAttribute('href', '/docs/');
+    expect(help).toHaveAttribute('target', '_blank');
+    expect(help).toHaveAttribute('rel', 'noopener');
+  });
+});

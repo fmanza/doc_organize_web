@@ -83,6 +83,10 @@ uv run --frozen --project backend --only-group docs zensical serve            # 
 uv run --frozen --project backend --only-group docs zensical build --strict   # lo que comprueba el CI
 ```
 
+La aplicación lo sirve en `/docs/` (enlace **Ayuda**) si `DOW_DOCS_DIR` apunta a un sitio construido; en la imagen lo
+construye la etapa `docs-build` del `Dockerfile`. En desarrollo, el proxy de Vite pasa `/docs` a la API: tras
+`zensical build`, arranca la API con `DOW_DOCS_DIR=../site`.
+
 ## E2E
 
 Como en el CI: carpetas sintéticas de `dev-data/e2e` como ubicaciones (`docker-compose.e2e.yml`, que añade un

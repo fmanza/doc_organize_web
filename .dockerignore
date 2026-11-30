@@ -15,7 +15,7 @@ secrets
 .ai
 .claude
 .github
-docs
+# docs/ y zensical.toml entran: la etapa docs-build construye el sitio servido en /docs/
 *.md
 !README.md
 dev-data

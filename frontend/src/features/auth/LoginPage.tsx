@@ -1,9 +1,10 @@
-import { Button, Center, Paper, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Anchor, Button, Center, Paper, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
 import { z } from 'zod';
 
+import { DOCS_URL } from '../../app/docs';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { zodResolver } from '../../components/forms';
 import { safeNext, useLogin, useMe } from './useAuth';
@@ -69,6 +70,16 @@ export function LoginPage() {
             <Button type="submit" loading={login.isPending}>
               {t('auth.login')}
             </Button>
+            <Anchor
+              href={DOCS_URL}
+              target="_blank"
+              rel="noopener"
+              size="sm"
+              ta="center"
+              aria-label={t('nav.helpNewTab')}
+            >
+              {t('nav.help')}
+            </Anchor>
           </Stack>
         </form>
       </Paper>

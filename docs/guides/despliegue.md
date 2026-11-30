@@ -41,6 +41,14 @@ Sin `worker` la aplicación funciona, pero las ejecuciones se quedan **en cola**
 capacidades (GPU, audio/vídeo, LibreOffice, modelos) y sondea las ubicaciones cada
 `location_probe_interval_minutes`.
 
+### Ayuda en `/docs/` (3.5)
+
+`web` sirve también este sitio de documentación en `/docs/`, **sin iniciar sesión**, y la interfaz lo enlaza con
+**Ayuda** (icono de la cabecera y enlace de la página de acceso). Va dentro de la imagen: la etapa `docs-build` del
+`Dockerfile` lo construye con Zensical a partir de `docs/`, así que sigue la versión de la aplicación y no necesita
+Internet (usa las fuentes del sistema). Tiene su propia CSP, que solo admite los scripts inline del tema por su hash
+`sha256`. Si la imagen no lo lleva (`DOW_DOCS_DIR` sin `index.html`), `/docs/` no se sirve.
+
 ### Diagnóstico (2.0)
 
 **Administración → Diagnóstico** (admin de instancia) ejecuta `check_environment` de doc_organize en el servidor web:
