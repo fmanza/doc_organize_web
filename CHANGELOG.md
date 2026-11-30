@@ -5,6 +5,12 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-11-30
+
+Ubicaciones con su ruta, subcarpetas reales en Documentos, un «Ordenar por» que se nota y filtros de Contexto sobre
+todos los dominios. Adopta doc_organize 2.9.0. Sin migraciones; se actualiza desde la 3.3.1 cambiando la imagen.
+Reescanear un proyecto rellena el tipo de sus documentos de Office.
+
 ### Added
 
 - **backend, frontend**: el origen y el destino de un proyecto muestran la **«Ruta para mostrar»** de su ubicación más

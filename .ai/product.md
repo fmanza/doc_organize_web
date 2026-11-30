@@ -2,8 +2,9 @@
 
 - **Qué es**: aplicación web multiusuario (FastAPI + React) que expone la funcionalidad de la librería doc_organize y
   sustituye a su web integrada.
-- **Versión actual**: 3.3.1 (estimación de tiempo de los ejes de etiqueta corregida) con doc_organize 2.8.0, sobre
-  la 3.3.0 («Todos los documentos» también con los ejes de etiqueta vacíos), la 3.2.0 («Todos los documentos» con
+- **Versión actual**: 3.4.0 con doc_organize 2.9.0 (ubicaciones con su ruta, subcarpetas en Documentos, orden que se
+  ve y filtros de Contexto sobre todos los dominios), sobre la 3.3.1 (estimación de los ejes de etiqueta), la 3.3.0
+  («Todos los documentos» también con los ejes de etiqueta vacíos), la 3.2.0 («Todos los documentos» con
   la IA, ejes sustituidos, propuesta de las reglas por eje y la mayoría en «Comparar cambios»), la 3.1.0 (menú
   contraíble a iconos y filtros de
   ejecuciones completos), la 3.0.0 (línea base de migraciones, sin compatibilidad heredada y ejecuciones tipadas),
