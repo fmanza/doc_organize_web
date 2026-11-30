@@ -5,6 +5,19 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+### Added
+
+- **backend, frontend, docker**: **Ayuda**. La aplicación sirve el sitio de documentación (Zensical) en `/docs/`, sin
+  iniciar sesión, y la interfaz lo enlaza en una pestaña nueva (icono en la cabecera y enlace en la página de acceso).
+  El sitio va dentro de la imagen (etapa `docs-build` del `Dockerfile`, `DOW_DOCS_DIR=/app/docs`) y se sirve con su
+  propia CSP, que admite solo los scripts inline del tema por su hash `sha256`. Fuera de `/api` y de OpenAPI: sin
+  cambios en el contrato.
+
+### Changed
+
+- **docs**: el sitio usa las fuentes del sistema (`font = false` en `zensical.toml`) en lugar de Google Fonts, para
+  verse sin Internet y dentro de la CSP de la aplicación.
+
 ## [3.4.0] - 2026-11-30
 
 Ubicaciones con su ruta, subcarpetas reales en Documentos, un «Ordenar por» que se nota y filtros de Contexto sobre

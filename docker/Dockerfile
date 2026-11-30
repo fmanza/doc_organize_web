@@ -44,6 +44,21 @@ RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen
 ENV PATH=/opt/venv/bin:$PATH
 CMD ["uv", "run", "--frozen", "pytest"]
 
+# ---------- 2b'. Sitio de documentación (Zensical), servido por la API en /docs/ ----------
+# Sin --strict: en el contexto de build solo está docs/ (los enlaces al código quedan fuera); el job `docs` del CI ya
+# construye el sitio con --strict sobre el repositorio completo.
+FROM ${PYTHON_IMAGE} AS docs-build
+COPY --from=uv /uv /bin/uv
+ENV UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=0 \
+    UV_PROJECT_ENVIRONMENT=/opt/docs-venv
+WORKDIR /src
+COPY backend/pyproject.toml backend/uv.lock ./backend/
+RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --project backend --only-group docs --no-install-project
+COPY zensical.toml ./
+COPY docs/ ./docs/
+RUN uv run --frozen --project backend --only-group docs --no-sync zensical build
+
 # ---------- 2c. Dependencias de la variante GPU ----------
 # Grupo `gpu`: torch del índice CUDA 13.0 de PyTorch y doc_organize[ocr-gpu] (EasyOCR). Varios GB: fuera del CI.
 FROM backend-build AS backend-build-gpu
@@ -77,6 +92,7 @@ ENV PATH=/opt/venv/bin:$PATH \
     DOW_LOCATIONS_ROOT=/mnt \
     DOW_MODELS_DIR=/models \
     DOW_STATIC_DIR=/app/static \
+    DOW_DOCS_DIR=/app/docs \
     HF_HOME=/models/hf \
     HF_HUB_OFFLINE=1
 
@@ -85,6 +101,7 @@ COPY --chown=app:app backend/app ./app
 COPY --chown=app:app backend/alembic ./alembic
 COPY --chown=app:app backend/alembic.ini ./alembic.ini
 COPY --chown=app:app --from=frontend-build /fe/dist ./static
+COPY --chown=app:app --from=docs-build /src/site ./docs
 COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 
 USER app

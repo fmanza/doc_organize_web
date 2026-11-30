@@ -24,7 +24,8 @@ import { ColorSchemeSync } from './ColorSchemeSync';
 import { LanguageSync } from './LanguageSync';
 import { RunNotifier } from '../features/runs/RunNotifier';
 import { Icon } from '../components/Icon';
-import { NAV_ICON_SIZE, NAV_ICONS, NAV_RAIL_ICONS, type NavIconKey } from '../components/icons';
+import { HelpIcon, NAV_ICON_SIZE, NAV_ICONS, NAV_RAIL_ICONS, type NavIconKey } from '../components/icons';
+import { DOCS_URL } from './docs';
 import { useMe } from '../features/auth/useAuth';
 import { useProject } from '../features/projects/useProjects';
 import { type AdminPage, visibleAdminMenu } from './adminMenu';
@@ -269,6 +270,21 @@ export function Layout() {
           </Group>
           <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
             <TenantSwitcher />
+            {/* Documentación servida por la API en /docs/ (fuera de la SPA): enlace normal en una pestaña nueva. */}
+            <Tooltip label={t('nav.help')}>
+              <ActionIcon
+                component="a"
+                href={DOCS_URL}
+                target="_blank"
+                rel="noopener"
+                variant="subtle"
+                color="gray"
+                size="lg"
+                aria-label={t('nav.helpNewTab')}
+              >
+                <Icon of={HelpIcon} size={NAV_ICON_SIZE} />
+              </ActionIcon>
+            </Tooltip>
             <UserMenu />
           </Group>
         </Group>

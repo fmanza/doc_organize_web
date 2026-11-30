@@ -81,6 +81,8 @@
     "close": "Close the menu",
     "collapse": "Collapse the menu to icons",
     "expand": "Expand the menu",
+    "help": "Help",
+    "helpNewTab": "Help (opens in a new tab)",
     "diagnostics": "Diagnostics"
   },
   "auth": {

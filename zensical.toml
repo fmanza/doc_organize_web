@@ -77,6 +77,8 @@ nav = [
 
 [project.theme]
 language = "es"
+# Fuentes del sistema: la app sirve el sitio en /docs/ sin Internet y su CSP no admite Google Fonts.
+font = false
 features = [
   "navigation.tabs",
   "navigation.top",

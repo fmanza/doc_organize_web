@@ -13,7 +13,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
 
 from app import __version__
-from app.api import health, metrics, site
+from app.api import docs, health, metrics, site
 from app.api.v1 import router as v1_router
 from app.core.config import Settings, get_settings
 from app.core.errors import install_error_handlers, problem
@@ -70,6 +70,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(api)
     app.include_router(metrics.router)
     app.include_router(site.router)  # antes de la SPA: su ruta comodín no debe tapar /site/
+    docs_router = docs.build_router(settings.docs_dir)
+    if docs_router is not None:
+        app.include_router(docs_router)  # también antes de la SPA
 
     _mount_spa(app, settings.static_dir)
     return app

@@ -26,6 +26,7 @@ class Settings(BaseSettings):
         locations_root: Única raíz bajo la que puede registrarse una ubicación (Fase 2, ADR-007).
         models_dir: Modelos de Docling/OCR precargados (Fase 4, ADR-011).
         static_dir: Build del frontend servido por la API; si no existe, solo se sirve ``/api``.
+        docs_dir: Sitio de documentación (Zensical) servido en ``/docs/``; si no tiene ``index.html``, no se sirve.
         log_level: Nivel del logger raíz.
         app_secret_key: Clave de firma de CSRF (Fase 1, ADR-003).
         fernet_keys: Claves Fernet separadas por comas; la primera cifra (Fase 8, ADR-004).
@@ -84,6 +85,7 @@ class Settings(BaseSettings):
     locations_root: Path = Path("/mnt")
     models_dir: Path = Path("/models")
     static_dir: Path = Path("/app/static")
+    docs_dir: Path = Path("/app/docs")
     log_level: str = "INFO"
     app_secret_key: SecretStr | None = None
     fernet_keys: SecretStr | None = None

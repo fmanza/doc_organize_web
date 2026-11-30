@@ -81,6 +81,8 @@
     "close": "Cerrar el menú",
     "collapse": "Contraer el menú a iconos",
     "expand": "Desplegar el menú",
+    "help": "Ayuda",
+    "helpNewTab": "Ayuda (se abre en una pestaña nueva)",
     "diagnostics": "Diagnóstico"
   },
   "auth": {

@@ -105,6 +105,17 @@ describe('LoginPage', () => {
     expect(screen.getAllByText('Campo obligatorio')).toHaveLength(2);
     expect(callsTo(fetchMock, 'POST', '/api/v1/auth/login')).toHaveLength(0);
   });
+
+  it('enlaza la ayuda (/docs/) en una pestaña nueva sin iniciar sesión', async () => {
+    stubApi(session(null));
+
+    renderRoute('/login');
+    const help = await screen.findByRole('link', { name: 'Ayuda (se abre en una pestaña nueva)' });
+
+    expect(help).toHaveAttribute('href', '/docs/');
+    expect(help).toHaveAttribute('target', '_blank');
+    expect(help).toHaveAttribute('rel', 'noopener');
+  });
 });
 
 describe('menú de usuario', () => {
