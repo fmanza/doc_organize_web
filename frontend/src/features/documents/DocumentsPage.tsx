@@ -3,6 +3,7 @@ import {
   Anchor,
   Badge,
   Box,
+  Breadcrumbs,
   Button,
   Center,
   Group,
@@ -35,6 +36,7 @@ import {
   ROOT_FOLDER,
   useDocuments,
   useMimeTypes,
+  useSubfolders,
 } from './useDocuments';
 
 const DOCUMENT_SORT: readonly DocumentSort[] = [
@@ -68,16 +70,23 @@ export function DocumentsPage() {
   const [folder, setFolder] = useState<string | null>(null);
   const [conversionStatus, setConversionStatus] = useState<ConversionStatus | null>(null);
   const [mimeTypes, setMimeTypes] = useState<string[]>([]);
+  // 3.4.0 (doc_organize 2.9.0): subcarpeta real de la carpeta de origen; «» = toda la carpeta.
+  const [subfolder, setSubfolder] = useState('');
   // web 1.3.0: orden por columna (doc_organize 1.2.0, G40); la búsqueda sigue siendo la del nombre o subcarpeta.
   const sortKeys = project.data && canDo(project.data, 'owner') ? OWNER_SORT : DOCUMENT_SORT;
   const list = useListState(sortKeys);
   const { paging } = list;
-  const documents = useDocuments(
-    projectId,
-    { search: debounced, folder, conversionStatus, mimeTypes },
-    list.query,
-  );
-  const types = useMimeTypes(projectId, { search: debounced, folder, conversionStatus });
+  const filters = { search: debounced, folder, conversionStatus, mimeTypes, subfolder };
+  const documents = useDocuments(projectId, filters, list.query);
+  const types = useMimeTypes(projectId, { search: debounced, folder, conversionStatus, subfolder });
+  // Cada carpeta de origen tiene sus subcarpetas: con varias, se navega después de elegir una.
+  const sourceCount = project.data?.source_subpaths.length ?? 0;
+  const canBrowse = sourceCount === 1 || folder !== null;
+  const children = useSubfolders(projectId, filters, canBrowse);
+  const goTo = (path: string) => {
+    setSubfolder(path);
+    paging.setPage(1, true);
+  };
   // 2.7 (ADR-017): lo excluido que siga en la caché se lista, pero no se usa (sin recuento: exigiría leer toda la caché).
   const exclusions = useProjectExclusions(projectId);
 
@@ -137,20 +146,43 @@ export function DocumentsPage() {
           }
           style={{ flex: 1, minWidth: 200 }}
         />
-        <Select
-          label={t('documents.folder')}
-          placeholder={t('documents.allFolders')}
-          clearable
-          value={folder}
-          onChange={(value) => {
-            setFolder(value);
-            paging.setPage(1, true);
-          }}
-          data={project.data.source_subpaths.map((subpath) => ({
-            value: subpath === '' ? ROOT_FOLDER : subpath,
-            label: folderLabel(subpath, root),
-          }))}
-        />
+        {/* 3.4.0: con una sola carpeta de origen el filtro no servía de nada (solo «Raíz»); las subcarpetas van aparte. */}
+        {sourceCount > 1 && (
+          <Select
+            label={t('documents.folder')}
+            placeholder={t('documents.allFolders')}
+            clearable
+            value={folder}
+            onChange={(value) => {
+              setFolder(value);
+              setSubfolder(''); // las subcarpetas son de esa carpeta de origen
+              paging.setPage(1, true);
+            }}
+            data={project.data.source_subpaths.map((subpath) => ({
+              value: subpath === '' ? ROOT_FOLDER : subpath,
+              label: folderLabel(subpath, root),
+            }))}
+          />
+        )}
+        {canBrowse && (children.data?.length ?? 0) > 0 && (
+          <Select
+            label={t('documents.subfolder')}
+            placeholder={t('documents.chooseSubfolder')}
+            searchable
+            value={null}
+            onChange={(value) => value && goTo(value)}
+            data={(children.data ?? []).map((child) => ({
+              value: child.path,
+              label: t('documents.subfolderOption', {
+                name: child.name,
+                count: child.count,
+                formatted: formatCount(child.count),
+              }),
+            }))}
+            nothingFoundMessage={t('documents.noSubfolders')}
+            maw={300}
+          />
+        )}
         <Select
           label={t('documents.status')}
           placeholder={t('documents.allStatuses')}
@@ -204,6 +236,27 @@ export function DocumentsPage() {
           }))}
         />
       </Group>
+      {subfolder && (
+        <Box component="nav" aria-label={t('documents.subfolderTrail')}>
+          <Breadcrumbs>
+            <Anchor component="button" type="button" size="sm" onClick={() => goTo('')}>
+              {t('documents.wholeFolder')}
+            </Anchor>
+            {subfolder.split('/').map((part, index, parts) => {
+              const path = parts.slice(0, index + 1).join('/');
+              return index === parts.length - 1 ? (
+                <Text key={path} size="sm" fw={600} aria-current="location">
+                  {part}
+                </Text>
+              ) : (
+                <Anchor key={path} component="button" type="button" size="sm" onClick={() => goTo(path)}>
+                  {part}
+                </Anchor>
+              );
+            })}
+          </Breadcrumbs>
+        </Box>
+      )}
       {documents.isError ? (
         <ErrorAlert error={documents.error} />
       ) : documents.isPending ? (
@@ -212,7 +265,7 @@ export function DocumentsPage() {
         </Center>
       ) : total === 0 ? (
         <Text c="dimmed" role="status">
-          {debounced || folder || conversionStatus || mimeTypes.length > 0
+          {debounced || folder || subfolder || conversionStatus || mimeTypes.length > 0
             ? t('documents.noMatches')
             : t('documents.empty')}
         </Text>

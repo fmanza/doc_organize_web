@@ -15,6 +15,16 @@ ROADMAP (`0.<fase+1>.0`).
   (`all_domains=true` en `GET /context/documents`; 422 con `domain`), recuentos por valor de eje **con los filtros
   activos** (`GET /context/documents/axes`, sin el filtro del propio eje), «N de M» por dominio, texto de dónde se busca
   y **Quitar filtros**.
+- **backend, frontend**: Documentos: filtro por **subcarpeta real** (doc_organize 2.9.0). Selector «Subcarpeta» con el
+  recuento de cada una y migas para volver; `GET /documents/subfolders` y `subfolder` en `GET /documents` y
+  `/documents/mime-types` (422 `subfolder_invalid` con `..` o con varias carpetas de origen sin elegir una). El filtro
+  de carpeta pasa a «Carpeta de origen» y solo aparece si hay varias (con una, siempre decía «Raíz»).
+
+### Changed
+
+- **backend**: doc_organize 2.8.0 → 2.9.0 (wheel por URL con hash, ADR-006). Firmas de la capa anticorrupción
+  verificadas en `v2.9.0`. Los documentos de Office reciben su tipo MIME al reescanear (en la imagen no había
+  `/etc/mime.types`).
 
 ### Fixed
 

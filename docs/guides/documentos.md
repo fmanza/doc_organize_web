@@ -18,7 +18,10 @@ la fecha de la última actualización y el estado de la conversión:
 - **Buscar por nombre o subcarpeta** filtra por cualquier parte de la ruta dentro de la carpeta de origen, sin
   distinguir mayúsculas.
 - **Estado** muestra solo los documentos convertidos, con error, pendientes…
-- **Carpeta** limita la lista a una carpeta de origen.
+- **Carpeta de origen** limita la lista a una de las carpetas de origen del proyecto; solo aparece si tiene varias.
+- **Subcarpeta** (3.4.0) entra en una subcarpeta real de los documentos, con cuántos hay en cada una; las migas de
+  encima de la lista vuelven a un nivel anterior o a **Toda la carpeta**. Se navega nivel a nivel, y cada nivel incluye
+  lo que cuelga de él. Con varias carpetas de origen, se elige antes una: cada una tiene sus subcarpetas.
 - **Tipo de fichero** filtra por uno o varios tipos MIME; el desplegable dice cuántos documentos hay de cada uno (los
   escaneados antes de la 1.5 no lo tienen).
 - **Ordenar por**: ruta, última actualización, estado de conversión, fallos seguidos o tipo; los propietarios del

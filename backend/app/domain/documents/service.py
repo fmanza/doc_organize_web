@@ -23,6 +23,7 @@ from app.domain.documents.errors import (
     OutputTooLargeError,
     OutputTypeNotAllowedError,
     OwnerOrderForbiddenError,
+    SubfolderInvalidError,
 )
 from app.domain.documents.outputs import output_paths
 from app.domain.documents.paths import DocumentNamer, folder_roots
@@ -91,6 +92,30 @@ def select_folders(project: Project, folder: str | None) -> list[str]:
     return [clean]
 
 
+def select_subfolder(project: Project, folder: str | None, subfolder: str | None) -> tuple[list[str], str | None]:
+    """Carpetas de origen y subcarpeta normalizada del filtro (3.4.0, doc_organize 2.9.0).
+
+    Una subcarpeta es relativa a **una** carpeta de origen: con varias, hay que elegir antes ``folder``. ``""`` es la
+    raíz de esa carpeta y no filtra.
+
+    Raises:
+        FolderNotInProjectError: ``folder`` no es una carpeta de origen del proyecto.
+        SubfolderInvalidError: ``subfolder`` no válida, o varias carpetas de origen sin ``folder``.
+    """
+    folders = select_folders(project, folder)
+    if subfolder is None:
+        return folders, None
+    try:
+        clean = library_cache.normalize_subfolder(subfolder)
+    except ValueError as exc:
+        raise SubfolderInvalidError(str(exc)) from None
+    if not clean:
+        return folders, None
+    if len(folders) != 1:
+        raise SubfolderInvalidError("Con varias carpetas de origen, elige una antes de filtrar por subcarpeta.")
+    return folders, clean
+
+
 #: Orden de la API → orden de la caché de doc_organize (web 1.3.0, G40).
 DOCUMENT_ORDER: Final[dict[str, library_cache.CacheOrder]] = {
     "path": "file_path",
@@ -141,12 +166,14 @@ def list_documents(
     listing: ListQuery | None = None,
     include_owner: bool = False,
     mime_type: list[str] | None = None,
+    subfolder: str | None = None,
 ) -> tuple[list[DocumentRow], int]:
     """Página de documentos del proyecto (o de una carpeta) y el total, con búsqueda en la ruta relativa a su carpeta,
     filtro por estado de conversión y orden (web 1.3.0, doc_organize 1.2.0).
 
     Con ``include_owner`` (1.5.0) cada fila lleva la cuenta propietaria que guardó el escaneo; sin él, nunca, y
     tampoco se puede ordenar por ella. ``mime_type`` (1.6.0, G43) deja solo los documentos de alguno de esos tipos.
+    ``subfolder`` (3.4.0) deja una subcarpeta de la carpeta de origen y lo que cuelga de ella.
 
     Sin orden, o con una sola carpeta, cada caché da su página ya ordenada y se encadenan por carpeta (como siempre).
     Con varias carpetas y otro orden, cada caché da sus ``offset + limit`` primeros y se mezclan: una página profunda
@@ -155,6 +182,7 @@ def list_documents(
     Raises:
         FolderNotInProjectError: ``folder`` no es una carpeta de origen del proyecto.
         OwnerOrderForbiddenError: Orden por propietario sin ``include_owner``.
+        SubfolderInvalidError: ``subfolder`` no válida o sin una sola carpeta de origen.
     """
     listing = listing or ListQuery()
     if listing.sort == "owner_name" and not include_owner:
@@ -167,10 +195,8 @@ def list_documents(
     source = project.source_location
     timeout = settings.location_probe_timeout_seconds
     # La caché guarda las rutas que recibió doc_organize: la carpeta resuelta (la última raíz de folder_roots).
-    roots = {
-        subpath: folder_roots(source.container_path, subpath, timeout=timeout)
-        for subpath in select_folders(project, folder)
-    }
+    selected, subfolder = select_subfolder(project, folder, subfolder)
+    roots = {subpath: folder_roots(source.container_path, subpath, timeout=timeout) for subpath in selected}
     counts = [
         (
             subpath,
@@ -180,6 +206,7 @@ def list_documents(
                 root=folder_root[-1],
                 conversion_status=conversion_status,
                 mime_type=types,
+                subfolder=subfolder,
             ),
         )
         for subpath, folder_root in roots.items()
@@ -197,6 +224,7 @@ def list_documents(
             order_by=order,
             descending=descending,
             mime_type=types,
+            subfolder=subfolder,
         )
 
     picked: list[tuple[str, library_cache.CachedDocument]] = []
@@ -230,24 +258,65 @@ def mime_types(
     folder: str | None = None,
     search: str | None = None,
     conversion_status: str | None = None,
+    subfolder: str | None = None,
 ) -> list[tuple[str, int]]:
     """Tipos MIME de los documentos del proyecto (o de una carpeta) con cuántos hay de cada uno, para el filtro de la
     lista (doc_organize 1.6.0, G43): suma los de cada caché, de más a menos documentos y, con empate, por tipo.
 
     Raises:
         FolderNotInProjectError: ``folder`` no es una carpeta de origen del proyecto.
+        SubfolderInvalidError: ``subfolder`` no válida o sin una sola carpeta de origen.
     """
     state = state_dir(settings, project.id)
     search = (search or "").strip() or None
     timeout = settings.location_probe_timeout_seconds
     totals: dict[str, int] = {}
-    for subpath in select_folders(project, folder):
+    selected, subfolder = select_subfolder(project, folder, subfolder)
+    for subpath in selected:
         root = folder_roots(project.source_location.container_path, subpath, timeout=timeout)[-1]
         for mime, count in library_cache.mime_types(
-            folder_cache(state, subpath), search, root=root, conversion_status=conversion_status
+            folder_cache(state, subpath), search, root=root, conversion_status=conversion_status, subfolder=subfolder
         ):
             totals[mime] = totals.get(mime, 0) + count
     return sorted(totals.items(), key=lambda item: (-item[1], item[0]))
+
+
+def subfolders(
+    settings: Settings,
+    project: Project,
+    *,
+    folder: str | None = None,
+    parent: str = "",
+    search: str | None = None,
+    conversion_status: str | None = None,
+    mime_type: list[str] | None = None,
+) -> list[tuple[str, str, int]]:
+    """Subcarpetas inmediatas de ``parent`` en la carpeta de origen (``folder``, o la única del proyecto) con cuántos
+    documentos cuelgan de cada una, con los filtros de la lista (3.4.0, doc_organize 2.9.0): ``(nombre, ruta, total)``.
+
+    Raises:
+        FolderNotInProjectError: ``folder`` no es una carpeta de origen del proyecto.
+        SubfolderInvalidError: ``parent`` no válida, o varias carpetas de origen sin ``folder``.
+    """
+    selected = select_folders(project, folder)
+    if len(selected) != 1:
+        raise SubfolderInvalidError("Con varias carpetas de origen, elige una antes de ver sus subcarpetas.")
+    try:
+        clean = library_cache.normalize_subfolder(parent)
+    except ValueError as exc:
+        raise SubfolderInvalidError(str(exc)) from None
+    subpath = selected[0]
+    timeout = settings.location_probe_timeout_seconds
+    root = folder_roots(project.source_location.container_path, subpath, timeout=timeout)[-1]
+    found = library_cache.subfolders(
+        folder_cache(state_dir(settings, project.id), subpath),
+        clean,
+        root=root,
+        search=(search or "").strip() or None,
+        conversion_status=conversion_status,
+        mime_type=list(dict.fromkeys(mime_type or [])) or None,
+    )
+    return [(name, f"{clean}/{name}" if clean else name, count) for name, count in found]
 
 
 def _row(

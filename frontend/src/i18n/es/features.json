@@ -1062,8 +1062,8 @@
     "backToProject": "{{name}}",
     "searchContent": "Buscar en el contenido",
     "search": "Buscar por nombre o subcarpeta",
-    "folder": "Carpeta",
-    "allFolders": "Todas las carpetas",
+    "folder": "Carpeta de origen",
+    "allFolders": "Todas las carpetas de origen",
     "rootFolder": "(raíz)",
     "empty": "Aún no hay documentos: escanea el proyecto para verlos aquí.",
     "noMatches": "Ningún documento coincide con la búsqueda.",
@@ -1134,7 +1134,14 @@
     "excludedNotice": "Este proyecto excluye carpetas o patrones: lo que de ellas siga en la caché aparece aquí, pero no se usa en duplicados, contexto ni exportaciones.",
     "sortNoData": "{{label}} (sin datos en este proyecto)",
     "retries_one": "{{count}} reintento",
-    "retries_other": "{{count}} reintentos"
+    "retries_other": "{{count}} reintentos",
+    "subfolder": "Subcarpeta",
+    "chooseSubfolder": "Entrar en una subcarpeta",
+    "subfolderOption_one": "{{name}} ({{formatted}} documento)",
+    "subfolderOption_other": "{{name}} ({{formatted}} documentos)",
+    "noSubfolders": "Ninguna subcarpeta coincide",
+    "subfolderTrail": "Subcarpeta elegida",
+    "wholeFolder": "Toda la carpeta"
   },
   "duplicates": {
     "title": "Duplicados",

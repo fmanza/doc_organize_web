@@ -78,6 +78,38 @@ def conversion(migrated: Settings) -> Path:
 # --- documentos --------------------------------------------------------------------------------------------------
 
 
+def test_subfolders_and_subfolder_filter(user_client: TestClient, project: dict[str, object]) -> None:
+    """3.4.0 (doc_organize 2.9.0): subcarpetas reales de una carpeta de origen y filtro por ellas."""
+    base = f"/api/v1/projects/{project['id']}/documents"
+
+    listed = user_client.get(f"{base}/subfolders", params={"folder": "2024"})
+    inside = user_client.get(base, params={"folder": "2024", "subfolder": "facturas"}).json()
+
+    assert listed.status_code == 200, listed.text
+    assert listed.json()["items"] == [{"name": "facturas", "path": "facturas", "count": 1}]
+    assert inside["total"] == 1
+    assert inside["items"][0]["path"].endswith("enero .pdf")
+    assert user_client.get(f"{base}/subfolders", params={"folder": "2024", "parent": "facturas"}).json() == {
+        "items": []
+    }
+    assert user_client.get(f"{base}/mime-types", params={"folder": "2024", "subfolder": "facturas"}).status_code == 200
+    # «""» es la raíz de la carpeta: no filtra.
+    assert user_client.get(base, params={"folder": "2024", "subfolder": ""}).json()["total"] == 3
+
+
+def test_subfolder_needs_one_source_folder_and_a_valid_path(
+    user_client: TestClient, project: dict[str, object]
+) -> None:
+    base = f"/api/v1/projects/{project['id']}/documents"
+
+    several = user_client.get(f"{base}/subfolders")  # el proyecto tiene 2024 y 2025
+    unsafe = user_client.get(base, params={"folder": "2024", "subfolder": "../2025"})
+
+    assert several.status_code == 422 and several.json()["code"] == "subfolder_invalid"
+    assert user_client.get(base, params={"subfolder": "facturas"}).json()["code"] == "subfolder_invalid"
+    assert unsafe.status_code == 422 and unsafe.json()["code"] == "subfolder_invalid"
+
+
 @pytest.mark.posix_paths
 def test_documents_span_the_caches_of_all_folders(
     user_client: TestClient, project: dict[str, object], migrated: Settings

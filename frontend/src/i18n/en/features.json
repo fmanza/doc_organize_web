@@ -1062,8 +1062,8 @@
     "backToProject": "{{name}}",
     "searchContent": "Search the content",
     "search": "Search by name or subfolder",
-    "folder": "Folder",
-    "allFolders": "All folders",
+    "folder": "Source folder",
+    "allFolders": "All source folders",
     "rootFolder": "(root)",
     "empty": "No documents yet: scan the project to see them here.",
     "noMatches": "No documents match the search.",
@@ -1134,7 +1134,14 @@
     "excludedNotice": "This project excludes folders or patterns: anything from them still in the cache is listed here but not used for duplicates, context or exports.",
     "sortNoData": "{{label}} (no data in this project)",
     "retries_one": "{{count}} retry",
-    "retries_other": "{{count}} retries"
+    "retries_other": "{{count}} retries",
+    "subfolder": "Subfolder",
+    "chooseSubfolder": "Open a subfolder",
+    "subfolderOption_one": "{{name}} ({{formatted}} document)",
+    "subfolderOption_other": "{{name}} ({{formatted}} documents)",
+    "noSubfolders": "No subfolder matches",
+    "subfolderTrail": "Selected subfolder",
+    "wholeFolder": "Whole folder"
   },
   "duplicates": {
     "title": "Duplicates",

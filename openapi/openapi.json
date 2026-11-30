@@ -14653,6 +14653,48 @@
         "title": "SiteSessionOut",
         "type": "object"
       },
+      "SubfolderList": {
+        "description": "Subcarpetas inmediatas, por nombre sin distinguir mayúsculas ni tildes.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SubfolderOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SubfolderList",
+        "type": "object"
+      },
+      "SubfolderOut": {
+        "description": "Subcarpeta de una carpeta de origen con cuántos documentos cuelgan de ella (3.4.0, doc_organize 2.9.0).",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "path": {
+            "description": "Ruta relativa a la carpeta de origen, con «/»: el valor de «subfolder»",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "path",
+          "count"
+        ],
+        "title": "SubfolderOut",
+        "type": "object"
+      },
       "TaxonomyAgentParams": {
         "additionalProperties": false,
         "description": "Diseñar la taxonomía con IA (W7, ``TaxonomyDesignAgent``, tarea ``agent``): mejora el manifiesto del proyecto,\nuna plantilla o, sin ninguno, diseña uno, probando cada cambio con las reglas contra todos los documentos.\n\n**No guarda nada**: la propuesta va en el resultado para revisarla. ``template_markdown`` (el de partida) lo fija la\nAPI al encolar. ``max_steps`` es el tope de llamadas al modelo.",
@@ -21218,6 +21260,25 @@
               "description": "Solo documentos de alguno de estos tipos MIME (se repite, 1.6.0)",
               "title": "Mime Type"
             }
+          },
+          {
+            "description": "Solo esta subcarpeta de la carpeta de origen y lo que cuelga de ella (3.4.0)",
+            "in": "query",
+            "name": "subfolder",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 4096,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Solo esta subcarpeta de la carpeta de origen y lo que cuelga de ella (3.4.0)",
+              "title": "Subfolder"
+            }
           }
         ],
         "responses": {
@@ -21241,7 +21302,7 @@
             "description": "Proyecto no encontrado (o sin acceso)"
           },
           "422": {
-            "description": "La carpeta no es de origen del proyecto (folder_not_saved)"
+            "description": "La carpeta no es de origen del proyecto (folder_not_saved) o la subcarpeta no vale (subfolder_invalid)"
           }
         },
         "summary": "Documentos del proyecto",
@@ -21327,6 +21388,25 @@
               "description": "Solo este estado de conversión",
               "title": "Conversion Status"
             }
+          },
+          {
+            "description": "Solo esta subcarpeta de la carpeta de origen y lo que cuelga de ella (3.4.0)",
+            "in": "query",
+            "name": "subfolder",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 4096,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Solo esta subcarpeta de la carpeta de origen y lo que cuelga de ella (3.4.0)",
+              "title": "Subfolder"
+            }
           }
         ],
         "responses": {
@@ -21351,6 +21431,147 @@
           }
         },
         "summary": "Tipos MIME de los documentos",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/documents/subfolders": {
+      "get": {
+        "description": "Subcarpetas inmediatas de ``parent`` con cuántos documentos cuelgan de cada una, con los filtros de la lista\n(3.4.0, doc_organize 2.9.0). Para navegar la lista de documentos por carpetas sin leer la caché entera.",
+        "operationId": "list_subfolders_api_v1_projects__project_id__documents_subfolders_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Carpeta de origen (obligatoria si el proyecto tiene varias)",
+            "in": "query",
+            "name": "folder",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 4096,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Carpeta de origen (obligatoria si el proyecto tiene varias)",
+              "title": "Folder"
+            }
+          },
+          {
+            "description": "Subcarpeta cuyas hijas se listan, con «/»; vacía es la raíz",
+            "in": "query",
+            "name": "parent",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "Subcarpeta cuyas hijas se listan, con «/»; vacía es la raíz",
+              "maxLength": 4096,
+              "title": "Parent",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Mismo filtro que la lista de documentos",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Mismo filtro que la lista de documentos",
+              "title": "Search"
+            }
+          },
+          {
+            "description": "Solo este estado de conversión",
+            "in": "query",
+            "name": "conversion_status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "pending",
+                    "in_progress",
+                    "success",
+                    "error",
+                    "ocr_pending",
+                    "ocr_in_progress"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Solo este estado de conversión",
+              "title": "Conversion Status"
+            }
+          },
+          {
+            "description": "Solo documentos de alguno de estos tipos MIME",
+            "in": "query",
+            "name": "mime_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 20,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Solo documentos de alguno de estos tipos MIME",
+              "title": "Mime Type"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubfolderList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "404": {
+            "description": "Proyecto no encontrado (o sin acceso)"
+          },
+          "422": {
+            "description": "La carpeta no es de origen del proyecto (folder_not_saved), o la subcarpeta no vale o hay varias carpetas de origen sin elegir una (subfolder_invalid)"
+          }
+        },
+        "summary": "Subcarpetas de los documentos",
         "tags": [
           "documents"
         ]

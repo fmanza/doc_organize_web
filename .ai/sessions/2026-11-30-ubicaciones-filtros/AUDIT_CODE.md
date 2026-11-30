@@ -53,3 +53,23 @@ con la librería, en un cambio aparte.
 - `zensical build --strict` sin avisos.
 
 **Veredicto**: sin bloqueantes.
+
+---
+
+## Punto 2: subcarpetas (doc_organize 2.9.0)
+
+- **Dependencia**: 2.8.0 → 2.9.0; el hash del wheel en `uv.lock` (`77526556…74cc`) coincide con las notas de la
+  release v2.9.0 (C1).
+- **Bugs potenciales**: una subcarpeta es relativa a una carpeta de origen; con varias sin elegir, 422
+  `subfolder_invalid` (no se mezclan árboles distintos). `..` y caracteres de control: 422 (lo valida
+  `normalize_cache_folder` de la librería). `subfolder=""` no filtra. Tests de API.
+- **Edge cases**: al cambiar de carpeta de origen, la subcarpeta vuelve a la raíz. El selector solo aparece si hay
+  subcarpetas con los filtros activos.
+- **Accesibilidad**: las migas van en un `<nav>` con nombre («Subcarpeta elegida») y la última lleva
+  `aria-current="location"`.
+- **Pruebas**: backend `test_documents.py` 17 passed; frontend 235 passed (suite completa).
+- **Fuera de este cambio**: `src/features/admin/ai.test.tsx › sin configurar enlaza a la configuración` falla al
+  ejecutarse solo y pasa en la suite completa; también en `develop` (comprobado en un worktree). Anterior a este
+  cambio; queda como pendiente.
+
+**Veredicto**: sin bloqueantes.

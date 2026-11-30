@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -446,5 +446,60 @@ describe('Ordenar por (3.4.0)', () => {
     });
     expect(option).toHaveAttribute('data-combobox-disabled', 'true');
     expect(screen.queryByRole('option', { name: /creación/i, hidden: true })).not.toBeInTheDocument();
+  });
+});
+
+describe('Subcarpetas (3.4.0)', () => {
+  const row = {
+    folder: '2024',
+    path: 'enero/factura.pdf',
+    status: 'new',
+    conversion_status: 'success',
+    error_message: null,
+    error_retry_count: 0,
+    updated_at: '2026-11-01T08:00:00Z',
+    output_path: null,
+  };
+
+  it('con una sola carpeta de origen no ofrece elegirla y deja entrar en sus subcarpetas', async () => {
+    const fetchMock = stubApi({
+      ...session(USER),
+      ...PROJECT_ROUTES,
+      'GET /api/v1/projects/7/documents': { body: { items: [row], total: 1 } },
+      'GET /api/v1/projects/7/documents/mime-types': { body: { items: [] } },
+      'GET /api/v1/projects/7/documents/subfolders': (request) => ({
+        body: {
+          items:
+            new URL(request.url).searchParams.get('parent') === 'enero'
+              ? [{ name: 'actas', path: 'enero/actas', count: 1 }]
+              : [{ name: 'enero', path: 'enero', count: 2 }],
+        },
+      }),
+    });
+    const user = userEvent.setup();
+
+    renderRoute('/projects/7/documents');
+
+    expect(await screen.findByText('enero/factura.pdf')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Carpeta de origen' })).not.toBeInTheDocument();
+    // El `Select` de Mantine comparte la etiqueta entre el `input` y su lista: se busca el `input`.
+    await waitFor(() =>
+      expect(screen.getAllByLabelText('Subcarpeta').some((el) => el.tagName === 'INPUT')).toBe(true),
+    );
+    const input = screen.getAllByLabelText('Subcarpeta').find((el) => el.tagName === 'INPUT');
+    if (!input) throw new Error('sin campo Subcarpeta');
+    await user.click(input);
+    await user.click(await screen.findByRole('option', { name: 'enero (2 documentos)', hidden: true }));
+    await waitFor(() =>
+      expect(
+        callsTo(fetchMock, 'GET', '/api/v1/projects/7/documents').some(
+          (request) => new URL(request.url).searchParams.get('subfolder') === 'enero',
+        ),
+      ).toBe(true),
+    );
+    const trail = screen.getByRole('navigation', { name: 'Subcarpeta elegida' });
+    expect(within(trail).getByText('enero')).toHaveAttribute('aria-current', 'location');
+    await user.click(within(trail).getByRole('button', { name: 'Toda la carpeta' }));
+    expect(screen.queryByRole('navigation', { name: 'Subcarpeta elegida' })).not.toBeInTheDocument();
   });
 });
