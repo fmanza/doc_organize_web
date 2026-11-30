@@ -5,6 +5,26 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+### Added
+
+- **backend, frontend**: el origen y el destino de un proyecto muestran la **«Ruta para mostrar»** de su ubicación más
+  la subcarpeta, con el separador de esa ruta y un botón **Copiar**, y el nombre enlaza a la ficha de la ubicación (ficha
+  y lista de proyectos, Escanear). `LocationRef` gana `display_path`. El formulario de proyecto la muestra en los
+  desplegables.
+- **backend, frontend**: Contexto: fila **«Todos los dominios»** (por defecto) en la tabla de dominios
+  (`all_domains=true` en `GET /context/documents`; 422 con `domain`), recuentos por valor de eje **con los filtros
+  activos** (`GET /context/documents/axes`, sin el filtro del propio eje), «N de M» por dominio, texto de dónde se busca
+  y **Quitar filtros**.
+
+### Fixed
+
+- **frontend**: Contexto: los filtros parecían no filtrar. Actuaban solo dentro del primer dominio, seleccionado por
+  defecto, mientras el número de cada opción era del corpus entero. «La IA propuso otro» vacío explica por qué con
+  «Todos los documentos».
+- **frontend**: Documentos: «Ordenar por». El primer clic en el sentido fijaba el orden que ya se veía (parecía no
+  hacer nada); la fila resalta el dato ordenado; «Tipo» sale desactivado si ningún documento lo tiene; fuera «Fecha de
+  creación», que en el servidor (Linux) no existe y no cambiaba nada.
+
 ## [3.3.1] - 2026-11-29
 
 Corrige la estimación de tiempo de «También los ejes de etiqueta vacíos». Sin cambios en el backend ni migraciones; se

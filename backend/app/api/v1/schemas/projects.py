@@ -39,10 +39,13 @@ Operation = Literal[
 
 
 class LocationRef(_Out):
-    """Ubicación referida por un proyecto: nombre y estado, nunca la ruta del contenedor."""
+    """Ubicación referida por un proyecto: nombre, «Ruta para mostrar» y estado, nunca la ruta del contenedor."""
 
     id: int
     name: str
+    display_path: str | None = Field(
+        default=None, description="«Ruta para mostrar» de la ubicación (3.4.0), solo informativa; la fija un admin"
+    )
     access: LocationAccess
     status: LocationStatus
 

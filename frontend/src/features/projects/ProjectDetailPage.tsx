@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { BackLink } from '../../components/BackLink';
+import { LocationPath } from '../../components/LocationPath';
 import { ConfirmModal } from '../../components/ConfirmModal';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { StatusLight } from '../../components/StatusLight';
@@ -278,12 +279,7 @@ export function ProjectDetailPage() {
             </Title>
             <StatusLight status={project.source_location.status} />
           </Group>
-          <Text>{project.source_location.name}</Text>
-          {project.source_subpaths.map((path) => (
-            <Text key={path} size="sm" ff="monospace">
-              /{path}
-            </Text>
-          ))}
+          <LocationPath location={project.source_location} subpaths={project.source_subpaths} />
         </Card>
         <Card withBorder>
           <Group justify="space-between" mb="xs">
@@ -292,10 +288,7 @@ export function ProjectDetailPage() {
             </Title>
             <StatusLight status={project.destination_location.status} />
           </Group>
-          <Text>{project.destination_location.name}</Text>
-          <Text size="sm" ff="monospace">
-            /{project.destination_subpath}
-          </Text>
+          <LocationPath location={project.destination_location} subpaths={[project.destination_subpath]} />
         </Card>
       </SimpleGrid>
 

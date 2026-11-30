@@ -9567,7 +9567,7 @@
         "type": "object"
       },
       "LocationRef": {
-        "description": "Ubicación referida por un proyecto: nombre y estado, nunca la ruta del contenedor.",
+        "description": "Ubicación referida por un proyecto: nombre, «Ruta para mostrar» y estado, nunca la ruta del contenedor.",
         "properties": {
           "access": {
             "enum": [
@@ -9576,6 +9576,18 @@
             ],
             "title": "Access",
             "type": "string"
+          },
+          "display_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "«Ruta para mostrar» de la ubicación (3.4.0), solo informativa; la fija un admin",
+            "title": "Display Path"
           },
           "id": {
             "title": "Id",
@@ -19296,7 +19308,7 @@
     },
     "/api/v1/projects/{project_id}/context/documents": {
       "get": {
-        "description": "Documentos de un dominio o sin clasificar; ``q`` busca en título, rutas, tipo, autor y descripción.",
+        "description": "Documentos de un dominio, sin clasificar o de todos (``all_domains``); ``q`` busca en título, rutas, tipo, autor y\ndescripción.",
         "operationId": "list_context_documents_api_v1_projects__project_id__context_documents_get",
         "parameters": [
           {
@@ -19306,6 +19318,69 @@
             "schema": {
               "title": "Project Id",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Columna por la que ordenar",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "title",
+                    "path",
+                    "document_type",
+                    "organized_path"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Columna por la que ordenar",
+              "title": "Sort"
+            }
+          },
+          {
+            "description": "Sentido del orden",
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "asc",
+              "description": "Sentido del orden",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "title": "Order",
+              "type": "string"
             }
           },
           {
@@ -19325,6 +19400,18 @@
               ],
               "description": "Slug del dominio; sin él, los documentos sin clasificar",
               "title": "Domain"
+            }
+          },
+          {
+            "description": "Todos los dominios (3.4.0); no se combina con «domain»",
+            "in": "query",
+            "name": "all_domains",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Todos los dominios (3.4.0); no se combina con «domain»",
+              "title": "All Domains",
+              "type": "boolean"
             }
           },
           {
@@ -19424,29 +19511,6 @@
             }
           },
           {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 50,
-              "maximum": 200,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "offset",
-            "required": false,
-            "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
-            }
-          },
-          {
             "description": "Texto a buscar: contiene, sin distinguir mayúsculas",
             "in": "query",
             "name": "q",
@@ -19463,46 +19527,6 @@
               ],
               "description": "Texto a buscar: contiene, sin distinguir mayúsculas",
               "title": "Q"
-            }
-          },
-          {
-            "description": "Columna por la que ordenar",
-            "in": "query",
-            "name": "sort",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "title",
-                    "path",
-                    "document_type",
-                    "organized_path"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Columna por la que ordenar",
-              "title": "Sort"
-            }
-          },
-          {
-            "description": "Sentido del orden",
-            "in": "query",
-            "name": "order",
-            "required": false,
-            "schema": {
-              "default": "asc",
-              "description": "Sentido del orden",
-              "enum": [
-                "asc",
-                "desc"
-              ],
-              "title": "Order",
-              "type": "string"
             }
           }
         ],
@@ -19535,6 +19559,205 @@
           }
         },
         "summary": "Documentos del contexto",
+        "tags": [
+          "context"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/context/documents/axes": {
+      "get": {
+        "description": "Los ejes del contexto con cuántos documentos **de los filtrados** tiene cada valor (3.4.0).\n\nLos mismos filtros que la lista. Como en un buscador por facetas, el recuento de un eje no aplica el filtro de ese\nmismo eje (sí los demás): dice cuántos saldrían al añadir otro valor del eje.",
+        "operationId": "context_document_axes_api_v1_projects__project_id__context_documents_axes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Slug del dominio; sin él, los documentos sin clasificar",
+            "in": "query",
+            "name": "domain",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Slug del dominio; sin él, los documentos sin clasificar",
+              "title": "Domain"
+            }
+          },
+          {
+            "description": "Todos los dominios (3.4.0); no se combina con «domain»",
+            "in": "query",
+            "name": "all_domains",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Todos los dominios (3.4.0); no se combina con «domain»",
+              "title": "All Domains",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Solo fallidos o en los que la IA propuso otro dominio (ai_disagrees, 1.5.0)",
+            "in": "query",
+            "name": "only",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "failed",
+                    "ai_disagrees"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Solo fallidos o en los que la IA propuso otro dominio (ai_disagrees, 1.5.0)",
+              "title": "Only"
+            }
+          },
+          {
+            "description": "Solo este idioma (ISO 639-1, 1.5.0)",
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 8,
+                  "minLength": 2,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Solo este idioma (ISO 639-1, 1.5.0)",
+              "title": "Language"
+            }
+          },
+          {
+            "description": "Solo si alguna palabra clave contiene este texto (1.5.0)",
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Solo si alguna palabra clave contiene este texto (1.5.0)",
+              "title": "Keyword"
+            }
+          },
+          {
+            "description": "Solo las versiones vigentes (W6): fuera las marcadas como versión antigua",
+            "in": "query",
+            "name": "current",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Solo las versiones vigentes (W6): fuera las marcadas como versión antigua",
+              "title": "Current",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Filtro por eje ``clave:slug`` (W3), repetible hasta 20: valores del mismo eje con O, ejes distintos con Y. Un eje o valor que no existe da una lista vacía",
+            "in": "query",
+            "name": "axis",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "pattern": "^[a-z][a-z0-9_]{0,40}:[a-z0-9-]{1,128}$",
+                    "type": "string"
+                  },
+                  "maxItems": 20,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filtro por eje ``clave:slug`` (W3), repetible hasta 20: valores del mismo eje con O, ejes distintos con Y. Un eje o valor que no existe da una lista vacía",
+              "title": "Axis"
+            }
+          },
+          {
+            "description": "Texto a buscar: contiene, sin distinguir mayúsculas",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Texto a buscar: contiene, sin distinguir mayúsculas",
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ContextAxisOut"
+                  },
+                  "title": "Response Context Document Axes Api V1 Projects  Project Id  Context Documents Axes Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "404": {
+            "description": "No encontrado (o sin acceso)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Recuentos por eje con los filtros",
         "tags": [
           "context"
         ]

@@ -108,6 +108,12 @@ El resumen indica con qué versión de doc_organize se construyó y qué modelos
 Los documentos se pueden filtrar por **idioma** (código de dos letras, como `es`), por **palabra clave** (alguna la
 contiene) o por **La IA propuso otro**. La búsqueda también mira el autor y la descripción.
 
+Desde la 3.4.0 la tabla empieza en **Todos los dominios**, así que los filtros buscan en todo el contexto; elegir un
+dominio los limita a él. Con algún filtro activo, la columna de documentos de cada dominio dice cuántos cumplen los
+filtros («3 de 57»), el total dice dónde se busca («12 documentos de «Todos los dominios» con estos filtros») y
+**Quitar filtros** los borra todos. Con un contexto construido con «Todos los documentos» (la IA decide siempre el
+dominio), **La IA propuso otro** sale vacío: no puede haber desacuerdo con lo aplicado.
+
 Los contextos construidos antes de la 1.5.0 no tienen estos datos hasta que se reconstruyen.
 
 ### ¿Está al día? (2.0)
@@ -160,7 +166,9 @@ documentos recibieron algún valor.
 Con doc_organize 2.0 la taxonomía es una lista de **ejes**: el dominio (organiza las carpetas), el tipo de material y
 los que solo etiquetan (marcos normativos, sistema de gestión...). En la lista de documentos:
 
-- Hay un **filtro por eje** (salvo el dominio, que se elige en la tabla) con el número de documentos de cada valor.
+- Hay un **filtro por eje** (salvo el dominio, que se elige en la tabla) con el número de documentos de cada valor
+  **entre los filtrados** (3.4.0): el dominio elegido y los demás filtros, salvo el del propio eje, para ver cuántos
+  saldrían al añadir otro valor.
   Valores del mismo eje se combinan con O («Marco A o Marco B») y ejes distintos con Y. Como mucho 20 valores a la vez.
 - Cada documento muestra sus valores como insignias. Las que no salen de las reglas llevan quién las puso: **IA**,
   **Semántica** (embeddings) o **Persona** (una decisión).

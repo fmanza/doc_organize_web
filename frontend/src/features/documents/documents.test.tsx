@@ -391,3 +391,60 @@ it('una página de la URL que ya no existe deja volver a la primera', async () =
   await user.click(await screen.findByRole('button', { name: 'Página 1' }));
   expect(await screen.findByText('unico.pdf')).toBeInTheDocument();
 });
+
+describe('Ordenar por (3.4.0)', () => {
+  const row = {
+    folder: '2024',
+    path: 'unico.pdf',
+    status: 'new',
+    conversion_status: 'error',
+    error_message: null,
+    error_retry_count: 2,
+    updated_at: '2026-11-01T08:00:00Z',
+    output_path: null,
+  };
+
+  it('el primer clic en el sentido invierte el orden que ya se ve y la fila resalta el dato ordenado', async () => {
+    const fetchMock = stubApi({
+      ...session(USER),
+      ...PROJECT_ROUTES,
+      'GET /api/v1/projects/7/documents': { body: { items: [row], total: 1 } },
+      'GET /api/v1/projects/7/documents/mime-types': { body: { items: [] } },
+    });
+    const user = userEvent.setup();
+
+    renderRoute('/projects/7/documents');
+
+    expect(await screen.findByText('unico.pdf')).toBeInTheDocument();
+    expect(screen.getByText(/2 reintentos/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Orden ascendente/ }));
+    await waitFor(() =>
+      expect(
+        callsTo(fetchMock, 'GET', '/api/v1/projects/7/documents').some((request) => {
+          const params = new URL(request.url).searchParams;
+          return params.get('sort') === 'path' && params.get('order') === 'desc';
+        }),
+      ).toBe(true),
+    );
+  });
+
+  it('sin tipos MIME en el proyecto, ordenar por tipo sale desactivado y no hay fecha de creación', async () => {
+    stubApi({
+      ...session(USER),
+      ...PROJECT_ROUTES,
+      'GET /api/v1/projects/7/documents': { body: { items: [row], total: 1 } },
+      'GET /api/v1/projects/7/documents/mime-types': { body: { items: [] } },
+    });
+    const user = userEvent.setup();
+
+    renderRoute('/projects/7/documents');
+
+    await user.click(await screen.findByRole('combobox', { name: 'Ordenar por' }));
+    const option = await screen.findByRole('option', {
+      name: /\(sin datos en este proyecto\)/,
+      hidden: true,
+    });
+    expect(option).toHaveAttribute('data-combobox-disabled', 'true');
+    expect(screen.queryByRole('option', { name: /creación/i, hidden: true })).not.toBeInTheDocument();
+  });
+});

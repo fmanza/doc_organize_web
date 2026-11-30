@@ -14,9 +14,9 @@ import stat
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Final, Literal
+from typing import Any, Final, Literal
 
-from sqlalchemy import ColumnElement, Text, cast, delete, func, or_, select
+from sqlalchemy import ColumnElement, Select, Text, cast, delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
@@ -177,63 +177,90 @@ def document_axes(db: Session, project_id: int, seqs: list[int]) -> dict[int, li
     return found
 
 
-def list_documents(
-    db: Session,
-    project: Project,
-    *,
-    domain: str | None,
-    only: DocumentFilter | None = None,
-    language: str | None = None,
-    keyword: str | None = None,
-    axes: dict[str, list[str]] | None = None,
-    current_only: bool = False,
-    limit: int,
-    offset: int,
-    listing: ListQuery | None = None,
-) -> tuple[list[ContextDocument], int]:
-    """Documentos de un dominio (``domain``) o sin clasificar (``None``), en el orden del contexto.
+@dataclass(frozen=True)
+class DocumentFilters:
+    """Filtros de la lista de documentos del contexto (y de sus recuentos por eje).
 
-    Filtros 1.5.0: ``language`` (código exacto), ``keyword`` (alguna palabra clave lo contiene) y ``only="ai_disagrees"``
-    (la IA propuso un dominio distinto del asignado). La búsqueda ``q`` mira también el autor y la descripción.
-    ``axes`` (W3, doc_organize 2.0): eje → slugs; los valores de un eje se combinan con O y los ejes entre sí con Y.
-    Un eje o valor que no existe da una lista vacía.
+    ``domain`` es un dominio o ``None`` (sin clasificar); con ``all_domains`` (3.4.0) se ignora y entran todos.
+    ``axes``: eje → slugs; los valores de un eje se combinan con O y los ejes entre sí con Y. ``q`` busca en título,
+    rutas, tipo, autor y descripción.
+    """
+
+    domain: str | None = None
+    all_domains: bool = False
+    only: DocumentFilter | None = None
+    language: str | None = None
+    keyword: str | None = None
+    axes: dict[str, list[str]] | None = None
+    current_only: bool = False
+    q: str | None = None
+
+
+_SEARCH_COLUMNS = (
+    ContextDocument.title,
+    ContextDocument.path,
+    ContextDocument.document_type,
+    ContextDocument.organized_path,
+    ContextDocument.author,
+    ContextDocument.description,
+)
+
+
+def _filtered(db: Session, project: Project, filters: DocumentFilters, *, skip_axis: str | None = None) -> Select[Any]:
+    """``SELECT`` de los documentos que cumplen ``filters`` (sin ``skip_axis``, para los recuentos de ese eje).
 
     Raises:
         ContextNotFoundError: Sin contexto o sin ese dominio.
     """
     context = get_context(db, project)
-    if domain is not None and domain not in {d["slug"] for d in context.domains}:
+    domain = filters.domain
+    if not filters.all_domains and domain is not None and domain not in {d["slug"] for d in context.domains}:
         raise ContextNotFoundError("Ese dominio no está en el contexto.")
     where = [ContextDocument.project_id == project.id]
-    where.append(ContextDocument.domain_slug == domain if domain is not None else ContextDocument.domain_slug.is_(None))
-    if only == "failed":
+    if not filters.all_domains:
+        where.append(
+            ContextDocument.domain_slug == domain if domain is not None else ContextDocument.domain_slug.is_(None)
+        )
+    if filters.only == "failed":
         where.append(ContextDocument.failed.is_(True))
-    elif only == "ai_disagrees":
+    elif filters.only == "ai_disagrees":
         where.append(ContextDocument.ai_domain.is_not(None))
         where.append(
             or_(ContextDocument.domain_slug.is_(None), ContextDocument.ai_domain != ContextDocument.domain_slug)
         )
-    if language:
-        where.append(ContextDocument.language == language.strip().lower())
-    if keyword and keyword.strip():
-        where.append(_keywords_contain(keyword))
-    for axis, slugs in (axes or {}).items():
-        where.append(_axis_condition(project.id, axis, slugs))
-    if current_only:  # W6: las versiones antiguas (``is_current`` falso) fuera; sin grupo, cuentan como vigentes
+    if filters.language:
+        where.append(ContextDocument.language == filters.language.strip().lower())
+    if filters.keyword and filters.keyword.strip():
+        where.append(_keywords_contain(filters.keyword))
+    for axis, slugs in (filters.axes or {}).items():
+        if axis != skip_axis:
+            where.append(_axis_condition(project.id, axis, slugs))
+    if (
+        filters.current_only
+    ):  # W6: las versiones antiguas (``is_current`` falso) fuera; sin grupo, cuentan como vigentes
         where.append(or_(ContextDocument.is_current.is_(None), ContextDocument.is_current.is_(True)))
-    listing = listing or ListQuery()
-    query = apply_search(
-        select(ContextDocument).where(*where),
-        listing.q,
-        [
-            ContextDocument.title,
-            ContextDocument.path,
-            ContextDocument.document_type,
-            ContextDocument.organized_path,
-            ContextDocument.author,
-            ContextDocument.description,
-        ],
-    )
+    return apply_search(select(ContextDocument).where(*where), filters.q, list(_SEARCH_COLUMNS))
+
+
+def list_documents(
+    db: Session,
+    project: Project,
+    filters: DocumentFilters,
+    *,
+    limit: int,
+    offset: int,
+    listing: ListQuery | None = None,
+) -> tuple[list[ContextDocument], int]:
+    """Página de documentos del contexto que cumplen ``filters``, en el orden del contexto (o el de ``listing``).
+
+    Filtros 1.5.0: ``language`` (código exacto), ``keyword`` (alguna palabra clave lo contiene) y ``only="ai_disagrees"``
+    (la IA propuso un dominio distinto del asignado). Un eje o valor que no existe da una lista vacía. ``listing.q`` se
+    ignora: la búsqueda va en ``filters.q``.
+
+    Raises:
+        ContextNotFoundError: Sin contexto o sin ese dominio.
+    """
+    query = _filtered(db, project, filters)
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
     columns = {
         "title": func.lower(ContextDocument.title),
@@ -241,9 +268,38 @@ def list_documents(
         "document_type": ContextDocument.document_type,
         "organized_path": ContextDocument.organized_path,
     }
-    query = apply_sort(query, listing, columns, default=[ContextDocument.seq], tiebreak=ContextDocument.seq)
+    query = apply_sort(
+        query, listing or ListQuery(), columns, default=[ContextDocument.seq], tiebreak=ContextDocument.seq
+    )
     rows = db.scalars(query.limit(limit).offset(offset))
     return list(rows), int(total)
+
+
+def filtered_axis_counts(db: Session, project: Project, filters: DocumentFilters) -> dict[tuple[str, str], int]:
+    """(eje, valor) → documentos que lo tienen **entre los que cumplen ``filters``** (3.4.0).
+
+    Como en un buscador por facetas, los recuentos de un eje no aplican el filtro de ese mismo eje (sí los de los demás):
+    así se ve cuántos documentos saldrían al añadir otro valor del eje. Una consulta agrupada por eje.
+
+    Raises:
+        ContextNotFoundError: Sin contexto o sin ese dominio.
+    """
+    context = get_context(db, project)
+    keys = [axis["key"] for axis in context.taxonomy_axes or [] if isinstance(axis, dict) and axis.get("key")]
+    found: dict[tuple[str, str], int] = {}
+    for key in keys:
+        documents = _filtered(db, project, filters, skip_axis=key).with_only_columns(ContextDocument.seq).subquery()
+        rows = db.execute(
+            select(ContextDocumentAxisValue.slug, func.count(func.distinct(ContextDocumentAxisValue.seq)))
+            .where(
+                ContextDocumentAxisValue.project_id == project.id,
+                ContextDocumentAxisValue.axis == key,
+                ContextDocumentAxisValue.seq.in_(select(documents.c.seq)),
+            )
+            .group_by(ContextDocumentAxisValue.slug)
+        )
+        found.update({(key, slug): int(count) for slug, count in rows})
+    return found
 
 
 # --- manifiesto de taxonomía -----------------------------------------------------------------------------------------

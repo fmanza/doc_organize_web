@@ -304,5 +304,11 @@
       "503": "Service unavailable",
       "504": "The service did not respond in time"
     }
+  },
+  "locationPath": {
+    "title": "Location “{{name}}”: open its page",
+    "copy": "Copy the path",
+    "copied": "Path copied",
+    "copyLabel": "Copy the path {{path}}"
   }
 }

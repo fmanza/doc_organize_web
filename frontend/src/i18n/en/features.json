@@ -1131,7 +1131,10 @@
     "mimeTypeOption_one": "{{type}} ({{formatted}})",
     "mimeTypeOption_other": "{{type}} ({{formatted}})",
     "noMimeTypes": "No types: documents scanned before 1.5 do not have one",
-    "excludedNotice": "This project excludes folders or patterns: anything from them still in the cache is listed here but not used for duplicates, context or exports."
+    "excludedNotice": "This project excludes folders or patterns: anything from them still in the cache is listed here but not used for duplicates, context or exports.",
+    "sortNoData": "{{label}} (no data in this project)",
+    "retries_one": "{{count}} retry",
+    "retries_other": "{{count}} retries"
   },
   "duplicates": {
     "title": "Duplicates",
@@ -1317,7 +1320,9 @@
         "borrador": "Draft",
         "confirmado": "Confirmed"
       },
-      "belowThreshold": "Below the threshold"
+      "belowThreshold": "Below the threshold",
+      "all": "All domains",
+      "filteredCount": "{{found}} of {{total}}"
     },
     "documents": {
       "filter": "Filter documents",
@@ -1335,7 +1340,12 @@
       "search": "Search documents",
       "aiDisagrees": "The AI suggested another",
       "language": "Language",
-      "keyword": "Keyword"
+      "keyword": "Keyword",
+      "clearFilters": "Clear filters",
+      "noMatches": "No document in “{{domain}}” matches these filters.",
+      "noDisagreements": "None. If the context was built with “All documents”, the AI always decides the domain, so it never disagrees with what was applied.",
+      "filteredTotal_one": "{{formatted}} document in “{{domain}}” with these filters",
+      "filteredTotal_other": "{{formatted}} documents in “{{domain}}” with these filters"
     },
     "history": {
       "title": "History",

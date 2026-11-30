@@ -42,9 +42,9 @@ const DOCUMENT_SORT: readonly DocumentSort[] = [
   'updated_at',
   'conversion_status',
   'error_retry_count',
-  // doc_organize 1.6.0 (G43).
+  // doc_organize 1.6.0 (G43). Sin «created_at» desde 3.4.0: el worker es Linux y allí no hay fecha de creación
+  // (`st_birthtime`); la librería la deja siempre vacía y ordenar por ella no cambiaba nada.
   'mime_type',
-  'created_at',
 ];
 /** El propietario es un dato personal: solo los owners (y los admins) lo ven y pueden ordenar por él. */
 const OWNER_SORT: readonly DocumentSort[] = [...DOCUMENT_SORT, 'owner_name'];
@@ -195,7 +195,13 @@ export function DocumentsPage() {
         <SortSelect
           state={list}
           label={t('listing.sortLabel')}
-          options={sortKeys.map((value) => ({ value, label: t(`documents.sort.${value}`) }))}
+          options={sortKeys.map((value) => ({
+            value,
+            // Sin ningún tipo MIME en el proyecto, ordenar por él no cambia nada (3.4.0): se ve, pero desactivado.
+            ...(value === 'mime_type' && types.data && types.data.length === 0
+              ? { label: t('documents.sortNoData', { label: t(`documents.sort.${value}`) }), disabled: true }
+              : { label: t(`documents.sort.${value}`) }),
+          }))}
         />
       </Group>
       {documents.isError ? (
@@ -215,7 +221,7 @@ export function DocumentsPage() {
           <Text size="sm" role="status">
             {t('documents.total', { count: total, formatted: formatCount(total) })}
           </Text>
-          <DocumentList projectId={projectId} rows={rows} root={root} />
+          <DocumentList projectId={projectId} rows={rows} root={root} sort={list.sort} />
           <PageControls state={paging} total={total} label={t('documents.pages')} />
         </>
       )}
@@ -224,7 +230,17 @@ export function DocumentsPage() {
 }
 
 /** Una página de documentos (como mucho 100 filas: sin virtualizar). */
-function DocumentList({ projectId, rows, root }: { projectId: number; rows: DocumentOut[]; root: string }) {
+function DocumentList({
+  projectId,
+  rows,
+  root,
+  sort,
+}: {
+  projectId: number;
+  rows: DocumentOut[];
+  root: string;
+  sort: DocumentSort | null;
+}) {
   const { t } = useTranslation();
   return (
     <Stack
@@ -243,7 +259,7 @@ function DocumentList({ projectId, rows, root }: { projectId: number; rows: Docu
           py={6}
           style={{ borderBottom: '1px solid var(--mantine-color-default-border)' }}
         >
-          <DocumentRow projectId={projectId} row={row} root={root} />
+          <DocumentRow projectId={projectId} row={row} root={root} sort={sort} />
         </Box>
       ))}
     </Stack>
@@ -272,7 +288,17 @@ function FileMetadata({ row }: { row: DocumentOut }) {
   );
 }
 
-function DocumentRow({ projectId, row, root }: { projectId: number; row: DocumentOut; root: string }) {
+function DocumentRow({
+  projectId,
+  row,
+  root,
+  sort,
+}: {
+  projectId: number;
+  row: DocumentOut;
+  root: string;
+  sort: DocumentSort | null;
+}) {
   const { t } = useTranslation();
   const conversion = row.conversion_status ?? 'pending';
   return (
@@ -282,7 +308,17 @@ function DocumentRow({ projectId, row, root }: { projectId: number; row: Documen
           {row.path}
         </Text>
         <Text size="xs" c="dimmed" truncate="end" title={row.error_message ?? undefined}>
-          {folderLabel(row.folder, root)} · {formatDateTime(row.updated_at)}
+          {folderLabel(row.folder, root)} ·{' '}
+          {/* 3.4.0: el dato por el que se ordena se resalta, para que se vea el orden. */}
+          <Text span inherit fw={sort === 'updated_at' ? 700 : undefined}>
+            {formatDateTime(row.updated_at)}
+          </Text>
+          {(sort === 'error_retry_count' || row.error_retry_count > 0) && (
+            <Text span inherit fw={sort === 'error_retry_count' ? 700 : undefined}>
+              {' · '}
+              {t('documents.retries', { count: row.error_retry_count })}
+            </Text>
+          )}
           {row.error_message ? ` · ${row.error_message}` : ''}
         </Text>
         <FileMetadata row={row} />

@@ -3,6 +3,7 @@ import {
   Alert,
   Anchor,
   Badge,
+  Box,
   Button,
   Card,
   Center,
@@ -21,6 +22,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import { BackLink } from '../../components/BackLink';
+import { LocationPath } from '../../components/LocationPath';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { formatDateTime } from '../../components/format';
 import { useCapabilities } from '../admin/useSettings';
@@ -158,6 +160,9 @@ export function ScanPage() {
             </Button>
           )}
         </Group>
+        <Box mb="sm">
+          <LocationPath location={folders.data.location} subpaths={['']} />
+        </Box>
         <Table.ScrollContainer minWidth={560}>
           <Table>
             <Table.Thead>

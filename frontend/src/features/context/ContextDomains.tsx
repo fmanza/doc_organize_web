@@ -1,6 +1,7 @@
 import {
   Anchor,
   Badge,
+  Button,
   Card,
   Center,
   Group,
@@ -24,10 +25,13 @@ import { SearchBox, SortableTh } from '../../components/listing';
 import { useListState } from '../../components/useListState';
 import { AxisBadges, AxisEvidence, AxisFilters } from './Axes';
 import {
+  ALL_DOMAINS,
   type ContextDocument,
   type ContextDocumentSort,
   type ContextOut,
   type DocumentFilter,
+  type DomainSelection,
+  useContextAxisCounts,
   useContextDocuments,
 } from './useContext';
 
@@ -52,7 +56,9 @@ const SELECTED = { bg: 'var(--mantine-color-default-hover)' } as const;
 
 export function Domains({ context, projectId }: { context: ContextOut; projectId: number }) {
   const { t } = useTranslation();
-  const [domain, setDomain] = useState<string | null>(context.domains[0]?.slug ?? null);
+  // 3.4.0: por defecto, todos los dominios. Antes era el primero, y los filtros parecían no filtrar: actuaban solo
+  // dentro de ese dominio mientras los recuentos de cada opción eran del corpus entero.
+  const [domain, setDomain] = useState<DomainSelection>(ALL_DOMAINS);
   const [only, setOnly] = useState<DocumentFilter | null>(null);
   const [language, setLanguage] = useState('');
   const [keyword, setKeyword] = useState('');
@@ -61,23 +67,50 @@ export function Domains({ context, projectId }: { context: ContextOut; projectId
   const [debouncedLanguage] = useDebouncedValue(language.trim().toLowerCase(), 300);
   const [debouncedKeyword] = useDebouncedValue(keyword, 300);
   const list = useListState(CONTEXT_DOCUMENT_SORT, 'doc');
-  const documents = useContextDocuments(
-    projectId,
-    domain,
-    {
-      only,
-      // La API pide entre 2 y 8 caracteres: con uno solo, todavía no se filtra.
-      language: debouncedLanguage.length >= 2 ? debouncedLanguage : null,
-      keyword: debouncedKeyword,
-      axis: axisFilters,
-      current: onlyCurrent,
-    },
-    list.query,
+  const filters = {
+    only,
+    // La API pide entre 2 y 8 caracteres: con uno solo, todavía no se filtra.
+    language: debouncedLanguage.length >= 2 ? debouncedLanguage : null,
+    keyword: debouncedKeyword,
+    axis: axisFilters,
+    current: onlyCurrent,
+  };
+  const documents = useContextDocuments(projectId, domain, filters, list.query);
+  // Recuentos con los filtros activos (3.4.0), para las opciones de cada eje y la columna de cada dominio.
+  const filtering =
+    only !== null ||
+    !!filters.language ||
+    !!debouncedKeyword.trim() ||
+    axisFilters.length > 0 ||
+    onlyCurrent ||
+    !!list.q;
+  const counts = useContextAxisCounts(projectId, ALL_DOMAINS, filters, list.q);
+  const scoped = useContextAxisCounts(projectId, domain, filters, list.q);
+  const domainCounts = new Map(
+    (counts.data?.find((axis) => axis.key === 'domains')?.values ?? []).map((value) => [
+      value.slug,
+      value.documents,
+    ]),
   );
-  const select = (slug: string | null) => {
+  const select = (slug: DomainSelection) => {
     setDomain(slug);
     list.paging.setPage(1, true);
   };
+  const clearFilters = () => {
+    setOnly(null);
+    setLanguage('');
+    setKeyword('');
+    setAxisFilters([]);
+    setOnlyCurrent(false);
+    list.setQ('');
+    list.paging.setPage(1, true);
+  };
+  const domainName = (slug: DomainSelection) =>
+    slug === ALL_DOMAINS
+      ? t('context.domains.all')
+      : slug === null
+        ? t('context.domains.unclassified')
+        : (context.domains.find((d) => d.slug === slug)?.name ?? slug);
 
   return (
     <Card withBorder>
@@ -94,6 +127,20 @@ export function Domains({ context, projectId }: { context: ContextOut; projectId
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
+            <Table.Tr {...(domain === ALL_DOMAINS ? SELECTED : {})}>
+              <Table.Td>
+                <Anchor
+                  component="button"
+                  type="button"
+                  aria-pressed={domain === ALL_DOMAINS}
+                  onClick={() => select(ALL_DOMAINS)}
+                >
+                  {t('context.domains.all')}
+                </Anchor>
+              </Table.Td>
+              <Table.Td />
+              <Table.Td>{formatCount(context.documents_count + context.unclassified_count)}</Table.Td>
+            </Table.Tr>
             {context.domains.map((item) => (
               <Table.Tr key={item.slug} {...(item.slug === domain ? SELECTED : {})}>
                 <Table.Td>
@@ -120,7 +167,14 @@ export function Domains({ context, projectId }: { context: ContextOut; projectId
                       : t(`context.domains.statuses.${item.status}`, { defaultValue: item.status })}
                   </Badge>
                 </Table.Td>
-                <Table.Td>{formatCount(item.documents)}</Table.Td>
+                <Table.Td>
+                  {filtering && counts.data
+                    ? t('context.domains.filteredCount', {
+                        found: formatCount(domainCounts.get(item.slug) ?? 0),
+                        total: formatCount(item.documents),
+                      })
+                    : formatCount(item.documents)}
+                </Table.Td>
               </Table.Tr>
             ))}
             <Table.Tr {...(domain === null ? SELECTED : {})}>
@@ -143,9 +197,7 @@ export function Domains({ context, projectId }: { context: ContextOut; projectId
 
       <Group justify="space-between" mt="md" mb="xs">
         <Title order={4} size="h5">
-          {domain === null
-            ? t('context.domains.unclassified')
-            : (context.domains.find((d) => d.slug === domain)?.name ?? domain)}
+          {domainName(domain)}
         </Title>
         <SegmentedControl
           size="xs"
@@ -200,13 +252,20 @@ export function Domains({ context, projectId }: { context: ContextOut; projectId
         />
       )}
       <AxisFilters
-        axes={context.taxonomy_axes ?? []}
+        axes={scoped.data ?? context.taxonomy_axes ?? []}
         value={axisFilters}
         onChange={(value) => {
           setAxisFilters(value);
           list.paging.setPage(1, true);
         }}
       />
+      {filtering && (
+        <Group mt="xs">
+          <Button variant="subtle" size="xs" onClick={clearFilters}>
+            {t('context.documents.clearFilters')}
+          </Button>
+        </Group>
+      )}
       {documents.isError ? (
         <ErrorAlert error={documents.error} />
       ) : !documents.data ? (
@@ -215,17 +274,22 @@ export function Domains({ context, projectId }: { context: ContextOut; projectId
         </Center>
       ) : documents.data.total === 0 ? (
         <Text c="dimmed" role="status">
-          {t(list.q ? 'listing.empty' : 'context.documents.empty')}
+          {only === 'ai_disagrees'
+            ? t('context.documents.noDisagreements')
+            : t(filtering ? 'context.documents.noMatches' : 'context.documents.empty', {
+                domain: domainName(domain),
+              })}
         </Text>
       ) : (
         <>
           <Text size="sm" role="status">
-            {t('context.documents.total', {
+            {t(filtering ? 'context.documents.filteredTotal' : 'context.documents.total', {
               count: documents.data.total,
               formatted: formatCount(documents.data.total),
+              domain: domainName(domain),
             })}
           </Text>
-          {domain === null && documents.data.items.some((doc) => !doc.unclassified_reason) && (
+          {documents.data.items.some((doc) => doc.domain_slug == null && !doc.unclassified_reason) && (
             <Text size="xs" c="dimmed">
               {t('context.unclassified.rebuild')}
             </Text>
@@ -301,7 +365,8 @@ export function Domains({ context, projectId }: { context: ContextOut; projectId
                         )}
                       </Table.Td>
                       <Table.Td>
-                        {domain === null ? (
+                        {/* Con «Todos los dominios» (3.4.0) se mezclan: cada sin clasificar dice su motivo. */}
+                        {doc.domain_slug == null ? (
                           doc.unclassified_reason ? (
                             <Badge
                               variant="light"

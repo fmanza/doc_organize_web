@@ -34,6 +34,21 @@ def test_user_creates_project_as_owner_with_new_folder(
     assert db.scalar(select(AuditEntry).where(AuditEntry.action == "project.create")) is not None
 
 
+def test_project_shows_the_display_path_of_its_locations(
+    user_client: TestClient, project_locations: dict[str, Location], db: Session
+) -> None:
+    """3.4.0: el origen y el destino llevan la «Ruta para mostrar» de su ubicación (nunca la del contenedor)."""
+    project_locations["source"].display_path = r"\\nas.example.internal\expedientes"
+    db.commit()
+    created = user_client.post("/api/v1/projects", json=project_payload(project_locations)).json()
+
+    body = user_client.get(f"/api/v1/projects/{created['id']}").json()
+
+    assert body["source_location"]["display_path"] == r"\\nas.example.internal\expedientes"
+    assert body["destination_location"]["display_path"] is None
+    assert "container_path" not in str(body)
+
+
 def test_create_with_existing_empty_folder(
     user_client: TestClient, project_locations: dict[str, Location], migrated: Settings
 ) -> None:
