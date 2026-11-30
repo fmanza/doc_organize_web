@@ -18,12 +18,18 @@ la fecha de la última actualización y el estado de la conversión:
 - **Buscar por nombre o subcarpeta** filtra por cualquier parte de la ruta dentro de la carpeta de origen, sin
   distinguir mayúsculas.
 - **Estado** muestra solo los documentos convertidos, con error, pendientes…
-- **Carpeta** limita la lista a una carpeta de origen.
+- **Carpeta de origen** limita la lista a una de las carpetas de origen del proyecto; solo aparece si tiene varias.
+- **Subcarpeta** (3.4.0) entra en una subcarpeta real de los documentos, con cuántos hay en cada una; las migas de
+  encima de la lista vuelven a un nivel anterior o a **Toda la carpeta**. Se navega nivel a nivel, y cada nivel incluye
+  lo que cuelga de él. Con varias carpetas de origen, se elige antes una: cada una tiene sus subcarpetas.
 - **Tipo de fichero** filtra por uno o varios tipos MIME; el desplegable dice cuántos documentos hay de cada uno (los
   escaneados antes de la 1.5 no lo tienen).
-- **Ordenar por**: ruta, última actualización, estado de conversión, fallos seguidos, tipo o fecha de creación; los
-  propietarios del proyecto, también por propietario. Sin elegir nada, por carpeta y ruta.
-- Debajo de cada ruta, el tipo, la fecha de creación y los permisos, si el sistema de ficheros los da, y el
+- **Ordenar por**: ruta, última actualización, estado de conversión, fallos seguidos o tipo; los propietarios del
+  proyecto, también por propietario. Sin elegir nada, por carpeta y ruta (y el botón de al lado lo invierte). La fila
+  resalta el dato por el que se ordena (la fecha, o los reintentos con «Fallos seguidos»). Si ningún documento tiene
+  tipo, «Tipo» sale desactivado: ordenar por él no cambiaría nada. Desde la 3.4.0 no se ordena por fecha de creación:
+  el servidor es Linux y ahí el sistema de ficheros no la da.
+- Debajo de cada ruta, el tipo y los permisos, si el sistema de ficheros los da, y el
   propietario si el proyecto lo guarda y eres propietario del proyecto
   ([Usuarios y sesiones](usuarios_y_sesiones.md#propietario-de-los-ficheros)).
 - La lista va **por páginas** de 25 y cada página la pide al servidor: funciona igual con cien documentos que con cien

@@ -74,7 +74,16 @@ from app.api.v1.schemas.context import (
     TemplatePromptPreviewIn,
     VersionGroupOut,
 )
-from app.api.v1.schemas.documents import DocumentOut, DocumentPage, MimeTypeList, MimeTypeOut, SearchHitOut, SearchPage
+from app.api.v1.schemas.documents import (
+    DocumentOut,
+    DocumentPage,
+    MimeTypeList,
+    MimeTypeOut,
+    SearchHitOut,
+    SearchPage,
+    SubfolderList,
+    SubfolderOut,
+)
 from app.api.v1.schemas.duplicates import DuplicateGroupOut, DuplicateGroupPage, DuplicateMemberOut, DuplicatesLastOut
 from app.api.v1.schemas.instance import (
     CapabilitiesOut,
@@ -289,6 +298,8 @@ __all__ = [
     "MemberRole",
     "MemberUpdate",
     "MimeTypeList",
+    "SubfolderList",
+    "SubfolderOut",
     "MimeTypeOut",
     "Operation",
     "Password",

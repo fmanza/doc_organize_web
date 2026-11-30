@@ -1,7 +1,7 @@
 """Lectura paginada de la caché de doc_organize para la API (WB-5.1).
 
 Es lo único de doc_organize que carga el proceso de la API, y solo al listar documentos: ``doc_organize.cache`` no
-importa Docling ni torch (G15; decisión del mantenedor en la Fase 5). Firmas verificadas en el tag ``v2.8.0`` (reverificadas el 2026-11-29, sin cambios desde v2.5.0)::
+importa Docling ni torch (G15; decisión del mantenedor en la Fase 5). Firmas verificadas en el tag ``v2.9.0`` (2026-11-30)::
 
     async with CacheManager(db_path, read_only=True) as cache:
         await cache.count_entries(search=None, *, relative_to=None, conversion_status=None) -> int
@@ -13,6 +13,9 @@ importa Docling ni torch (G15; decisión del mantenedor en la Fase 5). Firmas ve
 ``mime_type``, ``created_time`` y ``owner_name`` (este sin distinguir mayúsculas, ``COLLATE NOCASE``), el filtro
 ``mime_type`` (uno o varios tipos, igualdad exacta) en ``count_entries`` y ``load_cache_page``, y
 ``list_mime_types(search=None, *, relative_to=None, conversion_status=None) -> list[tuple[str, int]]``.
+doc_organize 2.9.0 añade ``folder=`` (subcarpeta de ``relative_to`` y lo que cuelga de ella) en los tres y
+``list_subfolders(parent="", *, relative_to, search=None, conversion_status=None, mime_type=None)
+-> list[tuple[str, int]]`` (subcarpetas inmediatas con su recuento), más ``normalize_cache_folder`` (``ValueError``).
 
 Con ``read_only=True`` (G21) la API no escribe en la caché (URI ``mode=ro``, sin WAL, ``CREATE`` ni ``ALTER``) y una
 caché que aún no existe da ``CacheNotFoundError``. ``relative_to`` (G22) limita a las entradas bajo la carpeta y hace
@@ -91,6 +94,7 @@ def count_documents(
     root: Path,
     conversion_status: str | None = None,
     mime_type: Sequence[str] | None = None,
+    subfolder: str | None = None,
 ) -> int:
     """Entradas de ``cache_db`` bajo ``root`` (0 si la caché aún no existe), filtradas por ``search`` en la ruta relativa
     a ``root``, por estado de conversión y por tipo MIME (alguno de ``mime_type``, 1.6.0)."""
@@ -104,6 +108,7 @@ def count_documents(
                     relative_to=root,
                     conversion_status=conversion_status,
                     mime_type=list(mime_type) if mime_type else None,
+                    folder=subfolder or None,
                 )
             )
 
@@ -124,6 +129,7 @@ def documents_page(
     order_by: CacheOrder = "file_path",
     descending: bool = False,
     mime_type: Sequence[str] | None = None,
+    subfolder: str | None = None,
 ) -> list[CachedDocument]:
     """Página de ``cache_db`` (vacía si la caché aún no existe), con los mismos filtros, ordenada por ``order_by``
     (por ruta si no se dice otra cosa; empates por ruta y los vacíos al final)."""
@@ -142,6 +148,7 @@ def documents_page(
                 order_by=order_by,
                 descending=descending,
                 mime_type=list(mime_type) if mime_type else None,
+                folder=subfolder or None,
             )
         return [
             CachedDocument(
@@ -166,7 +173,12 @@ def documents_page(
 
 
 def mime_types(
-    cache_db: Path, search: str | None = None, *, root: Path, conversion_status: str | None = None
+    cache_db: Path,
+    search: str | None = None,
+    *,
+    root: Path,
+    conversion_status: str | None = None,
+    subfolder: str | None = None,
 ) -> list[tuple[str, int]]:
     """``(tipo MIME, entradas)`` de ``cache_db`` bajo ``root`` con los mismos filtros que ``count_documents`` (salvo el
     tipo), de más a menos entradas; vacía si la caché aún no existe o es anterior a 1.5.0 (doc_organize 1.6.0, G43)."""
@@ -174,13 +186,60 @@ def mime_types(
 
     async def _types() -> list[tuple[str, int]]:
         async with CacheManager(cache_db, read_only=True) as cache:
-            found = await cache.list_mime_types(search or None, relative_to=root, conversion_status=conversion_status)
+            found = await cache.list_mime_types(
+                search or None, relative_to=root, conversion_status=conversion_status, folder=subfolder or None
+            )
         return [(str(mime), int(count)) for mime, count in found]
 
     try:
         return asyncio.run(_types())
     except CacheNotFoundError:
         return []
+
+
+def subfolders(
+    cache_db: Path,
+    parent: str = "",
+    *,
+    root: Path,
+    search: str | None = None,
+    conversion_status: str | None = None,
+    mime_type: Sequence[str] | None = None,
+) -> list[tuple[str, int]]:
+    """``(nombre, entradas)`` de las subcarpetas inmediatas de ``parent`` bajo ``root`` con los mismos filtros que
+    ``count_documents`` (doc_organize 2.9.0); vacía si la caché aún no existe.
+
+    Raises:
+        ValueError: ``parent`` no válida (``normalize_cache_folder``).
+    """
+    from doc_organize import CacheManager, CacheNotFoundError
+
+    async def _list() -> list[tuple[str, int]]:
+        async with CacheManager(cache_db, read_only=True) as cache:
+            found = await cache.list_subfolders(
+                parent,
+                relative_to=root,
+                search=search or None,
+                conversion_status=conversion_status,
+                mime_type=list(mime_type) if mime_type else None,
+            )
+        return [(str(name), int(count)) for name, count in found]
+
+    try:
+        return asyncio.run(_list())
+    except CacheNotFoundError:
+        return []
+
+
+def normalize_subfolder(value: str) -> str:
+    """Subcarpeta con ``/`` y sin barras de más (``normalize_cache_folder`` de doc_organize 2.9.0).
+
+    Raises:
+        ValueError: Con ``..``, ``.``, segmentos vacíos o caracteres de control.
+    """
+    from doc_organize.cache import normalize_cache_folder
+
+    return str(normalize_cache_folder(value))
 
 
 def output_paths(folder: str, relative: str) -> tuple[str, str, str]:

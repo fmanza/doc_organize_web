@@ -109,3 +109,67 @@ describe('ContextPage por ejes', () => {
     );
   });
 });
+
+describe('Filtros del contexto (3.4.0)', () => {
+  const axesWith = (marcoA: number, calidad: number) => [
+    { ...CONTEXT.taxonomy_axes[0], values: [{ slug: 'calidad', name: 'Calidad', documents: calidad }] },
+    {
+      ...CONTEXT.taxonomy_axes[1],
+      values: [
+        { slug: 'marco-a', name: 'Marco A', documents: marcoA },
+        { slug: 'marco-b', name: 'Marco B', documents: 0 },
+      ],
+    },
+  ];
+
+  it('por defecto, todos los dominios; con filtros, los recuentos son de lo filtrado y se pueden quitar', async () => {
+    const fetchMock = stubApi({
+      ...session(USER),
+      'GET /api/v1/projects/7': { body: PROJECT },
+      'GET /api/v1/projects/7/context': { body: CONTEXT },
+      'GET /api/v1/projects/7/context/documents': { body: { items: [DOCUMENT], total: 1 } },
+      'GET /api/v1/projects/7/context/documents/axes': (request) => ({
+        body: new URL(request.url).searchParams.get('q') ? axesWith(0, 0) : axesWith(1, 1),
+      }),
+      'GET /api/v1/taxonomy-templates': { body: { items: [] } },
+    });
+    const user = userEvent.setup();
+
+    renderRoute('/projects/7/context');
+
+    expect(await screen.findByText('Procedimiento sintético')).toBeInTheDocument();
+    const [first] = callsTo(fetchMock, 'GET', '/api/v1/projects/7/context/documents');
+    const params = new URL(first?.url ?? 'http://x/').searchParams;
+    expect(params.get('all_domains')).toBe('true');
+    expect(params.has('domain')).toBe(false);
+    expect(screen.getByRole('button', { name: 'Todos los dominios', pressed: true })).toBeInTheDocument();
+
+    await user.type(screen.getByRole('textbox', { name: 'Buscar documentos' }), 'nada');
+    expect(await screen.findByText('0 de 1')).toBeInTheDocument(); // columna del dominio con los filtros
+    await user.click(screen.getByRole('button', { name: 'Quitar filtros' }));
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Buscar documentos' })).toHaveValue(''));
+    expect(screen.queryByRole('button', { name: 'Quitar filtros' })).not.toBeInTheDocument();
+  });
+
+  it('«La IA no coincide» vacío explica por qué con «Todos los documentos»', async () => {
+    stubApi({
+      ...session(USER),
+      'GET /api/v1/projects/7': { body: PROJECT },
+      'GET /api/v1/projects/7/context': { body: CONTEXT },
+      'GET /api/v1/projects/7/context/documents': (request) => ({
+        body:
+          new URL(request.url).searchParams.get('only') === 'ai_disagrees'
+            ? { items: [], total: 0 }
+            : { items: [DOCUMENT], total: 1 },
+      }),
+      'GET /api/v1/taxonomy-templates': { body: { items: [] } },
+    });
+    const user = userEvent.setup();
+
+    renderRoute('/projects/7/context');
+
+    expect(await screen.findByText('Procedimiento sintético')).toBeInTheDocument();
+    await user.click(screen.getByText('La IA propuso otro'));
+    expect(await screen.findByText(/la IA decide siempre el dominio/)).toBeInTheDocument();
+  });
+});

@@ -304,5 +304,11 @@
       "503": "Servicio no disponible",
       "504": "El servicio no respondió a tiempo"
     }
+  },
+  "locationPath": {
+    "title": "Ubicación «{{name}}»: ver su ficha",
+    "copy": "Copiar la ruta",
+    "copied": "Ruta copiada",
+    "copyLabel": "Copiar la ruta {{path}}"
   }
 }

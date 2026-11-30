@@ -132,3 +132,7 @@ export const NAV_RAIL_ICONS = {
 
 /** Menú de acciones de una fila (2.7: usuarios). */
 export const MoreActionsIcon = IconDots;
+
+/** Copiar una ruta al portapapeles (3.4.0) y la confirmación de copiado. */
+export const CopyIcon = IconCopy;
+export const CopiedIcon = IconCheck;

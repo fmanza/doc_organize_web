@@ -31,6 +31,8 @@ export interface DocumentFilters {
   conversionStatus: ConversionStatus | null;
   /** Tipos MIME (alguno de ellos, doc_organize 1.6.0); vacío = todos. */
   mimeTypes: string[];
+  /** Subcarpeta de la carpeta de origen, con «/» (3.4.0, doc_organize 2.9.0); «» = toda la carpeta. */
+  subfolder: string;
 }
 
 export type DocumentSort = SortOf<'/api/v1/projects/{project_id}/documents'>;
@@ -52,6 +54,7 @@ export function useDocuments(projectId: number, filters: DocumentFilters, page: 
               folder: filters.folder,
               conversion_status: filters.conversionStatus,
               ...(filters.mimeTypes.length > 0 ? { mime_type: filters.mimeTypes } : {}),
+              ...(filters.subfolder ? { subfolder: filters.subfolder } : {}),
             },
           },
         }),
@@ -76,6 +79,36 @@ export function useMimeTypes(projectId: number, filters: Omit<DocumentFilters, '
               search: filters.search || null,
               folder: filters.folder,
               conversion_status: filters.conversionStatus,
+              ...(filters.subfolder ? { subfolder: filters.subfolder } : {}),
+            },
+          },
+        }),
+      ).items,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export type Subfolder = components['schemas']['SubfolderOut'];
+
+/**
+ * Subcarpetas inmediatas de `filters.subfolder` con cuántos documentos cuelgan de cada una (3.4.0), con los demás
+ * filtros de la lista. Solo con una carpeta de origen (`enabled`): cada una tiene sus subcarpetas.
+ */
+export function useSubfolders(projectId: number, filters: DocumentFilters, enabled: boolean) {
+  return useQuery({
+    queryKey: ['projects', projectId, 'documents', 'subfolders', filters],
+    enabled,
+    queryFn: async () =>
+      unwrap(
+        await api.GET('/api/v1/projects/{project_id}/documents/subfolders', {
+          params: {
+            path: { project_id: projectId },
+            query: {
+              folder: filters.folder,
+              parent: filters.subfolder,
+              search: filters.search || null,
+              conversion_status: filters.conversionStatus,
+              ...(filters.mimeTypes.length > 0 ? { mime_type: filters.mimeTypes } : {}),
             },
           },
         }),

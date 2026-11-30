@@ -54,6 +54,11 @@ interface ProjectFormModalProps {
  * Alta de proyecto: origen (ubicación de origen + una o varias carpetas) y destino (ubicación `rw` + carpeta nueva o
  * vacía, que pasa a pertenecer al proyecto). El creador queda como propietario.
  */
+/** Opción de ubicación en los desplegables: el nombre y, si la tiene, su «Ruta para mostrar» (3.4.0). */
+function locationLabel(location: { name: string; display_path?: string | null }): string {
+  return location.display_path ? `${location.name} — ${location.display_path}` : location.name;
+}
+
 export function ProjectFormModal({ opened, onClose }: ProjectFormModalProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -85,10 +90,10 @@ export function ProjectFormModal({ opened, onClose }: ProjectFormModalProps) {
 
   const sourceOptions = (locations?.items ?? [])
     .filter((l) => l.usage !== 'destination')
-    .map((l) => ({ value: String(l.id), label: l.name }));
+    .map((l) => ({ value: String(l.id), label: locationLabel(l) }));
   const destinationOptions = (locations?.items ?? [])
     .filter((l) => l.usage !== 'source' && l.access === 'rw')
-    .map((l) => ({ value: String(l.id), label: l.name }));
+    .map((l) => ({ value: String(l.id), label: locationLabel(l) }));
   const sourceName = sourceOptions.find((o) => o.value === sourceId)?.label ?? '';
   const destinationName = destinationOptions.find((o) => o.value === destinationId)?.label ?? '';
 

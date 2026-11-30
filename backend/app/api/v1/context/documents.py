@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
+from fastapi.exceptions import RequestValidationError
 from pydantic import StringConstraints
 
 from app.api.deps import CurrentUser, DbSession, SettingsDep
@@ -93,19 +94,11 @@ AXIS_FILTER_PATTERN = r"^[a-z][a-z0-9_]{0,40}:[a-z0-9-]{1,128}$"
 AxisFilter = Annotated[str, StringConstraints(pattern=AXIS_FILTER_PATTERN)]
 
 
-@router.get(
-    "/projects/{project_id}/context/documents",
-    response_model=ContextDocumentPage,
-    summary="Documentos del contexto",
-    responses=ERRORS,
-)
-def list_context_documents(
-    project_id: int,
-    user: CurrentUser,
-    db: DbSession,
+def _document_filters(
     domain: Annotated[
         str | None, Query(max_length=128, description="Slug del dominio; sin él, los documentos sin clasificar")
     ] = None,
+    all_domains: Annotated[bool, Query(description="Todos los dominios (3.4.0); no se combina con «domain»")] = False,
     only: Annotated[
         context.DocumentFilter | None,
         Query(description=("Solo fallidos o en los que la IA propuso otro dominio (ai_disagrees, 1.5.0)")),
@@ -129,29 +122,78 @@ def list_context_documents(
             ),
         ),
     ] = None,
-    limit: LimitQuery = 50,
-    offset: OffsetQuery = 0,
     q: SearchQuery = None,
-    sort: Annotated[ContextDocumentSort | None, Query(description="Columna por la que ordenar")] = None,
-    order: OrderQuery = "asc",
-) -> ContextDocumentPage:
-    """Documentos de un dominio o sin clasificar; ``q`` busca en título, rutas, tipo, autor y descripción."""
-    access = projects.get_access(db, project_id, user)
-    rows, total = context.list_documents(
-        db,
-        access.project,
+) -> context.DocumentFilters:
+    """Filtros comunes de la lista de documentos y de sus recuentos por eje."""
+    if all_domains and domain is not None:
+        raise RequestValidationError(
+            [
+                {
+                    "type": "value_error",
+                    "loc": ("query", "all_domains"),
+                    "msg": "«all_domains» va sin «domain»",
+                    "input": domain,
+                }
+            ]
+        )
+    return context.DocumentFilters(
         domain=domain,
+        all_domains=all_domains,
         only=only,
         language=language,
         keyword=keyword,
         axes=context.parse_axis_filters(axis or []),
         current_only=current,
-        limit=limit,
-        offset=offset,
-        listing=listing(q, sort, order),
+        q=q,
+    )
+
+
+DocumentFiltersDep = Annotated[context.DocumentFilters, Depends(_document_filters)]
+
+
+@router.get(
+    "/projects/{project_id}/context/documents",
+    response_model=ContextDocumentPage,
+    summary="Documentos del contexto",
+    responses=ERRORS,
+)
+def list_context_documents(
+    project_id: int,
+    user: CurrentUser,
+    db: DbSession,
+    filters: DocumentFiltersDep,
+    limit: LimitQuery = 50,
+    offset: OffsetQuery = 0,
+    sort: Annotated[ContextDocumentSort | None, Query(description="Columna por la que ordenar")] = None,
+    order: OrderQuery = "asc",
+) -> ContextDocumentPage:
+    """Documentos de un dominio, sin clasificar o de todos (``all_domains``); ``q`` busca en título, rutas, tipo, autor y
+    descripción."""
+    access = projects.get_access(db, project_id, user)
+    rows, total = context.list_documents(
+        db, access.project, filters, limit=limit, offset=offset, listing=listing(None, sort, order)
     )
     axes = context.document_axes(db, access.project.id, [r.seq for r in rows])
     return ContextDocumentPage(items=[document_out(r, axes.get(r.seq)) for r in rows], total=total)
+
+
+@router.get(
+    "/projects/{project_id}/context/documents/axes",
+    response_model=list[ContextAxisOut],
+    summary="Recuentos por eje con los filtros",
+    responses=ERRORS,
+)
+def context_document_axes(
+    project_id: int, user: CurrentUser, db: DbSession, filters: DocumentFiltersDep
+) -> list[ContextAxisOut]:
+    """Los ejes del contexto con cuántos documentos **de los filtrados** tiene cada valor (3.4.0).
+
+    Los mismos filtros que la lista. Como en un buscador por facetas, el recuento de un eje no aplica el filtro de ese
+    mismo eje (sí los demás): dice cuántos saldrían al añadir otro valor del eje.
+    """
+    access = projects.get_access(db, project_id, user)
+    row = context.get_context(db, access.project)
+    return _axes_out(row.taxonomy_axes, context.filtered_axis_counts(db, access.project, filters))
 
 
 #: Cambios por construcción que devuelve el historial (todos van en «Historial del contexto (Excel)»).

@@ -51,6 +51,20 @@ class MimeTypeList(BaseModel):
     items: list[MimeTypeOut]
 
 
+class SubfolderOut(BaseModel):
+    """Subcarpeta de una carpeta de origen con cuántos documentos cuelgan de ella (3.4.0, doc_organize 2.9.0)."""
+
+    name: str
+    path: str = Field(description="Ruta relativa a la carpeta de origen, con «/»: el valor de «subfolder»")
+    count: int
+
+
+class SubfolderList(BaseModel):
+    """Subcarpetas inmediatas, por nombre sin distinguir mayúsculas ni tildes."""
+
+    items: list[SubfolderOut]
+
+
 class SearchHitOut(_Out):
     """Documento convertido que contiene las palabras buscadas."""
 

@@ -7,6 +7,11 @@ Un **proyecto** junta lo que necesita doc_organize para trabajar con un conjunto
   escriben las salidas (Markdown, JSON, imágenes, duplicados, sitio de contexto).
 - **Miembros**: quién puede verlo y qué puede hacer.
 
+En la ficha y en la lista de proyectos (3.4.0), el nombre de cada ubicación enlaza a su ficha en
+[Ubicaciones](ubicaciones.md) y debajo va la **ruta completa** de cada carpeta: la «Ruta para mostrar» de la ubicación
+más la subcarpeta, con el separador de esa ruta (`\\nas\expedientes\2024`), y un botón para **copiarla** y pegarla en
+el Explorador. Si la ubicación no tiene «Ruta para mostrar», solo se ve la subcarpeta. Escanear la muestra también.
+
 La caché y el historial de doc_organize no van al destino (que puede ser una carpeta de red): la aplicación los guarda
 en su propio disco.
 

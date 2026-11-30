@@ -167,6 +167,52 @@ def test_documents_filter_by_axis(run: Any, project: Project, user_client: TestC
     assert first["domains"][0]["slug"] == "facturas" and first["impuestos"][0]["evidence"] is None
 
 
+def test_all_domains_lists_every_classified_document(
+    run: Any, project: Project, user_client: TestClient, admin: Any
+) -> None:
+    """3.4.0: ``all_domains`` junta los documentos de todos los dominios y se combina con los filtros."""
+    _build_with_axes(run, project, user_client, admin)
+    url = f"/api/v1/projects/{project.id}/context/documents"
+
+    def total(*params: tuple[str, str]) -> int:
+        response = user_client.get(url, params=list(params))
+        assert response.status_code == 200, response.text
+        return int(response.json()["total"])
+
+    domains = user_client.get(f"/api/v1/projects/{project.id}/context").json()["domains"]
+    per_domain = sum(total(("domain", d["slug"])) for d in domains) + total()
+    assert total(("all_domains", "true")) == per_domain
+    assert total(("all_domains", "true"), ("axis", "impuestos:iva")) >= total(
+        ("domain", "facturas"), ("axis", "impuestos:iva")
+    )
+    both = user_client.get(url, params={"all_domains": "true", "domain": "facturas"})
+    assert both.status_code == 422
+
+
+def test_axis_counts_follow_the_filters(run: Any, project: Project, user_client: TestClient, admin: Any) -> None:
+    """3.4.0: los recuentos por valor cuentan solo los documentos filtrados; los de un eje ignoran su propio filtro."""
+    _build_with_axes(run, project, user_client, admin)
+    url = f"/api/v1/projects/{project.id}/context/documents/axes"
+
+    def counts(*params: tuple[str, str]) -> dict[str, dict[str, int]]:
+        response = user_client.get(url, params=list(params))
+        assert response.status_code == 200, response.text
+        return {axis["key"]: {v["slug"]: v["documents"] for v in axis["values"]} for axis in response.json()}
+
+    everything = counts(("all_domains", "true"))
+    corpus = {
+        axis["key"]: {v["slug"]: v["documents"] for v in axis["values"]}
+        for axis in user_client.get(f"/api/v1/projects/{project.id}/context").json()["taxonomy_axes"]
+    }
+    assert everything == corpus  # sin filtros, lo mismo que el contexto
+    facturas = counts(("domain", "facturas"))
+    assert facturas["domains"]["informes"] == 0 and facturas["impuestos"]["iva"] == everything["impuestos"]["iva"]
+    with_iva = counts(("all_domains", "true"), ("axis", "impuestos:iva"))
+    assert with_iva["impuestos"] == everything["impuestos"]  # su propio filtro no cuenta
+    assert sum(with_iva["domains"].values()) == everything["impuestos"]["iva"]  # los demás ejes, sí
+    assert counts(("all_domains", "true"), ("q", "no-existe-nada"))["impuestos"] == {"iva": 0, "irpf": 0}
+
+
 def test_axis_filter_is_validated(run: Any, project: Project, user_client: TestClient) -> None:
     """P10: patrón ``clave:slug`` y como mucho 20 valores."""
     ctx, params = run(DOMAINS)

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
+import { LocationPath } from '../../components/LocationPath';
 import { PageControls } from '../../components/Paging';
 import { SearchBox, SortableTh } from '../../components/listing';
 import { useListState } from '../../components/useListState';
@@ -67,9 +68,14 @@ export function ProjectsPage() {
                       {project.name}
                     </Anchor>
                   </Table.Td>
-                  <Table.Td>{project.source_location.name}</Table.Td>
                   <Table.Td>
-                    {project.destination_location.name} / {project.destination_subpath}
+                    <LocationPath location={project.source_location} subpaths={project.source_subpaths} />
+                  </Table.Td>
+                  <Table.Td>
+                    <LocationPath
+                      location={project.destination_location}
+                      subpaths={[project.destination_subpath]}
+                    />
                   </Table.Td>
                   <Table.Td>{t(`projects.roles.${project.role}`)}</Table.Td>
                   <Table.Td>

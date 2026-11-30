@@ -143,34 +143,64 @@ export function useContextLeftover(projectId: number, enabled: boolean) {
   });
 }
 
-/** Documentos de un dominio (`domain`) o sin clasificar (`null`), paginados en el servidor. */
+/** Valor de `domain` para «Todos los dominios» (3.4.0): en la API es `all_domains=true`, sin `domain`. */
+export const ALL_DOMAINS = '*';
+export type DomainSelection = string | null;
+
+/** Parámetros de filtro comunes a la lista y a los recuentos por eje. */
+function filterQuery(domain: DomainSelection, filters: ContextDocumentFilters) {
+  return {
+    ...(domain === ALL_DOMAINS ? { all_domains: true } : { domain }),
+    only: filters.only,
+    language: filters.language,
+    keyword: filters.keyword.trim() || null,
+    axis: filters.axis?.length ? filters.axis : null,
+    current: filters.current ?? false,
+  };
+}
+
+/**
+ * Documentos de un dominio (`domain`), sin clasificar (`null`) o de todos (`ALL_DOMAINS`, 3.4.0), paginados en el
+ * servidor.
+ */
 export function useContextDocuments(
   projectId: number,
-  domain: string | null,
+  domain: DomainSelection,
   filters: ContextDocumentFilters,
   list: ListParams<ContextDocumentSort>,
   enabled = true,
 ) {
-  const { only, language } = filters;
-  const keyword = filters.keyword.trim() || null;
-  const axis = filters.axis?.length ? filters.axis : null;
-  const current = filters.current ?? false;
+  const query = { ...filterQuery(domain, filters), ...list };
   return useQuery({
-    queryKey: [
-      'projects',
-      projectId,
-      'context',
-      'documents',
-      { domain, only, language, keyword, axis, current, ...list },
-    ],
+    queryKey: ['projects', projectId, 'context', 'documents', query],
     enabled,
     queryFn: async () =>
       unwrap(
         await api.GET('/api/v1/projects/{project_id}/context/documents', {
-          params: {
-            path: { project_id: projectId },
-            query: { domain, only, language, keyword, axis, current, ...list },
-          },
+          params: { path: { project_id: projectId }, query },
+        }),
+      ),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * Ejes con cuántos documentos **de los filtrados** tiene cada valor (3.4.0). El recuento de un eje no aplica el filtro
+ * de ese eje: dice cuántos saldrían al añadir otro valor.
+ */
+export function useContextAxisCounts(
+  projectId: number,
+  domain: DomainSelection,
+  filters: ContextDocumentFilters,
+  q: string,
+) {
+  const query = { ...filterQuery(domain, filters), ...(q.trim() ? { q: q.trim() } : {}) };
+  return useQuery({
+    queryKey: ['projects', projectId, 'context', 'documents', 'axes', query],
+    queryFn: async () =>
+      unwrap(
+        await api.GET('/api/v1/projects/{project_id}/context/documents/axes', {
+          params: { path: { project_id: projectId }, query },
         }),
       ),
     placeholderData: keepPreviousData,

@@ -718,9 +718,33 @@ export interface paths {
         };
         /**
          * Documentos del contexto
-         * @description Documentos de un dominio o sin clasificar; ``q`` busca en título, rutas, tipo, autor y descripción.
+         * @description Documentos de un dominio, sin clasificar o de todos (``all_domains``); ``q`` busca en título, rutas, tipo, autor y
+         *     descripción.
          */
         get: operations["list_context_documents_api_v1_projects__project_id__context_documents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/context/documents/axes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recuentos por eje con los filtros
+         * @description Los ejes del contexto con cuántos documentos **de los filtrados** tiene cada valor (3.4.0).
+         *
+         *     Los mismos filtros que la lista. Como en un buscador por facetas, el recuento de un eje no aplica el filtro de ese
+         *     mismo eje (sí los demás): dice cuántos saldrían al añadir otro valor del eje.
+         */
+        get: operations["context_document_axes_api_v1_projects__project_id__context_documents_axes_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1090,6 +1114,27 @@ export interface paths {
          *     Admite los mismos filtros que la lista, salvo el propio tipo; los documentos sin tipo no cuentan.
          */
         get: operations["list_mime_types_api_v1_projects__project_id__documents_mime_types_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/documents/subfolders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Subcarpetas de los documentos
+         * @description Subcarpetas inmediatas de ``parent`` con cuántos documentos cuelgan de cada una, con los filtros de la lista
+         *     (3.4.0, doc_organize 2.9.0). Para navegar la lista de documentos por carpetas sin leer la caché entera.
+         */
+        get: operations["list_subfolders_api_v1_projects__project_id__documents_subfolders_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5345,7 +5390,7 @@ export interface components {
         };
         /**
          * LocationRef
-         * @description Ubicación referida por un proyecto: nombre y estado, nunca la ruta del contenedor.
+         * @description Ubicación referida por un proyecto: nombre, «Ruta para mostrar» y estado, nunca la ruta del contenedor.
          */
         LocationRef: {
             /**
@@ -5353,6 +5398,11 @@ export interface components {
              * @enum {string}
              */
             access: "ro" | "rw";
+            /**
+             * Display Path
+             * @description «Ruta para mostrar» de la ubicación (3.4.0), solo informativa; la fija un admin
+             */
+            display_path?: string | null;
             /** Id */
             id: number;
             /** Name */
@@ -7201,6 +7251,29 @@ export interface components {
             expires_at: string;
             /** Url */
             url: string;
+        };
+        /**
+         * SubfolderList
+         * @description Subcarpetas inmediatas, por nombre sin distinguir mayúsculas ni tildes.
+         */
+        SubfolderList: {
+            /** Items */
+            items: components["schemas"]["SubfolderOut"][];
+        };
+        /**
+         * SubfolderOut
+         * @description Subcarpeta de una carpeta de origen con cuántos documentos cuelgan de ella (3.4.0, doc_organize 2.9.0).
+         */
+        SubfolderOut: {
+            /** Count */
+            count: number;
+            /** Name */
+            name: string;
+            /**
+             * Path
+             * @description Ruta relativa a la carpeta de origen, con «/»: el valor de «subfolder»
+             */
+            path: string;
         };
         /**
          * TaxonomyAgentParams
@@ -10077,8 +10150,16 @@ export interface operations {
     list_context_documents_api_v1_projects__project_id__context_documents_get: {
         parameters: {
             query?: {
+                limit?: number;
+                offset?: number;
+                /** @description Columna por la que ordenar */
+                sort?: ("title" | "path" | "document_type" | "organized_path") | null;
+                /** @description Sentido del orden */
+                order?: "asc" | "desc";
                 /** @description Slug del dominio; sin él, los documentos sin clasificar */
                 domain?: string | null;
+                /** @description Todos los dominios (3.4.0); no se combina con «domain» */
+                all_domains?: boolean;
                 /** @description Solo fallidos o en los que la IA propuso otro dominio (ai_disagrees, 1.5.0) */
                 only?: ("failed" | "ai_disagrees") | null;
                 /** @description Solo este idioma (ISO 639-1, 1.5.0) */
@@ -10089,14 +10170,8 @@ export interface operations {
                 current?: boolean;
                 /** @description Filtro por eje ``clave:slug`` (W3), repetible hasta 20: valores del mismo eje con O, ejes distintos con Y. Un eje o valor que no existe da una lista vacía */
                 axis?: string[] | null;
-                limit?: number;
-                offset?: number;
                 /** @description Texto a buscar: contiene, sin distinguir mayúsculas */
                 q?: string | null;
-                /** @description Columna por la que ordenar */
-                sort?: ("title" | "path" | "document_type" | "organized_path") | null;
-                /** @description Sentido del orden */
-                order?: "asc" | "desc";
             };
             header?: never;
             path: {
@@ -10113,6 +10188,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContextDocumentPage"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No encontrado (o sin acceso) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    context_document_axes_api_v1_projects__project_id__context_documents_axes_get: {
+        parameters: {
+            query?: {
+                /** @description Slug del dominio; sin él, los documentos sin clasificar */
+                domain?: string | null;
+                /** @description Todos los dominios (3.4.0); no se combina con «domain» */
+                all_domains?: boolean;
+                /** @description Solo fallidos o en los que la IA propuso otro dominio (ai_disagrees, 1.5.0) */
+                only?: ("failed" | "ai_disagrees") | null;
+                /** @description Solo este idioma (ISO 639-1, 1.5.0) */
+                language?: string | null;
+                /** @description Solo si alguna palabra clave contiene este texto (1.5.0) */
+                keyword?: string | null;
+                /** @description Solo las versiones vigentes (W6): fuera las marcadas como versión antigua */
+                current?: boolean;
+                /** @description Filtro por eje ``clave:slug`` (W3), repetible hasta 20: valores del mismo eje con O, ejes distintos con Y. Un eje o valor que no existe da una lista vacía */
+                axis?: string[] | null;
+                /** @description Texto a buscar: contiene, sin distinguir mayúsculas */
+                q?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContextAxisOut"][];
                 };
             };
             /** @description No autenticado */
@@ -11296,6 +11433,8 @@ export interface operations {
                 order?: "asc" | "desc";
                 /** @description Solo documentos de alguno de estos tipos MIME (se repite, 1.6.0) */
                 mime_type?: string[] | null;
+                /** @description Solo esta subcarpeta de la carpeta de origen y lo que cuelga de ella (3.4.0) */
+                subfolder?: string | null;
             };
             header?: never;
             path: {
@@ -11335,7 +11474,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description La carpeta no es de origen del proyecto (folder_not_saved) */
+            /** @description La carpeta no es de origen del proyecto (folder_not_saved) o la subcarpeta no vale (subfolder_invalid) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -11353,6 +11492,8 @@ export interface operations {
                 folder?: string | null;
                 /** @description Solo este estado de conversión */
                 conversion_status?: ("pending" | "in_progress" | "success" | "error" | "ocr_pending" | "ocr_in_progress") | null;
+                /** @description Solo esta subcarpeta de la carpeta de origen y lo que cuelga de ella (3.4.0) */
+                subfolder?: string | null;
             };
             header?: never;
             path: {
@@ -11386,6 +11527,60 @@ export interface operations {
                 content?: never;
             };
             /** @description La carpeta no es de origen del proyecto (folder_not_saved) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_subfolders_api_v1_projects__project_id__documents_subfolders_get: {
+        parameters: {
+            query?: {
+                /** @description Carpeta de origen (obligatoria si el proyecto tiene varias) */
+                folder?: string | null;
+                /** @description Subcarpeta cuyas hijas se listan, con «/»; vacía es la raíz */
+                parent?: string;
+                /** @description Mismo filtro que la lista de documentos */
+                search?: string | null;
+                /** @description Solo este estado de conversión */
+                conversion_status?: ("pending" | "in_progress" | "success" | "error" | "ocr_pending" | "ocr_in_progress") | null;
+                /** @description Solo documentos de alguno de estos tipos MIME */
+                mime_type?: string[] | null;
+            };
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubfolderList"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto no encontrado (o sin acceso) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description La carpeta no es de origen del proyecto (folder_not_saved), o la subcarpeta no vale o hay varias carpetas de origen sin elegir una (subfolder_invalid) */
             422: {
                 headers: {
                     [name: string]: unknown;

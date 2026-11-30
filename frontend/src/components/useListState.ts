@@ -14,6 +14,8 @@ export interface ListState<K extends string = string> {
   order: SortOrder;
   /** Ordena por `key`; si ya era esa columna, cambia el sentido. Vuelve a la página 1. */
   toggleSort: (key: K) => void;
+  /** Ordena por `key` en el sentido `order` (3.4.0). Vuelve a la página 1. */
+  setSort: (key: K, order: SortOrder) => void;
   /** Parámetros de la API: `limit`, `offset` y, si los hay, `q`, `sort` y `order`. */
   query: { limit: number; offset: number; q?: string; sort?: K; order?: SortOrder };
 }
@@ -66,6 +68,7 @@ export function useListState<K extends string>(
     order,
     toggleSort: (key) =>
       update({ [sortKey]: key, [orderKey]: sort === key && order === 'asc' ? 'desc' : null }),
+    setSort: (key, value) => update({ [sortKey]: key, [orderKey]: value === 'desc' ? 'desc' : null }),
     query: {
       limit: paging.pageSize,
       offset: paging.offset,

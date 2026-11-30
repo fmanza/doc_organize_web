@@ -115,8 +115,8 @@ export function SortSelect<K extends string>({
   options,
   label,
 }: {
-  state: Pick<ListState<K>, 'sort' | 'order' | 'toggleSort'>;
-  options: { value: K; label: string }[];
+  state: Pick<ListState<K>, 'sort' | 'order' | 'toggleSort' | 'setSort'>;
+  options: { value: K; label: string; disabled?: boolean }[];
   label: string;
 }) {
   const { t } = useTranslation();
@@ -139,7 +139,9 @@ export function SortSelect<K extends string>({
       <Button
         variant="default"
         size="sm"
-        onClick={() => current && state.toggleSort(current as K)}
+        // 3.4.0: sin orden en la URL ya se ve el de la primera opción en ascendente; el primer clic lo invierte (antes
+        // fijaba ese mismo orden y parecía que el botón no hacía nada).
+        onClick={() => current && state.setSort(current as K, state.order === 'asc' ? 'desc' : 'asc')}
         aria-label={t(state.order === 'asc' ? 'listing.ascending' : 'listing.descending')}
         title={t(state.order === 'asc' ? 'listing.ascending' : 'listing.descending')}
       >

@@ -43,3 +43,12 @@ class FolderNotInProjectError(AppError):
     status = 422
     title = "Carpeta no guardada en el proyecto"
     code = "folder_not_saved"
+
+
+class SubfolderInvalidError(AppError):
+    """Filtro por subcarpeta (3.4.0) no válido: con ``..``, ``.`` o caracteres de control, o con varias carpetas de
+    origen sin elegir una (cada una tiene sus propias subcarpetas)."""
+
+    status = 422
+    title = "Subcarpeta no válida"
+    code = "subfolder_invalid"
