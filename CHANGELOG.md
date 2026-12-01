@@ -5,6 +5,11 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-01
+
+Ayuda: la aplicación sirve su documentación en `/docs/` y la enlaza desde la cabecera y la página de acceso. Sin
+migraciones ni cambios en el contrato; se actualiza desde la 3.4.0 cambiando la imagen.
+
 ### Added
 
 - **backend, frontend, docker**: **Ayuda**. La aplicación sirve el sitio de documentación (Zensical) en `/docs/`, sin
