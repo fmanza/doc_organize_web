@@ -5,6 +5,11 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.7.0] - 2026-12-03
+
+Plantillas de taxonomía: tres nuevas (ENS, ISO/IEC 42001 y Reglamento de IA) y `sgi-iso27001` revisada, con
+doc_organize 2.13.0. Sin migraciones ni cambios en el contrato; se actualiza desde la 3.6.x cambiando la imagen.
+
 ### Added
 
 - **backend**: doc_organize 2.13.0, con tres plantillas incluidas nuevas: `ens` (Esquema Nacional de Seguridad),
