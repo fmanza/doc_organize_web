@@ -22,7 +22,10 @@ contenido de ese momento: cambiarla o borrarla después no afecta a los contexto
 
 ## Usarlas en un proyecto
 
-En el paso «Taxonomía» del contexto, elige el catálogo **Plantilla** y la plantilla. Hay dos formas de usarla:
+En el paso «Taxonomía» del contexto, elige el catálogo **Plantilla** y la plantilla. Antes de construir, **Comprobar
+plantilla** mide cómo la clasificarían las reglas los documentos del proyecto, sin copiarla
+([cómo leerlo](taxonomias.md#comprobar-antes-de-construir)); la administración no la comprueba porque no tiene
+documentos. Hay dos formas de usarla:
 
 - **Tal cual**: el proyecto sigue los cambios futuros de la plantilla. Lo propio del proyecto para la IA va en la
   tarjeta «Perfil del proyecto» ([ejemplo](taxonomias.md#ejemplo-4-una-plantilla-tal-cual-con-lo-propio-del-proyecto)).

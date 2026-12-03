@@ -18,6 +18,7 @@ import {
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { DOCS_URL } from '../../app/docs';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { PageControls } from '../../components/Paging';
 import { SearchBox, SortableTh } from '../../components/listing';
@@ -320,7 +321,14 @@ function TemplateEditor({
         ) : (
           <Textarea
             label={t('templates.fields.markdown')}
-            description={t('templates.markdownHelp')}
+            description={
+              <>
+                {t('templates.markdownHelp')}{' '}
+                <Anchor href={`${DOCS_URL}guides/taxonomias/`} target="_blank" size="xs">
+                  {t('templates.guide')}
+                </Anchor>
+              </>
+            }
             value={markdown}
             onChange={(event) => {
               setDraft(event.currentTarget.value);

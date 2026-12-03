@@ -73,13 +73,13 @@ describe('Pasos del contexto', () => {
 
     renderRoute('/projects/7/context?paso=taxonomia');
 
-    const editor = await screen.findByRole('textbox', { name: /^Markdown \(front matter/ });
+    const editor = await screen.findByRole('textbox', { name: /^Manifiesto en Markdown/ });
     await user.type(editor, 'z');
     // Otro paso de la misma página: sin aviso y sin perder el borrador.
     await user.click(screen.getByRole('link', { name: '3. Resultado' }));
     expect(screen.queryByRole('dialog', { name: 'Cambios sin guardar' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: '1. Taxonomía' }));
-    expect(await screen.findByRole('textbox', { name: /^Markdown \(front matter/ })).toHaveValue(
+    expect(await screen.findByRole('textbox', { name: /^Manifiesto en Markdown/ })).toHaveValue(
       `${MANIFEST.markdown}z`,
     );
 
@@ -87,7 +87,7 @@ describe('Pasos del contexto', () => {
     await user.click(screen.getByRole('link', { name: '4. Revisar' }));
     const dialog = await screen.findByRole('dialog', { name: 'Cambios sin guardar' });
     await user.click(within(dialog).getByRole('button', { name: 'Seguir editando' }));
-    expect(screen.getByRole('textbox', { name: /^Markdown \(front matter/ })).toHaveValue(
+    expect(screen.getByRole('textbox', { name: /^Manifiesto en Markdown/ })).toHaveValue(
       `${MANIFEST.markdown}z`,
     );
 

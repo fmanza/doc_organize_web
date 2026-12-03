@@ -77,9 +77,10 @@ En el paso **Taxonomía**, los editores y propietarios eligen el **catálogo**:
 | Con taxonomía | **Plantilla** | Los ejes de una [plantilla](plantillas_taxonomia.md): dominio, tipo de material y los que solo etiquetan | Un catálogo común que ya encaja con el proyecto |
 | Con taxonomía | **Manifiesto del proyecto** | Los ejes del [manifiesto](#manifiesto-del-proyecto) del proyecto | Un vocabulario propio, o una plantilla adaptada |
 
-Con «Plantilla», **Personalizar para este proyecto** copia la plantilla elegida al manifiesto y cambia al catálogo
-«Manifiesto del proyecto». Cambiar de catálogo, en cambio, no copia nada. «Siguiente: Construir» lleva al paso
-siguiente.
+Con «Plantilla», **Comprobar plantilla** mide por reglas cómo clasificaría la plantilla elegida los documentos del
+proyecto, sin copiarla ([cómo leerlo](taxonomias.md#comprobar-antes-de-construir)), y **Personalizar para este
+proyecto** la copia al manifiesto y cambia al catálogo «Manifiesto del proyecto». Cambiar de catálogo, en cambio, no
+copia nada. «Siguiente: Construir» lleva al paso siguiente.
 
 | | Por carpetas | Plantilla o manifiesto |
 |---|---|---|
@@ -120,8 +121,8 @@ Hay cuatro formas de partir de algo:
 - **Diseñar taxonomía con IA (agente)**: un agente (fila «Agentes» de «Modelos por funcionalidad») explora los
   documentos y propone cambios pequeños, que comprueba con las reglas contra todos los documentos, siguiendo tus
   indicaciones si las das. «Partir de» elige su punto de partida: el manifiesto, una plantilla o «Desde cero» (una
-  taxonomía nueva). El «Tope de pasos» limita las llamadas al modelo. Al terminar enseña si mejora el de partida
-  (cobertura y conflictos por eje, antes y después), su justificación y el coste. «Cargar la propuesta en el editor»
+  taxonomía nueva). El «Tope de pasos» limita las llamadas al modelo. Al terminar enseña si mejora el de partida en
+  todos los ejes (cobertura y conflictos por eje, antes y después), su justificación y el coste. «Cargar la propuesta en el editor»
   la pone en el editor; si un borrador anterior era mejor, «Cargar el mejor borrador comprobado»; si no termina (tope
   o cancelación), se puede cargar su último borrador. Quien gestiona las plantillas puede «Guardar como plantilla…».
   El texto de los documentos sale hacia el servicio de IA y queda en la auditoría.
@@ -130,8 +131,9 @@ Si el editor ya tiene otro texto, cualquiera de ellas pide confirmación antes d
 agente guardan nada.
 
 **Comprobar manifiesto** clasifica por reglas, sin IA, todos los documentos convertidos con el texto del editor
-(aunque no esté guardado) y da por eje la cobertura, los conflictos y las entradas vacías. Cómo leerlo:
-[Comprobar antes de construir](taxonomias.md#comprobar-antes-de-construir).
+(aunque no esté guardado) y da por eje la cobertura, los conflictos y las entradas vacías, con el detalle de cada eje:
+los documentos empatados y sus términos, los que se quedan sin valor por poco y las palabras clave que sobran. Cómo
+leerlo: [Comprobar antes de construir](taxonomias.md#comprobar-antes-de-construir).
 
 **Guardar manifiesto** lo valida y avisa de las claves que no se usan y de los ejes implícitos del formato antiguo.
 No se puede guardar mientras haya otra escritura en el proyecto (un escaneo, otra construcción…). «Construir» usa el
@@ -595,5 +597,5 @@ web ni sus versiones guardadas. Las copias de seguridad de la aplicación se des
 | La IA no sigue una nota del manifiesto | Colócala bajo una de las cuatro secciones reconocidas del perfil y revisa la vista previa del prompt |
 | He escrito el perfil y las reglas siguen igual | El perfil solo lo lee la IA. Para las reglas, cambia las palabras clave |
 | No quiero que un cambio afecte a otros proyectos | Personaliza la plantilla para este proyecto y guarda el manifiesto local |
-| Quiero mejorar la clasificación sin cambiar el resultado actual | Usa Comprobar manifiesto para reglas o Calidad → Comparar cambios para probar otra configuración |
+| Quiero mejorar la clasificación sin cambiar el resultado actual | Usa «Comprobar manifiesto» (o «Comprobar plantilla») para las reglas, o Calidad → Comparar cambios para probar otra configuración |
 | Hay clasificación pero no sitio | Revisa si se pidió construirlo y los avisos o errores de la ejecución |

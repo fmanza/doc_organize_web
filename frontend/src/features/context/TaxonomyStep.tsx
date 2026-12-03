@@ -4,8 +4,16 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import { ErrorAlert } from '../../components/ErrorAlert';
+import { RulesCheck } from './AgentPanel';
 import { ProfileCard } from './ProfileCard';
-import { type Catalog, type NotReady, type Selection, stepHref, useTemplates } from './useContext';
+import {
+  type Catalog,
+  type NotReady,
+  type Selection,
+  stepHref,
+  useTemplate,
+  useTemplates,
+} from './useContext';
 
 /** Catálogos agrupados: sin taxonomía (carpetas o lista de dominios) y con taxonomía (plantilla o manifiesto). */
 const GROUPS: readonly { key: 'none' | 'taxonomy'; catalogs: readonly Catalog[] }[] = [
@@ -118,6 +126,9 @@ export function TaxonomyStep({
             </Text>
           </Group>
         )}
+        {editable && catalog === 'template' && template !== null && (
+          <TemplateCheck projectId={projectId} name={template} />
+        )}
         {copyError !== null && <ErrorAlert error={copyError} mt="xs" />}
         {templates.isError && catalog === 'template' && <ErrorAlert error={templates.error} mt="xs" />}
       </Card>
@@ -149,5 +160,24 @@ export function TaxonomyStep({
         </Group>
       )}
     </Stack>
+  );
+}
+
+/** «Comprobar plantilla»: la plantilla elegida contra los documentos del proyecto, por reglas y sin copiarla. */
+function TemplateCheck({ projectId, name }: { projectId: number; name: string }) {
+  const { t } = useTranslation();
+  const detail = useTemplate(name);
+  if (detail.isError) {
+    return <ErrorAlert error={detail.error} mt="xs" />;
+  }
+  // `key`: otra plantilla, otro informe; el resultado de la anterior no se queda a la vista.
+  return (
+    <RulesCheck
+      key={name}
+      projectId={projectId}
+      markdown={detail.data?.markdown ?? ''}
+      label={t('context.agent.checkTemplate')}
+      help={t('context.agent.checkTemplateHelp')}
+    />
   );
 }

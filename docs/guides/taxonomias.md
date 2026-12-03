@@ -150,9 +150,9 @@ documento recibe hasta 5 valores. Con `rules: false`, el eje no se rellena por r
 ## Comprobar antes de construir
 
 **Comprobar manifiesto**, en el bloque del manifiesto, clasifica por reglas todos los documentos convertidos con el
-texto del editor (aunque no esté guardado), sin IA, sin guardar nada y con el umbral 0,5. Para comprobar una
-plantilla, cópiala con «Personalizar para este proyecto» y compruébala: no se guarda hasta que pulses «Guardar
-manifiesto».
+texto del editor (aunque no esté guardado), sin IA, sin guardar nada y con el umbral 0,5. **Comprobar plantilla**, con
+el catálogo «Plantilla», hace lo mismo con la plantilla elegida, sin copiarla al manifiesto. Los dos necesitan permiso
+para construir el contexto.
 
 El resultado da, por eje:
 
@@ -160,7 +160,21 @@ El resultado da, por eje:
 |---|---|
 | **Cobertura** | Porcentaje de documentos que reciben algún valor por reglas |
 | **Conflictos** | Documentos en los que dos valores llegan al umbral casi empatados (a menos de 0,1). Las reglas eligen el primero del catálogo, así que es una asignación **casi al azar** |
+| **Conflictos / con valor** | Los conflictos en proporción a los documentos con algún valor (en los ejes que organizan) |
 | **Entradas vacías** | Valores que no recibe ningún documento: revisa sus palabras clave o quítalos |
+
+Debajo, **Detalle por eje** abre cada eje con:
+
+| Apartado | Qué ver |
+|---|---|
+| **Documentos por valor** | Cuántos documentos recibe cada valor; «ninguno» marca los vacíos |
+| **Documentos en conflicto** | Algunos documentos empatados, con los valores empatados y los términos que encajan en cada uno: quita o cambia los que no los distinguen |
+| **Sin valor por poco** | De algunos documentos sin valor, el valor que más se acercó al umbral, con los términos que aparecen y los que faltan |
+| **Documentos sin valor** | Otros ejemplos de documentos que las reglas dejan vacíos |
+| **Palabras clave que no aparecen** | En ningún documento; en los ejes que organizan, además, bajan la puntuación de su valor |
+| **Términos compartidos** | Los que tienen varios valores a la vez: provocan empates |
+
+Los ejemplos son como mucho diez por apartado, los que guarda la comprobación.
 
 Cómo leerlo:
 
@@ -175,12 +189,11 @@ Cómo leerlo:
   plantillas incluidas cubren menos y, en algún eje, tienen más conflictos en proporción, pero dan un tipo equivocado a
   muchos menos documentos. Para saber si aciertan, abre una muestra en [Resultado](contexto.md#resultado) o mide con
   [Calidad](contexto.md#calidad) con un Excel etiquetado a mano.
-- La tabla solo da totales por eje. Para encontrar la causa de los empates, busca palabras clave que compartan varios
-  valores o que salgan en casi todos los documentos, o lanza el [agente](ia.md#agentes), que trabaja con el detalle de
-  cada conflicto.
+- Para encontrar la causa de los empates, abre el eje en «Detalle por eje»: los términos de cada valor empatado dicen
+  qué palabra clave sobra o es demasiado genérica. El [agente](ia.md#agentes) trabaja con ese mismo detalle.
 - El agente indica «Mejora el de partida» solo si en ningún eje baja la cobertura ni suben los conflictos. Una
-  propuesta que cambia cobertura dudosa por precisión aparece como «No mejora»: júzgala con una muestra de lo que
-  clasifica, no solo por esas dos cifras.
+  propuesta que cambia cobertura dudosa por precisión aparece como «No mejora en todos los ejes»: júzgala con una
+  muestra de lo que clasifica, no solo por esas dos cifras.
 
 ## Flujo recomendado
 

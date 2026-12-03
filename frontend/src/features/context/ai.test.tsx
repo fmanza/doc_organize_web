@@ -301,7 +301,7 @@ describe('ContextPage con IA', () => {
       await screen.findByText('Borrador cargado en el editor', {}, { timeout: 5000 }),
     ).toBeInTheDocument();
     expect(screen.getByText('Muestra sintética')).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: /^Markdown \(front matter/ })).toHaveValue(markdown);
+    expect(screen.getByRole('textbox', { name: /^Manifiesto en Markdown/ })).toHaveValue(markdown);
     expect(callsTo(fetchMock, 'PUT', '/api/v1/projects/7/context/taxonomy-manifest')).toHaveLength(0);
     expect(screen.getByRole('button', { name: 'Guardar manifiesto' })).toBeEnabled();
   });
