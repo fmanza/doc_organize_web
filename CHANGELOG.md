@@ -7,18 +7,33 @@ ROADMAP (`0.<fase+1>.0`).
 
 ### Added
 
+- **frontend**: «Comprobar manifiesto» enseña el **detalle por eje**: documentos por valor (y los valores sin
+  ninguno), los empates con los términos que suma cada valor, los documentos sin valor por poco (puntuación, términos
+  encontrados y los que faltan), el resto sin valor, las palabras clave que no aparecen en ningún documento y los
+  términos compartidos entre valores. La tabla gana la columna «Conflictos / con valor». Sin cambios en el contrato: el
+  informe ya traía estos datos.
+- **frontend**: **Comprobar plantilla** en el paso «Taxonomía» con el catálogo Plantilla: mide la plantilla elegida
+  contra los documentos del proyecto sin copiarla al manifiesto (`taxonomy_check` con su Markdown; rol editor).
 - **docs**: guía [Taxonomías](docs/guides/taxonomias.md): qué es cada pieza (plantilla, manifiesto, perfil de la
   taxonomía y del proyecto), qué campos lee cada mecanismo (reglas, semántica, IA), cómo puntúan las reglas en el
   dominio y el tipo (aciertos ÷ términos, subcadenas) y en las etiquetas (palabras completas, términos distintos), cómo
-  leer «Comprobar manifiesto» y cuatro ejemplos completos con su fichero, verificados con la librería.
-- **docs**: guía [Plantillas de taxonomía](docs/guides/plantillas_taxonomia.md), con versiones corregidas de las tres
-  plantillas incluidas (mismos slugs) para importarlas como personalizadas. Huecos G48 y G49 en
-  `DOC_ORGANIZE_GAPS.md`; G50 (`improves_on` por documentos cubiertos sin conflicto) se descarta tras medirlo.
+  leer «Comprobar manifiesto» y su detalle, y cuatro ejemplos completos con su fichero, verificados con la librería.
+- **docs**: guía [Plantillas de taxonomía](docs/guides/plantillas_taxonomia.md): gestionarlas, comprobarlas y usarlas
+  en un proyecto, y las incluidas con su medición por reglas.
 
 ### Changed
 
+- **backend**: doc_organize 2.9.0 → 2.10.0 (wheel por URL con hash, ADR-006), con las **plantillas incluidas
+  corregidas** (G48): mismos slugs, pocas palabras clave por valor y ninguna compartida; las SGI añaden el eje de
+  etiqueta `marcos` y `calidad` trae perfil para la IA. En un corpus real, los tipos incoherentes con el nombre del
+  documento bajan del 82 % al 3 % (`calidad`), del 42 % al 6 % (`sgi-integrado`) y del 31 % al 1 % (`sgi-iso27001`).
+  Firmas de la capa anticorrupción verificadas en `v2.10.0`.
+- **frontend**: el editor del manifiesto describe su formato real (front matter YAML con `schema: 2` y `axes`; debajo,
+  el perfil) y su resumen lista los ejes con su número de valores; el agente dice «No mejora en todos los ejes
+  (cobertura y conflictos)»; el editor de plantillas enlaza la guía de Taxonomías.
 - **docs**: `contexto.md` describe la aplicación actual paso a paso, sin marcas de versión ni historia, y remite a las
   dos guías nuevas para diseñar la taxonomía. Corrige el orden de clasificación (reglas, decisiones, semántica, IA).
+  G48 pasa a resueltos; G49 sigue abierto con su medición (no pasa la puerta de la librería); G50 se descarta.
 
 ## [3.5.0] - 2026-12-01
 

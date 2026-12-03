@@ -591,7 +591,7 @@ web ni sus versiones guardadas. Las copias de seguridad de la aplicación se des
 |---|---|
 | He cambiado la plantilla o el manifiesto y veo lo mismo | Guarda los cambios, selecciona el catálogo correspondiente y reconstruye |
 | He elegido una plantilla, he pasado a «Manifiesto del proyecto» y no está | Cambiar de catálogo no copia nada: vuelve a «Plantilla» y pulsa «Personalizar para este proyecto» |
-| Una plantilla da poca cobertura o muchos conflictos al comprobarla | Revisa sus palabras clave con [las reglas de puntuación](taxonomias.md#cómo-puntúan-las-reglas). Las incluidas tienen [versiones corregidas](plantillas_taxonomia.md#las-plantillas-incluidas) |
+| Una plantilla da poca cobertura o muchos conflictos al comprobarla | Abre el «Detalle por eje» y revisa sus palabras clave con [las reglas de puntuación](taxonomias.md#cómo-puntúan-las-reglas). Las [incluidas](plantillas_taxonomia.md#las-plantillas-incluidas) clasifican por reglas solo una parte, a propósito |
 | He aceptado una propuesta y el documento no cambia | La aceptación guarda una decisión; reconstruye para aplicarla |
 | Un eje está vacío | Revisa sus valores, palabras clave y umbral. Si tiene `rules: false`, necesita semántica, IA con alcance que incluya etiquetas o una decisión humana |
 | La IA no sigue una nota del manifiesto | Colócala bajo una de las cuatro secciones reconocidas del perfil y revisa la vista previa del prompt |

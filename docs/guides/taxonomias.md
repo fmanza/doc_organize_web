@@ -185,9 +185,9 @@ Cómo leerlo:
   conflictos, y reparte valores sin motivo. Las reglas no tienen que clasificarlo todo: lo que dejan vacío lo pueden
   rellenar la semántica, la IA o las decisiones. Es mejor que acierten poco pero bien.
 - **Ni la cobertura ni los conflictos dicen si las reglas aciertan.** Una taxonomía que clasifica menos documentos
-  puede acertar mucho más: las [versiones corregidas](plantillas_taxonomia.md#las-plantillas-incluidas) de las
-  plantillas incluidas cubren menos y, en algún eje, tienen más conflictos en proporción, pero dan un tipo equivocado a
-  muchos menos documentos. Para saber si aciertan, abre una muestra en [Resultado](contexto.md#resultado) o mide con
+  puede acertar mucho más: las [plantillas incluidas](plantillas_taxonomia.md#las-plantillas-incluidas) clasifican
+  por reglas entre un 9 y un 35 % de los documentos de una colección real, y en algún eje con bastantes conflictos,
+  pero dan un tipo equivocado a muy pocos. Para saber si aciertan, abre una muestra en [Resultado](contexto.md#resultado) o mide con
   [Calidad](contexto.md#calidad) con un Excel etiquetado a mano.
 - Para encontrar la causa de los empates, abre el eje en «Detalle por eje»: los términos de cada valor empatado dicen
   qué palabra clave sobra o es demasiado genérica. El [agente](ia.md#agentes) trabaja con ese mismo detalle.
@@ -317,9 +317,9 @@ tipos; si no, quedará para la IA o para una decisión.
 ### Ejemplo 2: sistema de gestión integrado
 
 **Cuándo**: documentación de un sistema de gestión que combina varias normas (seguridad de la información,
-continuidad, servicios TI, calidad). Es la versión corregida de la plantilla incluida `sgi-integrado`: mismos slugs
-(las decisiones ya tomadas con la incluida siguen valiendo), palabras clave según las reglas anteriores y un eje que
-etiqueta los marcos normativos.
+continuidad, servicios TI, calidad). Son los ejes, los valores y las palabras clave de la plantilla incluida
+`sgi-integrado` (las decisiones tomadas con ella siguen valiendo), con descripciones más precisas y un perfil para la
+IA. Para usarlo como plantilla, duplica la incluida y sustituye su texto por este.
 
 ```markdown
 ---
@@ -447,26 +447,28 @@ continuidad, servicios TI y calidad) en dominios de trabajo transversales.
 
 Cómo está pensado:
 
-- **Dominios**: cada valor tiene el slug y 2 o 3 frases específicas. En la plantilla incluida, «Gobernanza» tenía 7
-  términos y «Compromiso y Mejora Continua», 10: casi ningún documento llegaba a la mitad.
+- **Dominios**: cada valor tiene el slug y 2 o 3 frases específicas. Con 7 o 10 términos por valor, casi ningún
+  documento llegaría a la mitad.
 - **Tipos**: frases con que el documento se nombra a sí mismo («este procedimiento», «esta política», «se
-  certifica»). La incluida usaba palabras como «norma», «ley» o «registro», que aparecen en casi cualquier documento
-  de un sistema de gestión y empataban.
+  certifica»). Palabras como «norma», «ley» o «registro» aparecen en casi cualquier documento de un sistema de gestión
+  y harían empatar los valores.
 - **Orden**: `manual` va antes que `politica`, porque un manual contiene la política y en empate gana el primero.
 - **Marcos normativos**: eje de etiqueta de varios valores. Las siglas («SGSI», «ENS») y los números de la norma bastan
   para encontrarlos.
 
 Medido con «Comprobar manifiesto» en una colección real de unos 2500 documentos de un sistema de gestión:
 
-| | Plantilla incluida | Esta versión |
-|---|---|---|
-| Dominios: cobertura / conflictos | 12,6 % / 77 | 30,1 % / 169 |
-| Tipos: cobertura / conflictos | 61,0 % / 714 | 35,3 % / 112 |
-| Tipos en documentos cuyo nombre dice qué son: coherentes / incoherentes | 3,6 % / 41,7 % | 59,3 % / 6,1 % |
-| Marcos normativos: cobertura | — | 63,0 % |
+| Eje | Resultado |
+|---|---|
+| Dominios: cobertura / conflictos | 30,1 % / 169 |
+| Tipos: cobertura / conflictos | 35,3 % / 112 |
+| Tipos en documentos cuyo nombre dice qué son: coherentes / incoherentes | 59,3 % / 6,1 % |
+| Marcos normativos: cobertura | 63,0 % |
 
-La cobertura de tipos baja, pero la de la incluida eran sobre todo empates y asignaciones equivocadas. Lo que queda
-sin valor lo pueden completar la semántica, la IA o las decisiones.
+Lo que queda sin valor lo pueden completar la semántica, la IA o las decisiones. Con la IA clasificando el tipo en esa
+colección, estas descripciones y este perfil no acertaron más que los de la plantilla incluida (diferencia no
+significativa en 50 documentos): escribe los de tu proyecto y mídelos con «Comparar cambios» en
+[Calidad](contexto.md#calidad).
 
 ### Ejemplo 3: carpetas que ya son temáticas
 

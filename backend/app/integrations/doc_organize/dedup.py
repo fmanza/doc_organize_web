@@ -1,7 +1,7 @@
 """Duplicados con ``DeduplicationManager`` de doc_organize 0.12.1 (WB-6.1, L-6, L-11a).
 
 Solo se llama desde el subproceso de un job (importa doc_organize **dentro** de las funciones). Firmas verificadas en el
-tag ``v2.9.0`` (reverificadas el 2026-11-30, sin cambios desde v2.5.0; ``move_group`` acepta además ``conversions``/``conversion_dir``, sin uso aquí)::
+tag ``v2.10.0`` (reverificadas el 2026-12-03, sin cambios desde v2.5.0; ``move_group`` acepta además ``conversions``/``conversion_dir``, sin uso aquí)::
 
     DeduplicationManager().find_duplicates(docs: list[DocumentMetadata], fuzzy_threshold: int | None = None)
         -> list[DuplicateGroup]
