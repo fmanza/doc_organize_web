@@ -5,6 +5,8 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.6.1] - 2026-12-03
+
 ### Changed
 
 - **backend**: doc_organize 2.11.0. La plantilla incluida `sgi-integrado` añade los dominios Personas, Protección de
