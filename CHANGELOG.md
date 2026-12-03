@@ -5,6 +5,13 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.6.0] - 2026-12-03
+
+Taxonomías: el detalle por eje de «Comprobar manifiesto», «Comprobar plantilla» sin copiarla y las plantillas
+incluidas corregidas de doc_organize 2.10.0. Sin migraciones ni cambios en el contrato; se actualiza desde la 3.5.0
+cambiando la imagen. Reconstruye el contexto de los proyectos que usan una plantilla incluida tal cual para aplicar
+las nuevas; las decisiones se mantienen (mismos slugs).
+
 ### Added
 
 - **frontend**: «Comprobar manifiesto» enseña el **detalle por eje**: documentos por valor (y los valores sin
