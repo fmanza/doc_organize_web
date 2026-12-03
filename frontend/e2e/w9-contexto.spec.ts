@@ -176,7 +176,7 @@ test('contexto 2.0: ejes con IA, semántica y versiones; revisión, calidad y ag
   await page.goto(`/projects/${id}/context?paso=taxonomia`);
   await page.getByText('Manifiesto del proyecto', { exact: true }).click();
   // Con un manifiesto guardado, «Crear o mejorar con IA» empieza plegado.
-  await expect(page.getByRole('textbox', { name: /^Markdown \(front matter/ })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: /^Manifiesto en Markdown/ })).toBeVisible();
   // `aria-expanded` espera al botón (sea «Crear…» u «Ocultar…»); `isVisible()` no espera y dependía del momento.
   const create = page.getByRole('button', { name: /Crear o mejorar con IA/ });
   if ((await create.getAttribute('aria-expanded')) === 'false') {
@@ -189,7 +189,7 @@ test('contexto 2.0: ejes con IA, semántica y versiones; revisión, calidad y ag
   await designer.getByRole('button', { name: 'Diseñar con IA' }).click();
   await expect(designer.getByText('Terminó')).toBeVisible({ timeout: 180_000 });
   await designer.getByRole('button', { name: 'Cargar la propuesta en el editor' }).click();
-  await expect(page.getByRole('textbox', { name: /^Markdown \(front matter/ })).toHaveValue(/slug: recetas/);
+  await expect(page.getByRole('textbox', { name: /^Manifiesto en Markdown/ })).toHaveValue(/slug: recetas/);
   await page.getByRole('button', { name: 'Comprobar manifiesto' }).click();
   await expect(page.getByRole('table', { name: 'Informe por reglas' }).first()).toContainText('domains', {
     timeout: 120_000,

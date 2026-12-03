@@ -77,11 +77,11 @@ test('IA: configurar, ver el uso, clasificar el contexto y pedir un borrador de 
   await page.getByText('Manifiesto del proyecto', { exact: true }).click();
   await page.getByRole('button', { name: 'Pedir borrador' }).click();
   await expect(page.getByText('Borrador cargado en el editor')).toBeVisible({ timeout: 120_000 });
-  const editor = page.getByRole('textbox', { name: /^Markdown \(front matter/ });
+  const editor = page.getByRole('textbox', { name: /^Manifiesto en Markdown/ });
   await expect(editor).toHaveValue(/slug: facturas/);
   await page.getByRole('button', { name: 'Guardar manifiesto' }).click();
   await expect(page.getByText('Manifiesto guardado.')).toBeVisible();
-  await expect(page.getByText(/2 dominios/)).toBeVisible();
+  await expect(page.getByText(/Dominios \(2\)/)).toBeVisible();
 
   // 2.1: el borrador llamó al modelo (la construcción por carpetas no: las reglas lo clasifican todo), y su consumo
   // se ve en IA › Uso.

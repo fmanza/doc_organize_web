@@ -59,5 +59,8 @@ informe, (c) «Comprobar plantilla», adopción de doc_organize 2.10.0 y documen
   compartidos, «—» en un eje de etiqueta), «Comprobar plantilla» envía el Markdown de la plantilla sin `PUT` del
   manifiesto, y un viewer no ve ningún «Comprobar». Etiqueta nueva del editor en 5 ficheros de test.
 - `zensical build --strict` sin avisos.
+- E2E (CI, job `image`): el primer intento falló en 3 specs (`ai`, `w9-contexto`, `w9-ia`) que buscaban la etiqueta
+  antigua del editor y el resumen «2 dominios»; corregidos a «Manifiesto en Markdown» y «Dominios (2)» (el borrador
+  del LiteLLM falso de los E2E tiene 2 dominios y 1 tipo).
 
 **Veredicto**: **APROBADO**, sin bloqueantes.
