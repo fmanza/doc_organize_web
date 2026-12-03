@@ -61,7 +61,7 @@ Los permisos que se pueden dar son:
 | Gestionar usuarios | Alta, edición, desactivación y sesiones de los usuarios del tenant |
 | Gestionar roles | Crear, cambiar y borrar los roles del tenant |
 | Consultar la auditoría | Ver los eventos del tenant |
-| Gestionar plantillas | Plantillas de taxonomía personalizadas ([Contexto](contexto.md#plantillas-de-taxonomía)) |
+| Gestionar plantillas | Plantillas de taxonomía personalizadas ([Plantillas de taxonomía](plantillas_taxonomia.md)) |
 | Crear proyectos | Quien crea un proyecto es su propietario |
 | Todos los proyectos | Ver y administrar como propietario todos los proyectos del tenant |
 

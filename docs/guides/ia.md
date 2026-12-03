@@ -148,7 +148,7 @@ reglas (y el 35 % y 55 % de asignar siempre el valor más frecuente). A cambio:
 - Con un modelo externo, el contenido de **todos** los documentos sale hacia el servicio de IA.
 - Si los documentos superan el máximo de clasificar por ejecución, los que pasan del tope se quedan con lo de las
   reglas: el contexto sale mixto. Súbelo antes en «IA › Parámetros» (máximo de documentos a clasificar por ejecución).
-- Lo decidido por una persona en [Revisar clasificación](contexto.md#revisar-clasificación-20) no se pregunta ni se
+- Lo decidido por una persona en [Revisar clasificación](contexto.md#revisar-clasificación) no se pregunta ni se
   cambia, y los ejes que solo etiquetan no se piden (salvo con la casilla de abajo).
 - La cola de revisión no se llena de «la IA no coincide con las reglas» (serían casi todos los documentos).
 - El resultado de la ejecución dice cuántos ejes sustituyó la IA, y «Cómo se clasificó» enseña lo que habían propuesto
@@ -169,14 +169,14 @@ que pusieron las reglas en esos ejes no se pide ni se cambia. Va desmarcada por 
 
 Márcala si la plantilla tiene ejes que solo decide la IA o una persona y los quieres rellenos.
 
-No es el valor por defecto: pruébalo antes en [Comparar cambios](contexto.md#calidad-20), que también ofrece «Todos los
+No es el valor por defecto: pruébalo antes en [Comparar cambios](contexto.md#calidad), que también ofrece «Todos los
 documentos» (y su casilla) y muestra, por eje, la exactitud de asignar siempre el valor más frecuente para saber si la prueba la
 supera. Las **reglas de desempate** del perfil del proyecto (`.doc_organize/profile.md`) son la forma de orientar a la
 IA en los casos dudosos.
 
 - El modelo responde con salida `json_schema` estricta: solo puede elegir valores del catálogo, nunca inventa otros.
 - Con cada valor da una **cita** literal del documento. Si la cita no aparece en el texto enviado, el valor queda con
-  la confianza por debajo del umbral y el documento va a [Revisar clasificación](contexto.md#revisar-clasificación-20)
+  la confianza por debajo del umbral y el documento va a [Revisar clasificación](contexto.md#revisar-clasificación)
   («Cita no verificada»). En la página del contexto, «Cómo se clasificó» enseña la cita y con qué prompt y modelo se
   clasificó.
 - El **perfil del proyecto** (contexto, reglas de desempate, glosario y ejemplos) va en el prompt; la vista previa
@@ -216,6 +216,10 @@ Es una [ejecución](ejecuciones.md) que **no guarda nada**. Al terminar, el borr
 cámbialo si hace falta y pulsa «Guardar manifiesto». Después puedes construir el contexto con «Manifiesto del
 proyecto». Lo pueden pedir los editores y propietarios. Queda en la auditoría como «Borrador de manifiesto con IA».
 
+Antes de guardarlo, pulsa «Comprobar manifiesto» y repasa sus palabras clave con
+[cómo puntúan las reglas](taxonomias.md#cómo-puntúan-las-reglas): en el dominio y el tipo de material, una lista
+larga de palabras clave hace que casi ningún documento llegue al umbral.
+
 Si la ejecución falla con «El servicio de IA no respondió a tiempo», el servicio aceptó la petición pero el modelo no
 terminó en el plazo: sube «Tiempo máximo de las tareas largas», pide una muestra más pequeña o usa un modelo más rápido.
 «No se pudo conectar con el servicio de IA» es otra cosa: la URL no responde (el proxy está parado o no se alcanza).
@@ -225,7 +229,7 @@ terminó en el plazo: sube «Tiempo máximo de las tareas largas», pide una mue
 Con «Clasificación semántica» activada en «Contexto e IA del proyecto», la construcción pide un vector (tarea `embed`)
 por documento y por cada valor del catálogo, y asigna por similitud los ejes que las reglas dejaron vacíos, antes de la
 IA. Los vectores se guardan en un índice del proyecto (`.doc_organize/embeddings/` del destino): reconstruir solo pide
-los de lo que cambió. Ver [Contexto](contexto.md#clasificación-semántica-20).
+los de lo que cambió. Ver [Contexto](contexto.md#clasificación-semántica).
 
 ## Agentes
 

@@ -24,8 +24,12 @@ contenido (mismo texto o, con IA, contenido parecido), y la IA se configura y se
 - [Documentos, búsqueda y exportaciones](guides/documentos.md): caché, visor, búsqueda de texto completo, ZIP y Excel.
 - [Duplicados](guides/duplicados.md): exactos, versiones, nombres parecidos y por contenido; revisar, ver diferencias
   y aplicar (copiar, mover o solo informe) en dos pasos.
-- [Contexto y taxonomías](guides/contexto.md): ejes, carpeta reorganizada, sitio, manifiesto y plantillas, perfil,
-  versiones, semántica, revisar clasificación y decisiones, Calidad, agentes y entregas.
+- [Contexto](guides/contexto.md): los pasos (taxonomía, construir, resultado, revisar, calidad y entregar), manifiesto
+  y sus versiones, perfil, semántica, decisiones, agentes, historial y ficheros.
+- [Taxonomías](guides/taxonomias.md): qué es cada pieza, qué lee cada mecanismo, cómo puntúan las reglas, cómo
+  comprobar una taxonomía y ejemplos completos con su fichero.
+- [Plantillas de taxonomía](guides/plantillas_taxonomia.md): gestión, uso en un proyecto y versiones corregidas de
+  las incluidas.
 - [Inteligencia artificial](guides/ia.md): configuración por funcionalidad, pruebas de modelos, clasificar y describir
   con IA, semántica, duplicados por contenido, borrador, agentes, modelos locales y consumo.
 
