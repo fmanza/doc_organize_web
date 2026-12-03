@@ -5,6 +5,16 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+### Changed
+
+- **backend**: doc_organize 2.14.0. La plantilla incluida `calidad` pasa a llamarse `calidad-iso9001` y añade dominios
+  por bloques de ISO 9001 (Contexto y Liderazgo, Riesgos y Oportunidades, Recursos y Competencia, Operación), los tipos
+  de las SGI y marcos normativos, sin quitar ningún valor: las decisiones se mantienen. `sgi-integrado` añade los marcos
+  ISO/IEC 27002, ISO 45001, ISO/IEC 42001 y RIA.
+- **backend**: el nombre `calidad` ya no sale en las listas, pero los proyectos que lo guardaron siguen abriendo
+  `calidad-iso9001` (hasta doc_organize 3.0), y no se puede usar para una plantilla personalizada.
+- **docs**: guía de plantillas con «¿Cuál elijo?» y el aviso del cambio de nombre.
+
 ## [3.7.0] - 2026-12-03
 
 Plantillas de taxonomía: tres nuevas (ENS, ISO/IEC 42001 y Reglamento de IA) y `sgi-iso27001` revisada, con

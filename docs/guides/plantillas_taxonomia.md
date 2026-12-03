@@ -8,7 +8,8 @@ formato que el manifiesto de un proyecto ([Taxonomías](taxonomias.md#referencia
 **Administración → Plantillas de taxonomía**, con el permiso «Gestionar plantillas» de tu
 [rol](tenants_y_roles.md):
 
-- Las **incluidas** vienen con doc_organize (`calidad`, `sgi-integrado` y `sgi-iso27001`) y son de solo lectura.
+- Las **incluidas** vienen con doc_organize (`calidad-iso9001`, `ens`, `ia-iso42001`, `ia-reglamento-ue`,
+  `sgi-integrado` y `sgi-iso27001`) y son de solo lectura.
   **Duplicar** crea una copia personalizada con otro nombre para adaptarla.
 - Las **personalizadas** se crean, editan y borran. El nombre admite minúsculas, dígitos y guiones, y no puede ser el
   de una incluida. El Markdown se valida al guardar, que avisa de las claves que no se usan.
@@ -36,8 +37,8 @@ documentos. Hay dos formas de usarla:
 
 | Plantilla | Para qué | Ejes |
 |---|---|---|
-| `calidad` | Sistema de gestión de la calidad (ISO 9001) | Dominio (4 valores) y tipo de material (4) |
-| `sgi-integrado` | Sistema de gestión integrado (ISO/IEC 27001, ISO 22301, ISO/IEC 20000-1, ISO 9001, ENS y protección de datos) | Dominio (10), tipo de material (11) y marcos normativos (10, solo etiqueta) |
+| `calidad-iso9001` | Sistema de gestión de la calidad (ISO 9001) | Dominio (8 valores), tipo de material (11) y marcos normativos (4, solo etiqueta) |
+| `sgi-integrado` | Sistema de gestión integrado (ISO/IEC 27001, ISO 22301, ISO/IEC 20000-1, ISO 9001, ENS y protección de datos) | Dominio (10), tipo de material (11) y marcos normativos (14, solo etiqueta) |
 | `sgi-iso27001` | Sistema de gestión de seguridad de la información (ISO/IEC 27001) | Dominio (10), tipo de material (10) y marcos normativos (7, solo etiqueta) |
 | `ens` | Esquema Nacional de Seguridad (Real Decreto 311/2022) | Dominio (13, grupos de medidas del Anexo II), tipo de material (12), categoría del sistema y marcos normativos (5) (solo etiqueta) |
 | `ia-iso42001` | Sistema de gestión de la inteligencia artificial (ISO/IEC 42001) | Dominio (10), tipo de material (11) y marcos normativos (6, solo etiqueta) |
@@ -50,7 +51,7 @@ Medido con «Comprobar plantilla» en una colección real de unos 2500 documento
 
 | Plantilla | Dominios: cobertura / conflictos | Tipos: cobertura / conflictos | Tipos incoherentes con el nombre del documento |
 |---|---|---|---|
-| `calidad` | 9,2 % / 40 | 11,9 % / 73 | 3,0 % |
+| `calidad-iso9001` | 11,1 % / 126 | 43,5 % / 112 | 6,6 % |
 | `sgi-integrado` | 37,4 % / 377 | 46,7 % / 193 | 6,3 % |
 | `sgi-iso27001` | 29,6 % / 196 | 45,5 % / 160 | 6,2 % |
 | `ens` | 10,9 % / 108 | 47,4 % / 219 | 9,6 % |
@@ -80,9 +81,36 @@ Desde doc_organize 2.13.0 hay tres plantillas más:
 - `ia-iso42001` e `ia-reglamento-ue`: medidas en una colección real de 91 documentos de IA, con la IA aciertan el tipo
   de todos y el dominio de unos 6 de cada 10; por reglas clasifican el dominio de pocos.
 
+Desde doc_organize 2.14.0, `calidad` se llama `calidad-iso9001` y añade los dominios Contexto y Liderazgo, Riesgos y
+Oportunidades, Recursos y Competencia y Operación, los tipos de las SGI (Normativa Legal, Guía, Manual, Política,
+Acuerdo, Plan e Informe de Auditoría; Evidencia queda para certificados) y los marcos ISO 9001, ISO 14001, ISO 45001 e
+ISO/IEC 33000, sin quitar ninguno de antes. En la misma colección, con la IA, el tipo acertado pasó de 0,31 a 0,85 y el
+dominio de 0,45 a 0,91 (60 documentos). `sgi-integrado` añade los marcos ISO/IEC 27002, ISO 45001, ISO/IEC 42001 y RIA;
+ampliar también sus dominios empeoraba la IA, así que no se hizo.
+
+!!! note "Cambio de nombre: `calidad` → `calidad-iso9001`"
+
+    Ya no aparece `calidad` en las listas, pero un proyecto que la usaba sigue funcionando: ese nombre abre
+    `calidad-iso9001` hasta doc_organize 3.0. Al reconstruir el contexto clasificará distinto (hay dominios y tipos
+    nuevos); las decisiones tomadas siguen valiendo. Elige `calidad-iso9001` en el paso «Taxonomía» para dejar de
+    depender del nombre antiguo.
+
+### ¿Cuál elijo?
+
+| Si la documentación es de… | Usa |
+|---|---|
+| Un sistema de gestión de la calidad solo (ISO 9001) | `calidad-iso9001` |
+| Seguridad de la información (ISO/IEC 27001) | `sgi-iso27001` |
+| El Esquema Nacional de Seguridad | `ens` |
+| Varios referenciales a la vez (seguridad, continuidad, servicios, calidad, protección de datos) | `sgi-integrado` |
+| Un sistema de gestión de la IA (ISO/IEC 42001) | `ia-iso42001` |
+| Cumplimiento del Reglamento europeo de IA | `ia-reglamento-ue` |
+
+Si dudas entre `calidad-iso9001` y `sgi-integrado`, prueba las dos con **Comprobar plantilla** en tu proyecto.
+
 Para la IA:
 
-- `calidad` trae un perfil (contexto, reglas de desempate y ejemplos).
+- `calidad-iso9001` trae un perfil (contexto, reglas de desempate y ejemplos).
 - Las demás no traen perfil: escribe lo propio del proyecto en la tarjeta «Perfil del proyecto»
   ([ejemplo 4](taxonomias.md#ejemplo-4-una-plantilla-tal-cual-con-lo-propio-del-proyecto)) o duplica la plantilla y
   añádele uno. El [ejemplo 2](taxonomias.md#ejemplo-2-sistema-de-gestión-integrado) es `sgi-integrado` con

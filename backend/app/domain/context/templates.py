@@ -2,6 +2,9 @@
 
 Una personalizada no puede usar el nombre de una incluida (decisión C2): para cambiar una incluida se duplica con otro
 nombre. El Markdown lo valida doc_organize (``parse_taxonomy_template``, L-8c) antes de guardarlo.
+
+Un nombre antiguo de una incluida (``calidad``, hoy ``calidad-iso9001``) no se lista, pero sigue abriendo la nueva para
+los proyectos que lo guardaron, y tampoco se puede usar para una personalizada.
 """
 
 from __future__ import annotations
@@ -47,8 +50,15 @@ def _builtins() -> dict[str, library.TemplateInfo]:
     return library.builtin_templates()
 
 
+@cache
+def _aliases() -> dict[str, str]:
+    """Nombre antiguo → nombre de la incluida que lo sustituye (fijo para una versión de doc_organize)."""
+    return {old: new for old, new in library.builtin_template_aliases().items() if new in _builtins()}
+
+
 def is_builtin(name: str) -> bool:
-    return name in _builtins()
+    """Incluida, también por su nombre antiguo."""
+    return name in _builtins() or name in _aliases()
 
 
 def check_name(name: str) -> None:
@@ -98,8 +108,9 @@ def get_template(db: Session, user: User, name: str) -> TemplateView:
         TemplateNotFoundError: No existe.
     """
     if is_builtin(name):
-        info = _builtins()[name]
-        markdown = library.builtin_template_markdown(name)
+        current = _aliases().get(name, name)
+        info = _builtins()[current]
+        markdown = library.builtin_template_markdown(current)
         return TemplateView(
             name=name,
             title=info.title,
