@@ -2,7 +2,7 @@
 
 - **Qué es**: aplicación web multiusuario (FastAPI + React) que expone la funcionalidad de la librería doc_organize y
   sustituye a su web integrada.
-- **Versión actual**: 3.6.0 con doc_organize 2.10.0 (detalle por eje de «Comprobar manifiesto», «Comprobar
+- **Versión actual**: 3.6.1 con doc_organize 2.11.0 (`sgi-integrado` con dominios y tipos nuevos), sobre la 3.6.0 (detalle por eje de «Comprobar manifiesto», «Comprobar
   plantilla» y plantillas incluidas corregidas), sobre la 3.5.0 (ayuda: la documentación servida en `/docs/`), la
   3.4.0 (ubicaciones con su ruta, subcarpetas en Documentos, orden que se ve y filtros de Contexto sobre todos los
   dominios), la 3.3.1 (estimación de los ejes de etiqueta), la 3.3.0
