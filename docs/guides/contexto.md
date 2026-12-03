@@ -500,8 +500,9 @@ el proyecto: se generan cuando se utiliza la función correspondiente.
 | `<datos>/projects/<id>/quality/gold.xlsx` | Excel con clasificaciones correctas indicadas por una persona; referencia para medir calidad | Calidad → subir referencia. Se usa al evaluar o comparar; no clasifica los documentos automáticamente |
 | `<datos>/projects/<id>/quality/gold.json` | Descripción de esa referencia, incluida la selección de hoja y columnas | Lo guarda la aplicación al subir el Excel; no necesita edición manual |
 
-Las plantillas incluidas (`calidad`, `sgi-integrado`, `sgi-iso27001`) vienen con la librería. Las personalizadas de
-**esta web** se guardan en `config.db`; al descargar una obtienes un `.md` con el mismo formato del manifiesto.
+Las plantillas incluidas (`calidad`, `ens`, `ia-iso42001`, `ia-reglamento-ue`, `sgi-integrado`, `sgi-iso27001`)
+vienen con la librería. Las personalizadas de **esta web** se guardan en `config.db`; al descargar una obtienes un
+`.md` con el mismo formato del manifiesto.
 La carpeta `~/.doc_organize/taxonomy_templates/` corresponde al registro de plantillas de la librería usada por
 separado: no es el almacén de las plantillas personalizadas de la web.
 

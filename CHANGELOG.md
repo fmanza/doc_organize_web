@@ -5,6 +5,19 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+### Added
+
+- **backend**: doc_organize 2.13.0, con tres plantillas incluidas nuevas: `ens` (Esquema Nacional de Seguridad),
+  `ia-iso42001` (ISO/IEC 42001) e `ia-reglamento-ue` (Reglamento (UE) 2024/1689 de IA). Aparecen en el catálogo
+  Plantilla del paso «Taxonomía» y en Administración → Plantillas de taxonomía.
+
+### Changed
+
+- **backend**: con doc_organize 2.12.0, la plantilla `sgi-iso27001` añade los dominios Incidentes, Proveedores,
+  Operaciones y Tecnología, Personas y Protección de Datos y seis tipos, sin quitar ni renombrar valores: las decisiones
+  se mantienen. Reconstruye el contexto de los proyectos que la usan tal cual. Sin migraciones ni cambios en el
+  contrato.
+
 ## [3.6.1] - 2026-12-03
 
 ### Changed

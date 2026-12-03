@@ -38,7 +38,10 @@ documentos. Hay dos formas de usarla:
 |---|---|---|
 | `calidad` | Sistema de gestión de la calidad (ISO 9001) | Dominio (4 valores) y tipo de material (4) |
 | `sgi-integrado` | Sistema de gestión integrado (ISO/IEC 27001, ISO 22301, ISO/IEC 20000-1, ISO 9001, ENS y protección de datos) | Dominio (10), tipo de material (11) y marcos normativos (10, solo etiqueta) |
-| `sgi-iso27001` | Sistema de gestión de seguridad de la información (ISO/IEC 27001) | Dominio (5), tipo de material (4) y marcos normativos (4, solo etiqueta) |
+| `sgi-iso27001` | Sistema de gestión de seguridad de la información (ISO/IEC 27001) | Dominio (10), tipo de material (10) y marcos normativos (7, solo etiqueta) |
+| `ens` | Esquema Nacional de Seguridad (Real Decreto 311/2022) | Dominio (13, grupos de medidas del Anexo II), tipo de material (12), categoría del sistema y marcos normativos (5) (solo etiqueta) |
+| `ia-iso42001` | Sistema de gestión de la inteligencia artificial (ISO/IEC 42001) | Dominio (10), tipo de material (11) y marcos normativos (6, solo etiqueta) |
+| `ia-reglamento-ue` | Cumplimiento del Reglamento (UE) 2024/1689 de Inteligencia Artificial | Dominio (10), tipo de material (10), nivel de riesgo, rol y marcos normativos (8) (solo etiqueta) |
 
 Sus palabras clave están escritas para [cómo puntúan las reglas](taxonomias.md#cómo-puntúan-las-reglas): pocas por
 valor, frases propias del tema o del tipo de documento («este procedimiento», «evaluacion de proveedores») y ninguna
@@ -49,12 +52,12 @@ Medido con «Comprobar plantilla» en una colección real de unos 2500 documento
 |---|---|---|---|
 | `calidad` | 9,2 % / 40 | 11,9 % / 73 | 3,0 % |
 | `sgi-integrado` | 37,4 % / 377 | 46,7 % / 193 | 6,3 % |
-| `sgi-iso27001` | 29,2 % / 312 | 29,5 % / 52 | 1,3 % |
+| `sgi-iso27001` | 29,6 % / 196 | 45,5 % / 160 | 6,2 % |
+| `ens` | 10,9 % / 108 | 47,4 % / 219 | 9,6 % |
 
 La última columna cuenta, entre los documentos cuyo nombre ya dice qué son («Política…», «Procedimiento…»,
 «Acta…»), cuántos reciben por reglas un tipo que no corresponde. Lo que las reglas dejan sin valor lo completan la
-semántica, la IA o las decisiones. Los dominios de `sgi-iso27001` tienen bastantes empates (312 de unos 730 documentos
-con valor): ahí ayudan el perfil, la IA o las decisiones.
+semántica, la IA o las decisiones. Los empates de dominio los resuelven el perfil, la IA o las decisiones.
 
 Desde doc_organize 2.11.0, `sgi-integrado` añade los dominios Personas, Protección de Datos y Cumplimiento Legal,
 los tipos Acuerdo y Guía (guías CCN-STIC, INCIBE…) y los marcos LOPDGDD, LSSI-CE, ISO 14001 y NIST CSF, sin quitar ni
@@ -62,10 +65,25 @@ renombrar ninguno: las decisiones tomadas siguen valiendo, y un contexto ya cons
 reconstruirlo. En la misma colección, con la IA, el dominio acertado pasó de 0,56 a 0,92 y el tipo de 0,70 a 0,79
 (60 documentos). Los empates de dominio suben porque hay más valores; los resuelven la IA o las decisiones.
 
+Desde doc_organize 2.12.0, `sgi-iso27001` añade los dominios Incidentes, Proveedores, Operaciones y Tecnología, Personas
+y Protección de Datos, y los tipos Normativa Legal, Guía, Manual, Acuerdo, Plan e Informe de Auditoría (Evidencia queda
+para certificados), también sin quitar ni renombrar ninguno. En la misma colección, por reglas, los dominios
+incoherentes con el nombre del documento bajan del 17,2 % al 7,5 %; con la IA, el tipo acertado pasó de 0,43 a 0,96 y el
+dominio de 0,33 a 0,78 (60 documentos).
+
+Desde doc_organize 2.13.0 hay tres plantillas más:
+
+- `ens`: sus dominios son los grupos de medidas del Esquema Nacional de Seguridad, y los códigos de las medidas
+  («op.exp», «mp.per»…) son palabras clave. Por reglas clasifica el dominio de pocos documentos, porque esos códigos
+  suelen estar en el nombre del fichero y no en el texto, pero casi sin errores; con la IA acertó el dominio de 35 de
+  36 documentos y el tipo de 23 de 26.
+- `ia-iso42001` e `ia-reglamento-ue`: medidas en una colección real de 91 documentos de IA, con la IA aciertan el tipo
+  de todos y el dominio de unos 6 de cada 10; por reglas clasifican el dominio de pocos.
+
 Para la IA:
 
 - `calidad` trae un perfil (contexto, reglas de desempate y ejemplos).
-- `sgi-integrado` y `sgi-iso27001` no traen perfil: escribe lo propio del proyecto en la tarjeta «Perfil del proyecto»
+- Las demás no traen perfil: escribe lo propio del proyecto en la tarjeta «Perfil del proyecto»
   ([ejemplo 4](taxonomias.md#ejemplo-4-una-plantilla-tal-cual-con-lo-propio-del-proyecto)) o duplica la plantilla y
   añádele uno. El [ejemplo 2](taxonomias.md#ejemplo-2-sistema-de-gestión-integrado) es `sgi-integrado` con
   descripciones y perfil.
