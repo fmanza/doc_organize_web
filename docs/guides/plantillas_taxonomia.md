@@ -37,7 +37,7 @@ documentos. Hay dos formas de usarla:
 | Plantilla | Para qué | Ejes |
 |---|---|---|
 | `calidad` | Sistema de gestión de la calidad (ISO 9001) | Dominio (4 valores) y tipo de material (4) |
-| `sgi-integrado` | Sistema de gestión integrado (ISO/IEC 27001, ISO 22301, ISO/IEC 20000-1, ISO 9001, ENS) | Dominio (7), tipo de material (9) y marcos normativos (6, solo etiqueta) |
+| `sgi-integrado` | Sistema de gestión integrado (ISO/IEC 27001, ISO 22301, ISO/IEC 20000-1, ISO 9001, ENS y protección de datos) | Dominio (10), tipo de material (11) y marcos normativos (10, solo etiqueta) |
 | `sgi-iso27001` | Sistema de gestión de seguridad de la información (ISO/IEC 27001) | Dominio (5), tipo de material (4) y marcos normativos (4, solo etiqueta) |
 
 Sus palabras clave están escritas para [cómo puntúan las reglas](taxonomias.md#cómo-puntúan-las-reglas): pocas por
@@ -48,13 +48,19 @@ Medido con «Comprobar plantilla» en una colección real de unos 2500 documento
 | Plantilla | Dominios: cobertura / conflictos | Tipos: cobertura / conflictos | Tipos incoherentes con el nombre del documento |
 |---|---|---|---|
 | `calidad` | 9,2 % / 40 | 11,9 % / 73 | 3,0 % |
-| `sgi-integrado` | 30,1 % / 169 | 35,3 % / 112 | 6,1 % |
+| `sgi-integrado` | 37,4 % / 377 | 46,7 % / 193 | 6,3 % |
 | `sgi-iso27001` | 29,2 % / 312 | 29,5 % / 52 | 1,3 % |
 
 La última columna cuenta, entre los documentos cuyo nombre ya dice qué son («Política…», «Procedimiento…»,
 «Acta…»), cuántos reciben por reglas un tipo que no corresponde. Lo que las reglas dejan sin valor lo completan la
 semántica, la IA o las decisiones. Los dominios de `sgi-iso27001` tienen bastantes empates (312 de unos 730 documentos
 con valor): ahí ayudan el perfil, la IA o las decisiones.
+
+Desde doc_organize 2.11.0, `sgi-integrado` añade los dominios Personas, Protección de Datos y Cumplimiento Legal,
+los tipos Acuerdo y Guía (guías CCN-STIC, INCIBE…) y los marcos LOPDGDD, LSSI-CE, ISO 14001 y NIST CSF, sin quitar ni
+renombrar ninguno: las decisiones tomadas siguen valiendo, y un contexto ya construido tiene carpetas nuevas al
+reconstruirlo. En la misma colección, con la IA, el dominio acertado pasó de 0,56 a 0,92 y el tipo de 0,70 a 0,79
+(60 documentos). Los empates de dominio suben porque hay más valores; los resuelven la IA o las decisiones.
 
 Para la IA:
 

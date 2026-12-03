@@ -5,6 +5,15 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.6.1] - 2026-12-03
+
+### Changed
+
+- **backend**: doc_organize 2.11.0. La plantilla incluida `sgi-integrado` añade los dominios Personas, Protección de
+  Datos y Cumplimiento Legal, los tipos Acuerdo y Guía y los marcos LOPDGDD, LSSI-CE, ISO 14001 y NIST CSF, sin quitar
+  ni renombrar valores: las decisiones se mantienen. Reconstruye el contexto de los proyectos que la usan tal cual.
+  Sin migraciones ni cambios en el contrato.
+
 ## [3.6.0] - 2026-12-03
 
 Taxonomías: el detalle por eje de «Comprobar manifiesto», «Comprobar plantilla» sin copiarla y las plantillas
