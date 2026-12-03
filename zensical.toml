@@ -27,6 +27,8 @@ nav = [
     "guides/documentos.md",
     "guides/duplicados.md",
     "guides/contexto.md",
+    "guides/taxonomias.md",
+    "guides/plantillas_taxonomia.md",
     "guides/ia.md",
   ] },
   { "Operación" = [

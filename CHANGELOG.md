@@ -5,6 +5,21 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+### Added
+
+- **docs**: guía [Taxonomías](docs/guides/taxonomias.md): qué es cada pieza (plantilla, manifiesto, perfil de la
+  taxonomía y del proyecto), qué campos lee cada mecanismo (reglas, semántica, IA), cómo puntúan las reglas en el
+  dominio y el tipo (aciertos ÷ términos, subcadenas) y en las etiquetas (palabras completas, términos distintos), cómo
+  leer «Comprobar manifiesto» y cuatro ejemplos completos con su fichero, verificados con la librería.
+- **docs**: guía [Plantillas de taxonomía](docs/guides/plantillas_taxonomia.md), con versiones corregidas de las tres
+  plantillas incluidas (mismos slugs) para importarlas como personalizadas. Huecos G48 y G49 en
+  `DOC_ORGANIZE_GAPS.md`; G50 (`improves_on` por documentos cubiertos sin conflicto) se descarta tras medirlo.
+
+### Changed
+
+- **docs**: `contexto.md` describe la aplicación actual paso a paso, sin marcas de versión ni historia, y remite a las
+  dos guías nuevas para diseñar la taxonomía. Corrige el orden de clasificación (reglas, decisiones, semántica, IA).
+
 ## [3.5.0] - 2026-12-01
 
 Ayuda: la aplicación sirve su documentación en `/docs/` y la enlaza desde la cabecera y la página de acceso. Sin
