@@ -17,14 +17,11 @@ import {
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { components } from '../../api/schema';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { can, useMe } from '../auth/useAuth';
+import { type RulesReport, RulesReportDetail } from './RulesReportDetail';
 import { TEMPLATE_NAME, useSaveTemplate, useTemplates } from './useContext';
 import { useFollowedRun } from './useFollowedRun';
-
-/** Informe de la comprobación por reglas (`TaxonomyRulesReport` de doc_organize). */
-type RulesReport = components['schemas']['TaxonomyRulesReport'];
 
 const pct = (value: number | undefined) => (typeof value === 'number' ? `${Math.round(value * 100)} %` : '—');
 
@@ -46,6 +43,7 @@ function RulesTable({ before, after }: { before: RulesReport | null; after: Rule
             <Table.Th>{t('quality.coverage')}</Table.Th>
             {after && before && <Table.Th>{t('context.agent.conflictsBefore')}</Table.Th>}
             <Table.Th>{t('context.agent.conflicts')}</Table.Th>
+            <Table.Th>{t('context.agent.conflictShare')}</Table.Th>
             <Table.Th>{t('context.agent.empty')}</Table.Th>
           </Table.Tr>
         </Table.Thead>
@@ -57,6 +55,9 @@ function RulesTable({ before, after }: { before: RulesReport | null; after: Rule
               <Table.Td>{pct(axis.coverage)}</Table.Td>
               {after && before && <Table.Td>{previous[axis.axis]?.conflicts ?? '—'}</Table.Td>}
               <Table.Td>{axis.conflicts}</Table.Td>
+              <Table.Td>
+                {axis.organizes === null || !axis.covered ? '—' : pct(axis.conflicts / axis.covered)}
+              </Table.Td>
               <Table.Td>{axis.empty_entries.join(', ') || '—'}</Table.Td>
             </Table.Tr>
           ))}
@@ -66,8 +67,21 @@ function RulesTable({ before, after }: { before: RulesReport | null; after: Rule
   );
 }
 
-/** «Comprobar manifiesto» (W7, `check_taxonomy_rules`): el texto del editor contra todos los documentos, sin IA. */
-export function RulesCheck({ projectId, markdown }: { projectId: number; markdown: string }) {
+/**
+ * «Comprobar manifiesto» (W7, `check_taxonomy_rules`): un texto de taxonomía contra todos los documentos, sin IA y sin
+ * guardar; con el detalle por eje. Por defecto, el del editor; con `label`/`help`, otro (p. ej. una plantilla).
+ */
+export function RulesCheck({
+  projectId,
+  markdown,
+  label,
+  help,
+}: {
+  projectId: number;
+  markdown: string;
+  label?: string;
+  help?: string;
+}) {
   const { t } = useTranslation();
   const check = useFollowedRun(projectId, 'taxonomy_check');
   return (
@@ -80,10 +94,10 @@ export function RulesCheck({ projectId, markdown }: { projectId: number; markdow
           disabled={!markdown.trim()}
           onClick={() => check.start({ operation: 'taxonomy_check', markdown })}
         >
-          {t('context.agent.check')}
+          {label ?? t('context.agent.check')}
         </Button>
         <Text size="xs" c="dimmed">
-          {t('context.agent.checkHelp')}
+          {help ?? t('context.agent.checkHelp')}
         </Text>
       </Group>
       {check.error && <ErrorAlert error={check.error} />}
@@ -96,6 +110,7 @@ export function RulesCheck({ projectId, markdown }: { projectId: number; markdow
         <>
           <Text size="xs">{t('context.agent.documents', { count: check.result.report.documents })}</Text>
           <RulesTable before={null} after={check.result.report} />
+          <RulesReportDetail report={check.result.report} />
         </>
       )}
     </Stack>

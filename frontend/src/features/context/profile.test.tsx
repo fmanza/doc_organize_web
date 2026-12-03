@@ -135,7 +135,7 @@ describe('Perfil del proyecto', () => {
     expect(within(notice).queryByRole('textbox')).not.toBeInTheDocument();
     await user.click(within(notice).getByRole('button', { name: 'Copiar al cuerpo del manifiesto' }));
 
-    const editor = await screen.findByRole('textbox', { name: /^Markdown \(front matter/ });
+    const editor = await screen.findByRole('textbox', { name: /^Manifiesto en Markdown/ });
     expect(editor).toHaveValue(`${MANIFEST.markdown.trimEnd()}\n\n${PROFILE.markdown}\n`);
     expect(callsTo(fetchMock, 'PUT', '/api/v1/projects/7/context/taxonomy-manifest')).toHaveLength(0);
     expect(callsTo(fetchMock, 'DELETE', '/api/v1/projects/7/context/profile')).toHaveLength(0);
@@ -155,7 +155,7 @@ describe('Perfil del proyecto', () => {
     renderRoute('/projects/7/context');
 
     await user.click(await screen.findByRole('radio', { name: 'Manifiesto del proyecto' }));
-    await screen.findByRole('textbox', { name: /^Markdown \(front matter/ });
+    await screen.findByRole('textbox', { name: /^Manifiesto en Markdown/ });
     await waitFor(() =>
       expect(callsTo(fetchMock, 'GET', '/api/v1/projects/7/context/profile')).toHaveLength(1),
     );

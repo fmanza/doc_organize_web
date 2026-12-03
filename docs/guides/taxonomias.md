@@ -150,9 +150,9 @@ documento recibe hasta 5 valores. Con `rules: false`, el eje no se rellena por r
 ## Comprobar antes de construir
 
 **Comprobar manifiesto**, en el bloque del manifiesto, clasifica por reglas todos los documentos convertidos con el
-texto del editor (aunque no esté guardado), sin IA, sin guardar nada y con el umbral 0,5. Para comprobar una
-plantilla, cópiala con «Personalizar para este proyecto» y compruébala: no se guarda hasta que pulses «Guardar
-manifiesto».
+texto del editor (aunque no esté guardado), sin IA, sin guardar nada y con el umbral 0,5. **Comprobar plantilla**, con
+el catálogo «Plantilla», hace lo mismo con la plantilla elegida, sin copiarla al manifiesto. Los dos necesitan permiso
+para construir el contexto.
 
 El resultado da, por eje:
 
@@ -160,7 +160,21 @@ El resultado da, por eje:
 |---|---|
 | **Cobertura** | Porcentaje de documentos que reciben algún valor por reglas |
 | **Conflictos** | Documentos en los que dos valores llegan al umbral casi empatados (a menos de 0,1). Las reglas eligen el primero del catálogo, así que es una asignación **casi al azar** |
+| **Conflictos / con valor** | Los conflictos en proporción a los documentos con algún valor (en los ejes que organizan) |
 | **Entradas vacías** | Valores que no recibe ningún documento: revisa sus palabras clave o quítalos |
+
+Debajo, **Detalle por eje** abre cada eje con:
+
+| Apartado | Qué ver |
+|---|---|
+| **Documentos por valor** | Cuántos documentos recibe cada valor; «ninguno» marca los vacíos |
+| **Documentos en conflicto** | Algunos documentos empatados, con los valores empatados y los términos que encajan en cada uno: quita o cambia los que no los distinguen |
+| **Sin valor por poco** | De algunos documentos sin valor, el valor que más se acercó al umbral, con los términos que aparecen y los que faltan |
+| **Documentos sin valor** | Otros ejemplos de documentos que las reglas dejan vacíos |
+| **Palabras clave que no aparecen** | En ningún documento; en los ejes que organizan, además, bajan la puntuación de su valor |
+| **Términos compartidos** | Los que tienen varios valores a la vez: provocan empates |
+
+Los ejemplos son como mucho diez por apartado, los que guarda la comprobación.
 
 Cómo leerlo:
 
@@ -171,16 +185,15 @@ Cómo leerlo:
   conflictos, y reparte valores sin motivo. Las reglas no tienen que clasificarlo todo: lo que dejan vacío lo pueden
   rellenar la semántica, la IA o las decisiones. Es mejor que acierten poco pero bien.
 - **Ni la cobertura ni los conflictos dicen si las reglas aciertan.** Una taxonomía que clasifica menos documentos
-  puede acertar mucho más: las [versiones corregidas](plantillas_taxonomia.md#las-plantillas-incluidas) de las
-  plantillas incluidas cubren menos y, en algún eje, tienen más conflictos en proporción, pero dan un tipo equivocado a
-  muchos menos documentos. Para saber si aciertan, abre una muestra en [Resultado](contexto.md#resultado) o mide con
+  puede acertar mucho más: las [plantillas incluidas](plantillas_taxonomia.md#las-plantillas-incluidas) clasifican
+  por reglas entre un 9 y un 35 % de los documentos de una colección real, y en algún eje con bastantes conflictos,
+  pero dan un tipo equivocado a muy pocos. Para saber si aciertan, abre una muestra en [Resultado](contexto.md#resultado) o mide con
   [Calidad](contexto.md#calidad) con un Excel etiquetado a mano.
-- La tabla solo da totales por eje. Para encontrar la causa de los empates, busca palabras clave que compartan varios
-  valores o que salgan en casi todos los documentos, o lanza el [agente](ia.md#agentes), que trabaja con el detalle de
-  cada conflicto.
+- Para encontrar la causa de los empates, abre el eje en «Detalle por eje»: los términos de cada valor empatado dicen
+  qué palabra clave sobra o es demasiado genérica. El [agente](ia.md#agentes) trabaja con ese mismo detalle.
 - El agente indica «Mejora el de partida» solo si en ningún eje baja la cobertura ni suben los conflictos. Una
-  propuesta que cambia cobertura dudosa por precisión aparece como «No mejora»: júzgala con una muestra de lo que
-  clasifica, no solo por esas dos cifras.
+  propuesta que cambia cobertura dudosa por precisión aparece como «No mejora en todos los ejes»: júzgala con una
+  muestra de lo que clasifica, no solo por esas dos cifras.
 
 ## Flujo recomendado
 
@@ -304,9 +317,9 @@ tipos; si no, quedará para la IA o para una decisión.
 ### Ejemplo 2: sistema de gestión integrado
 
 **Cuándo**: documentación de un sistema de gestión que combina varias normas (seguridad de la información,
-continuidad, servicios TI, calidad). Es la versión corregida de la plantilla incluida `sgi-integrado`: mismos slugs
-(las decisiones ya tomadas con la incluida siguen valiendo), palabras clave según las reglas anteriores y un eje que
-etiqueta los marcos normativos.
+continuidad, servicios TI, calidad). Son los ejes, los valores y las palabras clave de la plantilla incluida
+`sgi-integrado` (las decisiones tomadas con ella siguen valiendo), con descripciones más precisas y un perfil para la
+IA. Para usarlo como plantilla, duplica la incluida y sustituye su texto por este.
 
 ```markdown
 ---
@@ -434,26 +447,28 @@ continuidad, servicios TI y calidad) en dominios de trabajo transversales.
 
 Cómo está pensado:
 
-- **Dominios**: cada valor tiene el slug y 2 o 3 frases específicas. En la plantilla incluida, «Gobernanza» tenía 7
-  términos y «Compromiso y Mejora Continua», 10: casi ningún documento llegaba a la mitad.
+- **Dominios**: cada valor tiene el slug y 2 o 3 frases específicas. Con 7 o 10 términos por valor, casi ningún
+  documento llegaría a la mitad.
 - **Tipos**: frases con que el documento se nombra a sí mismo («este procedimiento», «esta política», «se
-  certifica»). La incluida usaba palabras como «norma», «ley» o «registro», que aparecen en casi cualquier documento
-  de un sistema de gestión y empataban.
+  certifica»). Palabras como «norma», «ley» o «registro» aparecen en casi cualquier documento de un sistema de gestión
+  y harían empatar los valores.
 - **Orden**: `manual` va antes que `politica`, porque un manual contiene la política y en empate gana el primero.
 - **Marcos normativos**: eje de etiqueta de varios valores. Las siglas («SGSI», «ENS») y los números de la norma bastan
   para encontrarlos.
 
 Medido con «Comprobar manifiesto» en una colección real de unos 2500 documentos de un sistema de gestión:
 
-| | Plantilla incluida | Esta versión |
-|---|---|---|
-| Dominios: cobertura / conflictos | 12,6 % / 77 | 30,1 % / 169 |
-| Tipos: cobertura / conflictos | 61,0 % / 714 | 35,3 % / 112 |
-| Tipos en documentos cuyo nombre dice qué son: coherentes / incoherentes | 3,6 % / 41,7 % | 59,3 % / 6,1 % |
-| Marcos normativos: cobertura | — | 63,0 % |
+| Eje | Resultado |
+|---|---|
+| Dominios: cobertura / conflictos | 30,1 % / 169 |
+| Tipos: cobertura / conflictos | 35,3 % / 112 |
+| Tipos en documentos cuyo nombre dice qué son: coherentes / incoherentes | 59,3 % / 6,1 % |
+| Marcos normativos: cobertura | 63,0 % |
 
-La cobertura de tipos baja, pero la de la incluida eran sobre todo empates y asignaciones equivocadas. Lo que queda
-sin valor lo pueden completar la semántica, la IA o las decisiones.
+Lo que queda sin valor lo pueden completar la semántica, la IA o las decisiones. Con la IA clasificando el tipo en esa
+colección, estas descripciones y este perfil no acertaron más que los de la plantilla incluida (diferencia no
+significativa en 50 documentos): escribe los de tu proyecto y mídelos con «Comparar cambios» en
+[Calidad](contexto.md#calidad).
 
 ### Ejemplo 3: carpetas que ya son temáticas
 

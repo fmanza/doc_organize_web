@@ -103,7 +103,7 @@ describe('Diseñar taxonomía con IA', () => {
     if (dialog) {
       await user.click(within(dialog).getByRole('button', { name: /Sustituir|Continuar|Aceptar/ }));
     }
-    expect(await screen.findByRole('textbox', { name: /^Markdown \(front matter/ })).toHaveValue(PROPOSAL);
+    expect(await screen.findByRole('textbox', { name: /^Manifiesto en Markdown/ })).toHaveValue(PROPOSAL);
     expect(callsTo(fetchMock, 'PUT', '/api/v1/projects/7/context/taxonomy-manifest')).toHaveLength(0);
   });
 });

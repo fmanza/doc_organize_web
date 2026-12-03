@@ -75,7 +75,7 @@ function routes(
   } as Parameters<typeof stubApi>[0];
 }
 
-const editor = () => screen.findByRole('textbox', { name: /^Markdown \(front matter/ });
+const editor = () => screen.findByRole('textbox', { name: /^Manifiesto en Markdown/ });
 
 describe('Manifiesto del proyecto', () => {
   it('solo se ve con su catálogo y conserva el borrador al cambiar de catálogo', async () => {
@@ -131,7 +131,7 @@ describe('Manifiesto del proyecto', () => {
 
     expect(await editor()).toHaveValue(TEMPLATE_MD);
     await waitFor(() =>
-      expect(screen.getByRole('textbox', { name: /^Markdown \(front matter/ })).toHaveFocus(),
+      expect(screen.getByRole('textbox', { name: /^Manifiesto en Markdown/ })).toHaveFocus(),
     );
     expect(screen.getByRole('radio', { name: 'Manifiesto del proyecto' })).toBeChecked();
     expect(screen.getByText(/Copiado de la plantilla «calidad»/)).toBeInTheDocument();
@@ -194,7 +194,7 @@ describe('Manifiesto del proyecto', () => {
     const [put] = callsTo(fetchMock, 'PUT', '/api/v1/projects/7/context/taxonomy-manifest');
     expect(put?.headers.get('if-match')).toBe('etag-1');
     await waitFor(() => expect(gets).toBeGreaterThan(1));
-    expect(screen.getByRole('textbox', { name: /^Markdown \(front matter/ })).toHaveValue(`${SAVED}y`);
+    expect(screen.getByRole('textbox', { name: /^Manifiesto en Markdown/ })).toHaveValue(`${SAVED}y`);
   });
 
   it('restaura la versión anterior con confirmación y borra el manifiesto', async () => {

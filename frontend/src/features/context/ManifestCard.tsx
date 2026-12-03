@@ -116,10 +116,16 @@ export function ManifestCard({
       )}
       {saved.markdown !== null && !saved.error && (
         <Text size="sm" mb="xs">
-          {t('context.manifest.catalog', {
-            domains: saved.domains.length,
-            materials: saved.material_types.length,
-          })}
+          {(saved.front_matter?.axes.length ?? 0) > 0
+            ? t('context.manifest.axes', {
+                axes: (saved.front_matter?.axes ?? [])
+                  .map((axis) => `${axis.name} (${axis.values})`)
+                  .join(' · '),
+              })
+            : t('context.manifest.catalog', {
+                domains: saved.domains.length,
+                materials: saved.material_types.length,
+              })}
         </Text>
       )}
       {saved.markdown !== null && !saved.error && <FrontMatterNotices report={saved.front_matter} />}

@@ -90,5 +90,5 @@ test('migración: un manifiesto de la 1.x se restaura en formato 2.0', async ({ 
   // En la página, el manifiesto del proyecto es ya el migrado.
   await page.goto(`/projects/${id}/context`);
   await page.getByText('Manifiesto del proyecto', { exact: true }).click();
-  await expect(page.getByRole('textbox', { name: /^Markdown \(front matter/ })).toHaveValue(/schema: 2/);
+  await expect(page.getByRole('textbox', { name: /^Manifiesto en Markdown/ })).toHaveValue(/schema: 2/);
 });
