@@ -21,6 +21,11 @@ búsqueda dice que no está preparada.
   resultado y `truncated_total` en la página); antes se cortaban sin avisar.
 - **backend**: la búsqueda distingue «índice no disponible» (`index_status: missing`) y «en construcción»
   (`building`) de «sin resultados».
+- **backend** (hotfix): la búsqueda vuelve a respetar su tope de 5 s. El fragmento de cada resultado tardaba hasta
+  3,8 s en un documento grande cuando la consulta llevaba palabras cortas como «de» o «la», y no se podía cortar; en el
+  corpus de prueba, 4 de 46 consultas tardaban de 5,4 a 9,7 s. Ahora el fragmento solo marca las palabras de 4 letras o
+  más, y los resultados que no llegan a tiempo salen sin fragmento: las consultas formadas solo por palabras vacías
+  tardan como mucho 3 s, y las 46 consultas de prueba, menos de 0,5 s. Los resultados, su orden y el total no cambian.
 
 ### Added
 

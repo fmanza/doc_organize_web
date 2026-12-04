@@ -78,6 +78,26 @@ worker lee el JSON hermano sin seguir enlaces y con tope de tamaño; autorizaci�
 función SQLite recibe valores enlazados; los documentos excluidos no se cuentan ni se nombran (tampoco en
 `truncated_total`). Sin hallazgos.
 
+## Hotfix: tope de 5 s de `/search` (2026-12-04)
+
+- **RCA** (medido sobre un índice local del corpus real): `count` tarda ≤ 0,03 s y `ORDER BY rank LIMIT 10` ≤ 0,08 s;
+  `snippet()` tarda hasta 9 s por página y 3,8 s por fila. Su coste crece con el cuadrado de las apariciones de los
+  términos, y los prefijos cortos (`"de"*`) aparecen decenas de miles de veces en un cuerpo grande. Es una sola
+  llamada en C que el manejador de progreso no puede interrumpir. Sin las palabras de menos de 4 letras, la misma
+  página tarda unos 20 ms.
+- **Fix**: la página se pide sin fragmento, y cada fragmento después, con `snippet_query` (que solo marca palabras de
+  4 o más letras, o palabras exactas si no hay ninguna) y el presupuesto `SNIPPET_SECONDS` (2 s, acotado por el tope);
+  lo que no llega sale con `snippet: ""`. Sin cambios en el contrato, el orden ni el total.
+- **Pruebas**: `test_snippet_query_marks_only_long_words`, `test_snippet_skips_prefixes_of_short_words` (falla con el
+  código anterior, que marcaba `de` y `del`) y `test_spent_snippet_budget_keeps_the_page_without_snippets`.
+- **Medido después**: 46 consultas reales y 5 solo de palabras vacías: mediana 0,08 s y máximo 3,0 s (antes 9,7 s).
+  Las consultas reales tardan menos de 0,5 s, todas con fragmento.
+- **Comprobaciones**:
+  - backend: `ruff format --check`, `ruff check`, `mypy` y `export_openapi --check` en verde;
+  - `pytest`: 846 passed y 53 skipped. El fallo de formato y el aviso S608 se corrigieron después, y se volvieron a
+    pasar la comprobación estática y los tests de búsqueda.
+- **Rollback**: revertir el commit del hotfix; no toca el índice ni el contrato.
+
 ## Directrices para Futuras IAs
 - **[search]**: `search()` devuelve `SearchResult` (no una tupla) con `status` `ready/missing/building`; un
   `user_version` distinto de `SCHEMA_VERSION` (2) se lee en la API como `missing`, y solo el worker reconstruye.
@@ -92,8 +112,10 @@ función SQLite recibe valores enlazados; los documentos excluidos no se cuentan
   cadenas del corpus sintético en la salida.
 - **[integración]**: la prueba del §2.6 se ejecuta con la imagen `backend-dev` y el volumen
   `doc_organize_web_models:/models` (`DOW_MODELS_DIR=/models`); en Windows sin modelos se salta.
-- **[search]**: `QUERY_SECONDS` no acota de verdad: el manejador de progreso de SQLite no interrumpe `snippet()` sobre un
-  cuerpo de 2 000 000 caracteres, y `match_query` convierte palabras vacías en prefijos (`"de"*`). Medido: 5,4–9,7 s.
+- **[search]**: el manejador de progreso de SQLite no interrumpe `snippet()`, cuyo coste crece con el cuadrado de las
+  apariciones de los términos en el documento: `"de"*` sobre un cuerpo grande tardaba hasta 3,8 s por fila. Desde el
+  hotfix, el fragmento se calcula fila a fila con `snippet_query`, que solo marca las palabras de 4 o más letras, y
+  con el presupuesto `SNIPPET_SECONDS`. No volver a poner `snippet()` en la consulta paginada.
 - **[evaluación]**: el arnés compara fuentes en NFC; las rutas del índice son las del disco (pueden estar en NFD).
 - **[chat]**: la fase 11 no está **cerrada** hasta medir la línea base sobre un corpus real (ADR-019 §5); no planificar
   la fase 12 sin esas cifras.
@@ -104,8 +126,7 @@ Pendientes al cierre:
 - Línea base real **medida** (ADR-019 §5, 2026-12-04), con recall de partida sobre 46 consultas etiquetadas por la IA
   (fuera del repositorio, en `build/private/consultas_vd.json`): **falta la revisión humana** de las etiquetas.
   Opcional: `cache.db` del proyecto (`--cache-db`) para los no indexados por estado.
-- Hallazgo previo a la fase (no corregido aquí): el tope de 5 s de `/search` no se cumple con palabras vacías y
-  documentos enormes (`snippet()` no es interrumpible). Fase 12 o `/hotfix`.
+- ~~Tope de 5 s de `/search` incumplido~~: **corregido con `/hotfix`** (ver «Hotfix» abajo).
 - Heurística de índices (puntos guía) sin aciertos en el corpus real: rehacer en la fase 12 o con `labels` (G55).
 - `PARIDAD.md`: sin fila (el chat no existía en la web integrada).
 - Migración Alembic: no aplica (`search.db` fuera de Alembic; el esquema 2 se reconstruye solo).

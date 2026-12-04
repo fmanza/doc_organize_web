@@ -258,7 +258,8 @@ Especificación: [PROMPT_CHAT_DOCUMENTAL.md](PROMPT_CHAT_DOCUMENTAL.md) (v1.5, �
 > Línea base medida sobre el corpus real del §2.5 (213 documentos; cifras agregadas y umbrales en el §5 del ADR-019:
 > ventana de 768 tokens, repetido > 30 caracteres × 5, trigram solo en títulos y referencias). El §2.6 se reprodujo con
 > el wheel de `uv.lock` (5/5 casos). Recall de partida con 46 consultas etiquetadas: recall@10 = 0,60 (preguntas
-> naturales 0,18; palabras clave 0,85); p95 4,9 s, y el tope de 5 s no se cumple en consultas con palabras vacías.
+> naturales 0,18; palabras clave 0,85); p95 4,9 s, y el tope de 5 s no se cumplía en consultas con palabras vacías
+> (corregido con un hotfix en la misma 3.8.0: máximo medido 3,0 s; ADR-019 §5).
 > **Queda** la revisión humana de las etiquetas (las preparó un asistente de IA).
 
 - WD-11.1 Esta sección del ROADMAP con las fases 11–15.

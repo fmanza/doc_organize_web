@@ -168,7 +168,15 @@ Lecturas para la fase 12:
 2. **El tope de 5 s no se cumple**: en una comprobación local, 4 de 46 consultas tardaron entre 5,4 y 9,7 s sin dar
    `search_too_broad`. Las palabras vacías con prefijo (`"de"*`, `"la"*`) casan con casi todo, y `snippet()` sobre
    documentos de hasta 2 000 000 caracteres es una sola llamada que el manejador de progreso no puede interrumpir. Los
-   pasajes pequeños de la fase 12 y quitar las palabras vacías lo resuelven; si hace falta antes, es un `/hotfix`.
+   pasajes pequeños de la fase 12 y quitar las palabras vacías lo resuelven.
+   **Corregido con un hotfix en la misma 3.8.0.** La causa medida es que `count` y `ORDER BY rank` tardan menos de
+   0,1 s, mientras que cada `snippet()` cuesta hasta 3,8 s: su coste crece con el cuadrado de las apariciones de los
+   términos en el documento. El fragmento se calcula ahora fila a fila: solo marca las palabras de 4 o más letras (si
+   no hay ninguna, las palabras exactas sin prefijo) y tiene un presupuesto de 2 s (`SNIPPET_SECONDS`) dentro del tope
+   de 5 s; los resultados que no llegan salen sin fragmento.
+   Tras el hotfix, sobre las 46 consultas más 5 hechas solo de palabras vacías: mediana 0,08 s y máximo 3,0 s. Las 46
+   consultas etiquetadas tardan menos de 0,5 s y todas sus filas tienen fragmento. El recall no cambia: el orden y el
+   total son los mismos.
 3. Las descripciones automáticas se encuentran (recall 1,0), y por eso el chat debe marcarlas (`generated`): las dos
    consultas de prueba buscan textos que solo existen en descripciones inventadas por el modelo de descripción.
 

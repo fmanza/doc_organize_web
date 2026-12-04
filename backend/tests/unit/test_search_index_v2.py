@@ -139,3 +139,43 @@ def test_output_exclusion_with_the_root_folder() -> None:
     assert check("privado/a.md", "privado/a.pdf") is True
     assert check("publico/a.md", "publico/a.pdf") is False
     assert OutputExclusion([""], EffectiveExclusion()).empty
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("de la seguridad", '"seguridad"*'),  # las cortas casan con media lengua como prefijo
+        ("se usa el café", '"café"*'),
+        ("de la", '"de" "la"'),  # solo cortas: sin prefijo
+        ("a", None),
+    ],
+)
+def test_snippet_query_marks_only_long_words(text: str, expected: str | None) -> None:
+    assert search_index.snippet_query(text) == expected
+
+
+def test_snippet_skips_prefixes_of_short_words(tmp_path: Path) -> None:
+    """Regresión del tope de 5 s: ``"de"*`` en ``snippet()`` (coste cuadrático, no interrumpible) tardaba segundos
+    en documentos grandes. El fragmento marca ``seguridad`` y no ``de``/``del``."""
+    root = tmp_path / "conv"
+    _md(root, "a.md", "plan de seguridad del sistema")
+    db = tmp_path / "search.db"
+    reindex(db, root)
+
+    [hit] = search(db, "de seguridad", limit=5, offset=0).hits
+
+    assert hit.snippet == f"plan de {search_index.MARK_START}seguridad{search_index.MARK_END} del sistema"
+
+
+def test_spent_snippet_budget_keeps_the_page_without_snippets(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = tmp_path / "conv"
+    for i in range(3):
+        _md(root, f"doc{i}.md", "luz")
+    db = tmp_path / "search.db"
+    reindex(db, root)
+    monkeypatch.setattr(search_index, "SNIPPET_SECONDS", 0.0)
+
+    result = search(db, "luz", limit=2, offset=0)
+
+    assert result.total == 3 and len(result.hits) == 2
+    assert [h.snippet for h in result.hits] == ["", ""]

@@ -47,6 +47,13 @@ MAX_TOKENS: Final = 8
 MIN_TOKEN: Final = 2
 #: Tiempo máximo de una consulta en la API antes de pedir que se concrete.
 QUERY_SECONDS: Final = 5.0
+#: Presupuesto de los fragmentos de una página, dentro de ``QUERY_SECONDS``. ``snippet()`` no se puede interrumpir y
+#: su coste crece con el cuadrado de las apariciones de los términos en el documento: agotado el presupuesto, el resto
+#: de la página sale sin fragmento.
+SNIPPET_SECONDS: Final = 2.0
+#: Letras mínimas de una palabra para marcarla en el fragmento: las más cortas casan como prefijo con media lengua
+#: (``"de"*`` → de, del, desde…) y disparan el coste de ``snippet()`` (medido: 3,8 s en un documento).
+MIN_SNIPPET_TOKEN: Final = 4
 _SCHEMA: Final = (
     "CREATE VIRTUAL TABLE IF NOT EXISTS docs USING fts5(path UNINDEXED, source UNINDEXED, truncated UNINDEXED, "
     "title, body, tokenize='unicode61 remove_diacritics 2')",
@@ -250,8 +257,23 @@ def reindex(
 def match_query(text: str) -> str | None:
     """Consulta FTS5 segura a partir de lo que escribe el usuario: cada palabra entre comillas y con prefijo (``*``),
     todas obligatorias. Nada de la sintaxis FTS5 (``OR``, ``NEAR``, ``column:``) llega tal cual."""
-    tokens = [token for token in _TOKEN.findall(text) if len(token) >= MIN_TOKEN][:MAX_TOKENS]
+    tokens = _tokens(text)
     return " ".join(f'"{token}"*' for token in tokens) or None
+
+
+def _tokens(text: str) -> list[str]:
+    return [token for token in _TOKEN.findall(text) if len(token) >= MIN_TOKEN][:MAX_TOKENS]
+
+
+def snippet_query(text: str) -> str | None:
+    """Términos que se marcan en el fragmento: un subconjunto de ``match_query`` (todo documento que casa con esta
+    también casa con aquella). Solo las palabras de ``MIN_SNIPPET_TOKEN`` letras o más, con prefijo; si no hay
+    ninguna, todas sin prefijo (``"de"`` y no ``"de"*``)."""
+    tokens = _tokens(text)
+    long = [token for token in tokens if len(token) >= MIN_SNIPPET_TOKEN]
+    if long:
+        return " ".join(f'"{token}"*' for token in long)
+    return " ".join(f'"{token}"' for token in tokens) or None
 
 
 def _like_prefix(folder: str) -> str:
@@ -321,13 +343,38 @@ def search(
             where = f"docs MATCH ? AND {visible}"
             total = conn.execute(f"SELECT count(*) FROM docs WHERE {where}", [query, *params]).fetchone()[0]  # noqa: S608
             rows = conn.execute(
-                f"SELECT path, title, snippet(docs, {_BODY_COLUMN}, ?, ?, '…', 16), truncated FROM docs "  # noqa: S608
+                f"SELECT rowid, path, title, truncated FROM docs "  # noqa: S608
                 f"WHERE {where} ORDER BY rank LIMIT ? OFFSET ?",
-                [MARK_START, MARK_END, query, *params, limit, offset],
+                [query, *params, limit, offset],
             ).fetchall()
         except sqlite3.OperationalError as exc:
             if "interrupted" in str(exc):
                 raise SearchTooBroadError("Concreta más la búsqueda: añade palabras menos comunes.") from None
             raise
-    hits = [SearchHit(output_path=r[0], title=r[1], snippet=r[2], truncated=bool(r[3])) for r in rows]
+        snippets = _snippets(conn, snippet_query(text), [r[0] for r in rows], deadline)
+    hits = [SearchHit(output_path=r[1], title=r[2], snippet=snippets.get(r[0], ""), truncated=bool(r[3])) for r in rows]
     return SearchResult(hits, int(total), indexed_at, status, int(truncated_total))
+
+
+def _snippets(conn: sqlite3.Connection, query: str | None, rowids: list[int], deadline: float) -> dict[int, str]:
+    """Fragmento de cada fila de la página, uno a uno y dentro del presupuesto; las que no llegan, sin fragmento."""
+    found: dict[int, str] = {}
+    if query is None:
+        return found
+    stop = min(deadline, time.monotonic() + SNIPPET_SECONDS)
+    for rowid in rowids:
+        if time.monotonic() >= stop:
+            break
+        try:
+            row = conn.execute(
+                f"SELECT snippet(docs, {_BODY_COLUMN}, ?, ?, '…', 16) FROM docs "  # noqa: S608 - columna fija
+                "WHERE docs MATCH ? AND rowid = ?",
+                [MARK_START, MARK_END, query, rowid],
+            ).fetchone()
+        except sqlite3.OperationalError as exc:
+            if "interrupted" in str(exc):
+                break
+            raise
+        if row is not None:
+            found[rowid] = row[0]
+    return found
