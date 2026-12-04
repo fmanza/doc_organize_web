@@ -15,6 +15,10 @@ fuera de ``--out``.
         --queries consultas.json --out ../build/logs/chat_baseline.json
 
 Sin ``--conversion`` mide el corpus sintético de los tests (``--synthetic``), útil para comprobar el script.
+
+``--engine passages`` (fase 12, por omisión) construye el índice de pasajes del chat en una carpeta temporal local y
+mide su tamaño, sus no indexados, la latencia y la evaluación con ``search_passages`` (lo mismo que ``/search`` y el
+chat). ``--engine legacy`` repite la medición de la fase 11 sobre ``search.db`` (esquema 2), para comparar.
 """
 
 from __future__ import annotations
@@ -388,6 +392,43 @@ def measure_trigram(index: Path, *, sample: int = TRIGRAM_SAMPLE) -> dict[str, A
         return out
 
 
+# --- índice de pasajes (fase 12) ---------------------------------------------------------------------------------
+
+
+def measure_passages(conversion: Path, state: Path, queries: QuerySet | None) -> dict[str, Any]:
+    """Construye el índice de pasajes de ``conversion`` en ``state`` (local) y lo mide. Solo cifras."""
+    from app.domain.passages.query import search_passages
+    from app.domain.passages.store import current_generation, update
+    from app.integrations.doc_organize.conversion_json import read_conversion_json
+
+    start = time.perf_counter()
+    stats = update(state, conversion, folders=[], read_json=read_conversion_json)
+    build = time.perf_counter() - start
+    generation = current_generation(state)
+    size = generation.stat().st_size if generation is not None else 0
+    result: dict[str, Any] = {
+        "engine": "passages",
+        "build_seconds": round(build, 2),
+        "documents": stats.documents,
+        "passages": stats.passages,
+        "not_indexed": stats.not_indexed,
+        "truncated": stats.truncated,
+        "unknown_coverage": stats.unknown_coverage,
+        "bytes": size,
+        "bytes_per_document": round(size / max(1, stats.documents)),
+    }
+    if queries is not None:
+
+        def retrieve(question: str) -> list[str]:
+            return [hit.output for hit in search_passages(state, question, limit=10, offset=0).hits]
+
+        result["evaluation"] = evaluate(queries, retrieve).as_dict()
+        for split in sorted({query.split for query in queries.queries}):
+            subset = QuerySet(queries=[query for query in queries.queries if query.split == split])
+            result[f"evaluation_{split}"] = evaluate(subset, retrieve).as_dict()
+    return result
+
+
 # --- informe -----------------------------------------------------------------------------------------------------
 
 
@@ -439,6 +480,8 @@ def summary_markdown(report: dict[str, Any]) -> str:
     ]
     if "search" in report:
         lines += ["", f"- Búsqueda: {report['search']}", f"- Trigram: {report['trigram']}"]
+    if "passages" in report:
+        lines += ["", f"- Índice de pasajes: {report['passages']}"]
     return "\n".join(lines) + "\n"
 
 
@@ -454,11 +497,34 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("--cache-db", type=Path, action="append", default=[], help="cache.db de cada carpeta")
     parser.add_argument("--queries", type=Path, help="Conjunto de consultas (JSON de QuerySet)")
+    parser.add_argument(
+        "--engine",
+        choices=("passages", "legacy"),
+        default="passages",
+        help="passages: índice de pasajes del chat (fase 12); legacy: search.db de la fase 11",
+    )
     parser.add_argument("--out", type=Path, default=BACKEND.parent / "build" / "logs" / "chat_baseline.json")
     args = parser.parse_args(argv)
     queries = QuerySet.model_validate_json(args.queries.read_text(encoding="utf-8")) if args.queries else None
     with tempfile.TemporaryDirectory() as tmp:
-        if args.synthetic or args.conversion is None:
+        if args.engine == "passages":
+            synthetic = args.synthetic or args.conversion is None
+            conversion = Path(tmp) / "Conversión" if synthetic else Path(args.conversion)
+            if synthetic:
+                from tests.chat_corpus import write_corpus
+
+                queries = queries or write_corpus(conversion)
+            artifacts = measure_artifacts(conversion)
+            report = {
+                "report_version": REPORT_VERSION,
+                "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
+                "corpus": "sintético" if synthetic else "proporcionado",
+                "artifacts": artifacts,
+                "thresholds": propose_thresholds(artifacts),
+                # Siempre en una carpeta temporal local: nunca SQLite en una ubicación de red (ADR-005).
+                "passages": measure_passages(conversion, Path(tmp) / "state", queries),
+            }
+        elif args.synthetic or args.conversion is None:
             from app.domain.search.index import reindex
             from tests.chat_corpus import write_corpus
 
