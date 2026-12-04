@@ -5,6 +5,11 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.7.1] - 2026-12-04
+
+Plantilla `calidad` renombrada a `calidad-iso9001` y ampliada, con doc_organize 2.14.0, y corrección de privacidad en
+«Exportar ZIP». Sin migraciones ni cambios en el contrato; se actualiza desde la 3.7.0 cambiando la imagen.
+
 ### Changed
 
 - **backend**: doc_organize 2.14.0. La plantilla incluida `calidad` pasa a llamarse `calidad-iso9001` y añade dominios
