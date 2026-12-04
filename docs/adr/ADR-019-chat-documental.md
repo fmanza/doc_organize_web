@@ -107,18 +107,37 @@ de destino. Se aprobará como enmienda de ADR-014 (o ADR-020) en la fase 13. Mie
 
 ### 5. Línea base y umbrales (§3.2 y §8.1)
 
-Medidos con `backend/scripts/measure_chat_baseline.py` (solo cifras agregadas). En la fase 11 solo se ha medido el
-**corpus sintético** de los tests (decisión del revisor del PLAN): sirve para comprobar el método, no como línea base
-real. Corpus sintético (10 documentos, 27 fragmentos): recall@1/@5/@10 = 1,0 en las 9 consultas con respuesta, 0
-respuestas en la sin respuesta, p95 < 10 ms; tope de ventana propuesto 512 tokens.
+Medidos con `backend/scripts/measure_chat_baseline.py` (solo cifras agregadas) el 2026-12-04:
 
-| Umbral | Valor propuesto | Origen | Se confirma con |
-|---|---|---|---|
-| Tope de ventana de pasaje | **512 tokens** (≈ 2 000 caracteres) | Punto medio entre p50 y p95 de las secciones, redondeado al candidato superior; con el §2.5 real (p50 = 109, p95 = 956 caracteres por fragmento; 94 % con un solo título) cae en el mismo valor | El script sobre un corpus real, en el PLAN de la fase 12 |
-| Texto repetido | **> 30 caracteres y ≥ 5 apariciones** por documento | §2.5 (24 % de los documentos, 4,3 % de los fragmentos) | La tabla `repeated` del informe, que compara con 3 y 10 apariciones |
-| Fragmento corto (fusión) | < 40 caracteres | §2.5 (31 %) | — |
-| Fragmento enorme (partición) | > 8 000 caracteres | §2.5 (175, tablas) | — |
-| Trigram | Solo títulos, rutas y referencias en la fase 12 | El informe da el tamaño por documento de los cuerpos | Medición real antes de ampliarlo a cuerpos |
+- **Corpus sintético** de los tests (10 documentos, 27 fragmentos): comprueba el método. Recall@1/@5/@10 = 1,0 en las 9
+  consultas con respuesta y ningún resultado en la consulta sin respuesta.
+- **Corpus real** (el privado del §2.5, en una carpeta de red; `--build-index`, índice temporal local): 213 documentos
+  (107 PDF, 61 DOCX, 39 PPTX, 5 XLSX, 1 JPG), todos con JSON relativo y ninguno antiguo. Repite el §2.5: 59 649
+  fragmentos (mediana 127 por documento), longitud p5 = 5, p50 = 109, p95 = 956 y máximo 62 095 caracteres; 31,3 % por
+  debajo de 40 y 175 por encima de 8 000 (121 XLSX, 48 PDF, 4 DOCX, 2 PPTX); 94,3 % con un solo título y 2,7 % sin
+  ninguno; `page_numbers` en el 100 % de PDF, PPTX, XLSX e imagen y en ningún DOCX; 28 nombres en NFD.
+
+| Medida (corpus real) | Valor |
+|---|---|
+| Secciones (rachas de un mismo título) | 11 570; p50 = 555, p95 = 4 289 caracteres, máximo 1 223 904 |
+| Tablas en tripletas | 2 560 fragmentos en 170 documentos |
+| Correspondencia literal JSON↔Markdown | 93,2 % (fallos: 2 559 tablas en tripletas, 1 493 otros) |
+| Descripciones automáticas de imagen | 936, **todas dentro de `text`**; en inglés según la heurística del script, que es más gruesa que la del §2.5 (81 %) |
+| Marcadores sin texto | 292 `<!-- image -->`, 0 `<!-- formula -->` (el §2.5 contó 36 fórmulas con otro criterio) |
+| Texto repetido (> 30 caracteres) | ≥ 3: 31,5 % de documentos / 5,3 % de fragmentos; **≥ 5: 24,4 % / 4,3 %**; ≥ 10: 13,6 % / 3,5 % |
+| Índices con puntos guía | 0 detectados: en tripletas las guías no acaban línea; la heurística se rehace en la fase 12 o con `labels` (G55) |
+| `search.db` esquema 2 | 31,6 MB para 213 documentos (≈ 148 kB por documento; ≈ 15 GB a 100 000), construido en 21 s desde la red |
+| Truncados / no indexados | **2 truncados** (> 2 000 000 caracteres), 0 salidas sin indexar |
+| Latencia de `search()` (60 términos del vocabulario por frecuencia y 20 pares) | p50 41–77 ms, p95 79–105 ms; ninguna «demasiado amplia» |
+| Trigram | Títulos y rutas: 124 kB en total. Cuerpos: 321 kB por documento (≈ 32 GB a 100 000): **descartado para cuerpos** |
+
+| Umbral | Valor fijado | Origen |
+|---|---|---|
+| Tope de ventana de pasaje | **768 tokens** (≈ 3 000 caracteres) | Menor candidato ≥ punto medio entre p50 y p95 de las secciones reales (555 y 4 289 caracteres → ≈ 605 tokens) |
+| Texto repetido | **> 30 caracteres y ≥ 5 apariciones** por documento | Medido: 24,4 % de documentos y 4,3 % de fragmentos, entre los vecinos 3 y 10 |
+| Fragmento corto (fusión) | < 40 caracteres | 31,3 % de los fragmentos |
+| Fragmento enorme (partición por filas o párrafos) | > 8 000 caracteres | 175 fragmentos, casi todos tablas |
+| Trigram | Solo títulos, rutas y referencias | Coste medido de los cuerpos |
 
 **§2.6 reproducido** con el wheel de `uv.lock` (`tests/integration/test_pdf_coverage_real.py`, 2026-12-04):
 doc_organize 2.15.2, Docling 2.142.0, docling-core 2.104.0, RapidOCR 3.10.0, ONNX Runtime 1.31.0. Los cinco casos
@@ -127,8 +146,10 @@ fragmentos con `success`; con OCR recupera las dos páginas; y el **mixto autom�
 (G51), que en el §2.6 original se perdía. El caso de OCR explícito en el conversor no es alcanzable desde la web y lo
 cubre la librería.
 
-**Pendiente** (condición de cierre «línea base medida»): ejecutar el script sobre un corpus real con su `search.db`
-de esquema 2, sus `cache.db` y un conjunto de 30–50 consultas etiquetadas, y anotar aquí las cifras agregadas.
+**Pendiente**: la **calidad** de la recuperación (Recall@k, nDCG, MRR) necesita un conjunto de 30–50 consultas
+etiquetadas sobre el corpus real (`--queries`, fuera del repositorio), y el recuento de no indexados por estado de
+conversión, los `cache.db` del proyecto (`--cache-db`), que viven en el estado local de la aplicación y no en la
+carpeta de salidas. Sin ellos no hay cifra de recall de partida contra la que comparar las fases 12 y 13.
 
 ### 6. Decisiones de negocio pendientes (§3.3) y valores mientras tanto
 

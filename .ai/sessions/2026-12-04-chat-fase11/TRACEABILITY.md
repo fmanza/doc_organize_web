@@ -42,7 +42,7 @@ PLAN: «aprobado, implementa con el corpus sintético».
 | §8: marcar truncados | `truncated` por documento, `truncated_total` | `test_reindex_marks_truncated_and_completes`, `test_search_tells_missing_building_and_truncated_apart`, Vitest | Verde | — |
 | §8: «índice no disponible» ≠ «sin resultados» | `index_status` `ready/missing/building` | Mismos tests + `test_a_cancelled_first_pass_stays_building`, Vitest `it.each` | Verde | `building` también cubre una actualización cancelada |
 | Autorización / IDOR | `get_access` antes de abrir el índice | `test_search_of_another_project_is_404` | Verde (404) | — |
-| §18: medición reproducible, solo agregados | `measure_chat_baseline.py` | `test_script_reports_only_aggregates` (incluye comprobación de privacidad) | Verde sobre el sintético | **Sin corpus real** (decisión del revisor) |
+| §18: medición reproducible, solo agregados | `measure_chat_baseline.py` (+ `--build-index` y sonda de latencia) | `test_script_reports_only_aggregates`, `test_script_builds_a_local_index_for_a_given_conversion_folder` | Verde; ejecutado además sobre el corpus real del §2.5 (carpeta de red indicada por el usuario): repite sus cifras; informe en `build/logs/chat_baseline_vd.json` (sin rutas ni texto, comprobado) | Sin consultas etiquetadas: no hay recall de partida real |
 | §17: arnés y conjunto sintético | `evaluation.py`, `chat_corpus.py` | `test_metrics_by_hand`, `test_evaluate_counts_errors_and_unanswerable`, `test_synthetic_corpus_baseline_with_the_current_search` | Verde; recall@10 = 1,0 | El sintético no mide calidad real |
 | §8.4.9: §2.6 con el wheel de `uv.lock` | `tests/integration/test_pdf_coverage_real.py` | Ejecutada en `backend-dev` con el volumen `doc_organize_web_models` | **5/5** (log en `build/logs/chat_pdf_coverage.json`) | OCR explícito en el conversor no alcanzable desde la web |
 | §18: ADR-019, ROADMAP, huecos G53+ | Documentos | `zensical build --strict` | Ver AUDIT_CODE | Contratos de fases 12–13 «propuestos» |
@@ -98,6 +98,8 @@ función SQLite recibe valores enlazados; los documentos excluidos no se cuentan
 ## Veredicto final
 Veredicto: GO_CONDICIONAL
 Pendientes al cierre:
-- Línea base real (script sobre un corpus privado y 30–50 consultas etiquetadas; cifras agregadas en ADR-019 §5).
+- Línea base real **medida** (ADR-019 §5, 2026-12-04). Falta el recall de partida: 30–50 consultas etiquetadas sobre
+  ese corpus (`--queries`) y los `cache.db` del proyecto (`--cache-db`) para los no indexados por estado.
+- Heurística de índices (puntos guía) sin aciertos en el corpus real: rehacer en la fase 12 o con `labels` (G55).
 - `PARIDAD.md`: sin fila (el chat no existía en la web integrada).
 - Migración Alembic: no aplica (`search.db` fuera de Alembic; el esquema 2 se reconstruye solo).

@@ -75,6 +75,21 @@ def test_synthetic_corpus_baseline_with_the_current_search(tmp_path: Path) -> No
     assert report.unanswerable_with_results == 0
 
 
+def test_script_builds_a_local_index_for_a_given_conversion_folder(tmp_path: Path) -> None:
+    conversion = tmp_path / "Conversión"
+    write_corpus(conversion)
+    out = tmp_path / "real.json"
+
+    assert _script().main(["--conversion", str(conversion), "--build-index", "--out", str(out)]) == 0
+
+    report = json.loads(out.read_text(encoding="utf-8"))
+    assert report["corpus"] == "proporcionado"
+    assert report["search"]["indexed"] == 10 and report["search"]["built_by_script_seconds"] >= 0
+    assert "evaluation" not in report["search"]  # sin consultas etiquetadas no hay recall
+    assert not list(conversion.rglob("*.db"))  # el índice nunca se escribe junto a las salidas
+    assert "Activo 9999" not in out.read_text(encoding="utf-8")
+
+
 def test_script_reports_only_aggregates(tmp_path: Path) -> None:
     out = tmp_path / "base.json"
 
@@ -96,6 +111,7 @@ def test_script_reports_only_aggregates(tmp_path: Path) -> None:
     assert report["search"]["schema_version"] == 2 and report["search"]["degraded_no_source"] == 2
     assert report["search"]["evaluation"]["recall"]["@10"] == 1.0
     assert report["trigram"]["measured"] is True
+    assert report["search"]["latency_probe"]["measured"] is True
     # Privacidad: ni texto, ni títulos, ni rutas, ni preguntas del corpus.
     for secret in (WATERMARK, DESCRIPTION, "Licencias", "corpus/", "presupuesto", "PR-SEG-004", "adjuntos", "nas."):
         assert secret not in raw

@@ -301,6 +301,8 @@ def measure_search(
         statuses = _cache_statuses(cache_dbs)
         result["cache_conversion_status"] = statuses
         result["not_indexed_by_conversion"] = sum(n for s, n in statuses.items() if s != "success")
+    if result.get("schema_version") == SCHEMA_VERSION:
+        result["latency_probe"] = latency_probe(index)
     if queries is not None and result.get("schema_version") == SCHEMA_VERSION:
 
         def retrieve(question: str) -> list[str]:
@@ -308,6 +310,49 @@ def measure_search(
 
         result["evaluation"] = evaluate(queries, retrieve).as_dict()
     return result
+
+
+PROBE_TERMS = 60
+
+
+def latency_probe(index: Path, *, terms: int = PROBE_TERMS) -> dict[str, Any]:
+    """Latencia de ``search()`` con términos del propio índice repartidos por frecuencia (raros, medios y comunes, y
+    pares de ellos). Solo devuelve tiempos y recuentos: los términos no salen del proceso."""
+    with closing(sqlite3.connect(f"file:{index.as_posix()}?mode=ro", uri=True)) as conn:
+        conn.execute("CREATE VIRTUAL TABLE temp.vocab USING fts5vocab(main, docs, 'row')")
+        rows = conn.execute("SELECT term, doc FROM vocab WHERE length(term) >= 4 ORDER BY doc").fetchall()
+    if not rows:
+        return {"measured": False}
+    step = max(1, len(rows) // terms)
+    picked = rows[::step][:terms]
+    groups: dict[str, list[str]] = {
+        "rare": [t for t, _ in picked[: len(picked) // 3]],
+        "medium": [t for t, _ in picked[len(picked) // 3 : 2 * len(picked) // 3]],
+        "common": [t for t, _ in picked[2 * len(picked) // 3 :]],
+    }
+    groups["pairs"] = [f"{a} {b}" for a, b in zip(groups["common"], groups["medium"], strict=False)]
+    out: dict[str, Any] = {"measured": True, "vocabulary_terms": len(rows)}
+    for name, queries in groups.items():
+        seconds: list[float] = []
+        totals: list[float] = []
+        too_broad = 0
+        for query in queries:
+            start = time.perf_counter()
+            try:
+                found = search(index, query, limit=10, offset=0)
+            except Exception:  # noqa: BLE001 - SearchTooBroadError u otro: se cuenta
+                too_broad += 1
+                continue
+            seconds.append(time.perf_counter() - start)
+            totals.append(found.total)
+        out[name] = {
+            "queries": len(queries),
+            "too_broad": too_broad,
+            "seconds_p50": round(percentile(seconds, 0.5), 4),
+            "seconds_p95": round(percentile(seconds, 0.95), 4),
+            "matches_p50": percentile(totals, 0.5),
+        }
+    return out
 
 
 def measure_trigram(index: Path, *, sample: int = TRIGRAM_SAMPLE) -> dict[str, Any]:
@@ -402,6 +447,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--conversion", type=Path, help="Carpeta Conversión/ del proyecto")
     parser.add_argument("--synthetic", action="store_true", help="Medir el corpus sintético de los tests")
     parser.add_argument("--search-db", type=Path, help="search.db del proyecto (esquema 2)")
+    parser.add_argument(
+        "--build-index",
+        action="store_true",
+        help="Construir un search.db de esquema 2 temporal y local a partir de --conversion (en lugar de --search-db)",
+    )
     parser.add_argument("--cache-db", type=Path, action="append", default=[], help="cache.db de cada carpeta")
     parser.add_argument("--queries", type=Path, help="Conjunto de consultas (JSON de QuerySet)")
     parser.add_argument("--out", type=Path, default=BACKEND.parent / "build" / "logs" / "chat_baseline.json")
@@ -418,13 +468,24 @@ def main(argv: Sequence[str] | None = None) -> int:
             reindex(index, conversion)
             report = build_report(conversion, index=index, queries=queries or synthetic_queries, corpus="sintético")
         else:
+            index = args.search_db
+            if args.build_index:
+                from app.domain.search.index import reindex
+
+                # Siempre en una carpeta temporal local: nunca SQLite en una ubicación de red (ADR-005).
+                index = Path(tmp) / "search.db"
+                start = time.perf_counter()
+                reindex(index, args.conversion)
+                index_seconds = time.perf_counter() - start
             report = build_report(
                 args.conversion,
-                index=args.search_db,
+                index=index,
                 cache_dbs=args.cache_db,
                 queries=queries,
                 corpus="proporcionado",
             )
+            if args.build_index:
+                report["search"]["built_by_script_seconds"] = round(index_seconds, 2)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     args.out.with_suffix(".md").write_text(summary_markdown(report), encoding="utf-8")

@@ -27,7 +27,8 @@ búsqueda dice que no está preparada.
 - **frontend**: la página de búsqueda muestra esos estados, la marca «Buscado solo en su comienzo», un aviso con los
   documentos truncados y una nota de que las carpetas excluidas no aparecen.
 - **backend**: `scripts/measure_chat_baseline.py`, medición reproducible de los artefactos de conversión y de la
-  búsqueda que solo escribe cifras agregadas; arnés de evaluación de la recuperación
+  búsqueda que solo escribe cifras agregadas (con `--build-index`, un índice temporal local para carpetas sin
+  `search.db`); arnés de evaluación de la recuperación
   (`app/domain/search/evaluation.py`: Recall@k, nDCG@k, MRR, latencias) y corpus sintético de los tests.
 - **backend**: prueba de integración (fuera del CI) que repite la validación de PDF nativos, escaneados y mixtos del
   prompt del chat con Docling y OCR reales; pasa con doc_organize 2.15.2 y Docling 2.142.0.

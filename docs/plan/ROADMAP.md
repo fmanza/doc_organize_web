@@ -246,7 +246,7 @@ Especificación: [PROMPT_CHAT_DOCUMENTAL.md](PROMPT_CHAT_DOCUMENTAL.md) (v1.5, �
 
 | Fase | Nombre | Versión | Requiere de doc_organize |
 |---|---|---|---|
-| 11 | Inspección y línea base — implementada (2026-12-04, 3.8.0); cierre pendiente de la línea base real | 3.8.0 | — (consume 2.15.2) |
+| 11 | Inspección y línea base — implementada y medida (2026-12-04, 3.8.0); falta el recall con consultas etiquetadas | 3.8.0 | — (consume 2.15.2) |
 | 12 | Consulta sin IA | — | Formato de conversión ampliado (G53–G57); si no está publicado, rodeos en la capa y modo degradado de JSON antiguos. OCR por página: 2.15.1 (G51) |
 | 13 | Consulta con IA | — | Tarea `answer` (G63) |
 | 14 | Reutilización y entrega | — | — |
@@ -255,10 +255,10 @@ Especificación: [PROMPT_CHAT_DOCUMENTAL.md](PROMPT_CHAT_DOCUMENTAL.md) (v1.5, �
 ### Fase 11 — Inspección y línea base
 
 > **Implementada el 2026-12-04 (3.8.0)** con doc_organize 2.15.2. Sesión: `.ai/sessions/2026-12-04-chat-fase11/`.
-> Decisión del revisor del PLAN: medir con el corpus sintético. La condición «línea base medida» queda **pendiente**:
-> ejecutar `scripts/measure_chat_baseline.py` sobre un corpus real (con 30–50 consultas etiquetadas) y anotar las
-> cifras en el §5 del ADR-019 antes de planificar la fase 12. El §2.6 se reprodujo con el wheel de `uv.lock`
-> (5/5 casos, `build/logs/chat_pdf_coverage.json`).
+> Línea base medida sobre el corpus real del §2.5 (213 documentos; cifras agregadas y umbrales en el §5 del ADR-019:
+> ventana de 768 tokens, repetido > 30 caracteres × 5, trigram solo en títulos y referencias). El §2.6 se reprodujo con
+> el wheel de `uv.lock` (5/5 casos). **Queda** la calidad de la recuperación de partida: un conjunto de 30–50
+> consultas etiquetadas (`--queries`) antes de planificar la fase 12.
 
 - WD-11.1 Esta sección del ROADMAP con las fases 11–15.
 - WD-11.2 [ADR-019](../adr/ADR-019-chat-documental.md): decisiones, inventario, riesgos, contratos propuestos para las
