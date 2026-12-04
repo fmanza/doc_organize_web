@@ -52,11 +52,21 @@ la fecha de la última actualización y el estado de la conversión:
 El visor muestra ficheros de hasta 20 MB; los más grandes se obtienen con el ZIP del proyecto. Si una salida ya no
 existe (se vació el histórico o se movió el proyecto), vuelve a escanear.
 
+Desde la 3.9.0:
+
+- Al abrir una fuente del [Chat](chat.md), el visor se desplaza a su sección y **resalta la cita**. Si no la encuentra
+  (pasa sobre todo en tablas, que la búsqueda guarda con otro formato), muestra la sección sin resaltar y lo dice.
+- Los párrafos que son **descripciones automáticas de imágenes** (las escribió un modelo al convertir el documento) se
+  marcan como tales: no son contenido del documento.
+- Las imágenes cuyas referencias se escribieron con `\` (conversiones hechas en Windows) también se muestran.
+
 ## Buscar en el contenido
 
-**Buscar en el contenido** encuentra documentos convertidos que contienen **todas** las palabras que escribas, sin
-distinguir mayúsculas ni tildes («reunion» encuentra «Reunión»), y muestra un fragmento con las coincidencias
-resaltadas. Cada palabra cuenta también como principio de palabra: «fact» encuentra «factura».
+**Buscar en el contenido** encuentra documentos convertidos con **alguna** de las palabras que escribas, y los que
+tienen más (y más raras) aparecen antes, sin distinguir mayúsculas ni tildes («reunion» encuentra «Reunión»). Muestra
+un fragmento con las coincidencias resaltadas. Las palabras de 4 letras o más cuentan también como principio de
+palabra: «fact» encuentra «factura». Una frase entre comillas o un código (`ISO-27001`) son obligatorios. Para
+contar o listar documentos, o para guardar las búsquedas, usa el [Chat](chat.md).
 
 La búsqueda se pone al día sola al terminar cada escaneo. Para un proyecto escaneado antes de esta versión, un editor
 pulsa **Actualizar la búsqueda** una vez (es una ejecución; tarda según el número de documentos).
@@ -73,6 +83,11 @@ Desde la 3.8.0:
 - **Estado de la búsqueda**: «no está preparada» (no hay índice o es de una versión anterior: pulsa **Actualizar la
   búsqueda**) y «se está preparando» (una actualización en curso o que no terminó) son distintos de no encontrar nada.
   Al instalar la 3.8.0 la búsqueda se rehace en el siguiente escaneo o con **Actualizar la búsqueda**.
+
+Desde la 3.9.0 la búsqueda es la misma que la del [Chat](chat.md) y busca por pasajes, con el contexto de cada uno
+(sección y páginas), en lugar de documentos enteros. Se rehace en el siguiente escaneo o con **Actualizar la
+búsqueda**; mientras tanto dice que no está preparada. Los documentos convertidos sin JSON (versiones muy antiguas)
+dejan de aparecer hasta reconvertirlos.
 
 ## Exportar
 
