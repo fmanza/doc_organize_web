@@ -77,6 +77,12 @@ export function ContentSearchPage() {
         )}
       </Group>
       {enqueue.isError && <ErrorAlert error={enqueue.error} />}
+      <Text size="sm">
+        {t('documents.contentSearch.chat')}{' '}
+        <Anchor component={Link} to={`/projects/${projectId}/chat`}>
+          {t('nav.chat')}
+        </Anchor>
+      </Text>
       <Group align="flex-end">
         <TextInput
           label={t('documents.contentSearch.words')}

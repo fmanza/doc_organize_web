@@ -478,7 +478,7 @@ describe('Fase 10: menú del proyecto', () => {
     const names = within(group)
       .getAllByRole('link')
       .map((link) => link.textContent);
-    expect(names.slice(1)).toEqual(['Duplicados', 'Escaneo', 'Documentos', 'Contexto']);
+    expect(names.slice(1)).toEqual(['Duplicados', 'Escaneo', 'Documentos', 'Contexto', 'Chat']);
     const buttons = screen.getAllByRole('link').filter((link) => link.closest('nav') === null);
     const order = buttons
       .map((link) => link.textContent)

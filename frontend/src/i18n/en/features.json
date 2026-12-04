@@ -1111,13 +1111,17 @@
       "json": "JSON",
       "downloadMarkdown": "Download Markdown",
       "downloadJson": "Download JSON",
-      "missing": "This output no longer exists: the history may have been cleared or the project moved. Scan again."
+      "missing": "This output no longer exists: the history may have been cleared or the project moved. Scan again.",
+      "generatedImage": "Automatic image description",
+      "quoteFound": "The source quote is highlighted.",
+      "quoteMissing": "The exact quote was not found in the document (common in tables).",
+      "quoteMissingSection": "The exact quote was not found (common in tables): its section is shown without highlighting."
     },
     "contentSearch": {
       "title": "Search the content",
       "back": "Documents",
       "words": "Search",
-      "hint": "Finds converted documents that contain all the words (ignoring case and accents).",
+      "hint": "Finds converted documents with any of the words; those with more come first (ignoring case and accents).",
       "prompt": "Type one or more words.",
       "noIndex": "Search is not ready yet or comes from an earlier version: it is prepared when a scan finishes, or with “Update search”.",
       "building": "Search is being prepared, or its last update did not finish. Try again in a while or use “Update search”.",
@@ -1128,7 +1132,8 @@
       "reindex": "Update search",
       "total_one": "{{formatted}} document.",
       "total_other": "{{formatted}} documents.",
-      "indexedAt": "Search updated on {{date}}."
+      "indexedAt": "Search updated on {{date}}.",
+      "chat": "To search for a phrase or a code, or to count or list documents, use the chat."
     },
     "status": "Status",
     "allStatuses": "All statuses",
@@ -2166,6 +2171,173 @@
       "ok": "OK",
       "warning": "Warning",
       "error": "Error"
+    }
+  },
+  "chat": {
+    "title": "Chat",
+    "noAi": "“Search without AI” mode: no query calls a model. Documents may contain text obtained earlier by OCR or automatic image descriptions.",
+    "conversations": {
+      "title": "Conversations",
+      "new": "New conversation",
+      "search": "Search conversations",
+      "empty": "You have no conversations in this project yet.",
+      "noMatches": "No conversation matches.",
+      "choose": "Choose a conversation or create a new one. Your conversations are private: nobody else in the project sees them.",
+      "missing": "This conversation no longer exists.",
+      "actions": "Actions for “{{title}}”",
+      "rename": "Rename",
+      "name": "Name",
+      "delete": "Delete conversation",
+      "deleteConfirm": "“{{title}}” will be deleted with all its results. This cannot be undone."
+    },
+    "composer": {
+      "title": "New query",
+      "operation": "Operation",
+      "text": "What to search for",
+      "textHint": "Words, a phrase in quotes or a code (e.g. ISO-27001).",
+      "mode": "Search type",
+      "includeHidden": "Include indexes and repeated text (watermarks, headers)",
+      "groupBy": "Count by",
+      "listFilter": "What to list"
+    },
+    "operation": {
+      "search": "Search",
+      "count": "Count",
+      "list": "List"
+    },
+    "mode": {
+      "auto": "Automatic",
+      "words": "Words",
+      "phrase": "Exact phrase",
+      "code": "Code or reference"
+    },
+    "groupBy": {
+      "domain": "Domain",
+      "material_type": "Material type",
+      "folder": "Folder",
+      "classification": "Classification status",
+      "version": "Version"
+    },
+    "listFilter": {
+      "all": "All documents",
+      "domain": "Documents in a domain",
+      "material_type": "Documents of a type",
+      "unclassified": "Unclassified documents"
+    },
+    "scope": {
+      "title": "Scope",
+      "corpus": "Documents",
+      "context": "Organized context",
+      "all": "All converted",
+      "allHint": "Includes converted documents that are not in the organized context.",
+      "versions": "Versions",
+      "current": "Current",
+      "historical": "Current and historical",
+      "folders": "Folders",
+      "domains": "Domains",
+      "materialTypes": "Material types",
+      "axes": "Tags",
+      "any": "All",
+      "filters_one": "{{count}} filter",
+      "filters_other": "{{count}} filters",
+      "changed": "The scope changed from the previous query",
+      "noContext": "This project has no organized context yet: to search, choose “All converted”. Counts and lists need the context."
+    },
+    "index": {
+      "missing": "Search for this project is not ready yet.",
+      "update": "Prepare it in “Search the content”",
+      "updating": "Search is being updated: results may not include the latest changes."
+    },
+    "status": {
+      "running": "Querying…",
+      "error": "The query could not be completed."
+    },
+    "turn": {
+      "label": "Query {{seq}}",
+      "empty": "Make the first query with the form below.",
+      "restricted": "This result depended on documents you can no longer see (exclusion or permissions). Run the query again.",
+      "error": "This query did not complete."
+    },
+    "search": {
+      "none": "No matches in this scope.",
+      "noneMeaning": "This does not mean it does not exist in the organization: it may be in documents outside the scope, not converted or worded differently.",
+      "suggestions": "You can try to:",
+      "total_one": "{{documents}} document with matches ({{passages}} passages).",
+      "total_other": "{{documents}} documents with matches ({{passages}} passages).",
+      "shown": "The {{shown}} most relevant passages are shown.",
+      "indexedAt": "Search updated on {{date}}."
+    },
+    "suggestions": {
+      "use_words": "Search by words instead of the exact phrase",
+      "fewer_words": "Use fewer words",
+      "remove_filters": "Remove scope filters",
+      "all_versions": "Include historical versions",
+      "all_converted": "Search in “All converted”"
+    },
+    "sources": {
+      "title": "Sources",
+      "label": "Source {{label}}",
+      "pages_one": "page {{pages}}",
+      "pages_other": "pages {{pages}}",
+      "changed": "The document changed since this query",
+      "unavailable": "No longer available",
+      "kind": {
+        "table": "Table",
+        "generated": "Automatic image description",
+        "index": "Index",
+        "repeated": "Repeated text"
+      }
+    },
+    "count": {
+      "total_one": "Exact total: {{formatted}} document.",
+      "total_other": "Exact total: {{formatted}} documents.",
+      "documents": "Documents",
+      "noValue": "No value",
+      "moreGroups": "Showing {{shown}} of {{total}} groups.",
+      "state": {
+        "classified": "Classified",
+        "below_threshold": "Below threshold",
+        "unclassified": "Unclassified",
+        "current": "Current",
+        "superseded": "Superseded",
+        "no_group": "No versions"
+      }
+    },
+    "list": {
+      "total_one": "{{formatted}} document in total.",
+      "total_other": "{{formatted}} documents in total.",
+      "page": "Page {{page}} of {{pages}}.",
+      "title": "Title",
+      "path": "Path",
+      "material": "Type",
+      "version": "Version"
+    },
+    "coverage": {
+      "partial": "Partial coverage",
+      "excluded_one": "{{formatted}} document excluded from the project was not queried.",
+      "excluded_other": "{{formatted}} documents excluded from the project were not queried.",
+      "superseded_hidden_one": "{{formatted}} superseded version is left out (choose “Current and historical” to include it).",
+      "superseded_hidden_other": "{{formatted}} superseded versions are left out (choose “Current and historical” to include them).",
+      "truncated_one": "{{formatted}} document is so long that only its beginning was searched.",
+      "truncated_other": "{{formatted}} documents are so long that only their beginning was searched.",
+      "unknown_coverage": "For some documents it is unknown whether the conversion captured every page.",
+      "updating": "Search is being updated.",
+      "notIndexed": {
+        "empty_one": "{{formatted}} converted document has no text.",
+        "empty_other": "{{formatted}} converted documents have no text.",
+        "visual_one": "{{formatted}} document has only images.",
+        "visual_other": "{{formatted}} documents have only images.",
+        "unreadable_one": "{{formatted}} document has an unreadable conversion.",
+        "unreadable_other": "{{formatted}} documents have an unreadable conversion.",
+        "no_json_one": "{{formatted}} document has no conversion JSON (scan again).",
+        "no_json_other": "{{formatted}} documents have no conversion JSON (scan again).",
+        "conversion_error_one": "{{formatted}} document failed to convert.",
+        "conversion_error_other": "{{formatted}} documents failed to convert.",
+        "too_large_one": "{{formatted}} document is too large for search.",
+        "too_large_other": "{{formatted}} documents are too large for search.",
+        "not_converted_one": "{{formatted}} context document is not converted yet.",
+        "not_converted_other": "{{formatted}} context documents are not converted yet."
+      }
     }
   }
 }

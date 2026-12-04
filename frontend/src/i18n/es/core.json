@@ -83,7 +83,8 @@
     "expand": "Desplegar el menú",
     "help": "Ayuda",
     "helpNewTab": "Ayuda (se abre en una pestaña nueva)",
-    "diagnostics": "Diagnóstico"
+    "diagnostics": "Diagnóstico",
+    "chat": "Chat"
   },
   "auth": {
     "loginIntro": "Inicia sesión con tu usuario.",
@@ -287,7 +288,13 @@
       "write_locked": "Hay otra operación de escritura en curso",
       "last_admin": "Debe quedar al menos un administrador activo",
       "user_has_dependencies": "No se puede borrar el usuario",
-      "exclusions_changed": "Las exclusiones cambiaron después del análisis"
+      "exclusions_changed": "Las exclusiones cambiaron después del análisis",
+      "chat_disabled": "Chat desactivado",
+      "chat_scope_empty": "Ámbito sin documentos",
+      "chat_index_unavailable": "Búsqueda no preparada",
+      "conversation_not_found": "Conversación no encontrada",
+      "turn_not_found": "Consulta no encontrada",
+      "chat_text_required": "Falta el texto de la búsqueda"
     },
     "http": {
       "400": "Petición no válida",
