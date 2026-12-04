@@ -5,6 +5,11 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.7.3] - 2026-12-04
+
+OCR de los PDF mixtos y revisor con nombres de fichero de macOS, con doc_organize 2.15.2 (incluye la 2.15.1). Sin
+migraciones ni cambios en el contrato; se actualiza desde la 3.7.2 cambiando la imagen.
+
 ### Fixed
 
 - **backend**: doc_organize 2.15.1. Los PDF mixtos (páginas nativas y escaneadas) pasan por OCR: antes la conversión

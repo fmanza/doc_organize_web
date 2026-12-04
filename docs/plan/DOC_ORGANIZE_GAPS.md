@@ -3,8 +3,7 @@
 Contrato: **no se parchea doc_organize desde la web**; cada hueco tiene un rodeo en
 `backend/app/integrations/doc_organize/` hasta que la librería lo resuelva (tareas `L-*` de `TAREAS_DOC_ORGANIZE.md`).
 
-**Estado (2026-12-04)**: `develop` consume **doc_organize 2.15.2**, la última release publicada (la web 3.7.2 salió con la
-2.15.0). Quedan **dos
+**Estado (2026-12-04)**: la web 3.7.3 consume **doc_organize 2.15.2**, la última release publicada. Quedan **dos
 huecos abiertos: G47 y G49**; G50 se descartó tras medirlo. La 3.0 retira los últimos rodeos de huecos ya resueltos
 (G23 y G30). El historial de versiones fijadas desde la 0.9.3 está en la columna «Resuelto en» de la tabla
 «Resueltos» y en el `CHANGELOG.md`.
