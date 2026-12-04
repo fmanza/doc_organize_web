@@ -98,8 +98,8 @@ def test_templates_manifest_and_site_paths_never_load_docling(tmp_path: Path) ->
         [
             "import sys, pathlib",
             "from app.integrations.doc_organize import context",
-            "context.builtin_templates(); context.builtin_template_markdown('calidad')",
-            "context.parse_template(context.builtin_template_markdown('calidad') or '')",
+            "context.builtin_templates(); context.builtin_template_markdown('calidad-iso9001'); context.builtin_template_aliases()",
+            "context.parse_template(context.builtin_template_markdown('calidad-iso9001') or '')",
             "context.check_folder_name('organizado')",
             f"root = pathlib.Path({str(tmp_path)!r})",
             "context.manifest_file(root); context.site_dir(root)",

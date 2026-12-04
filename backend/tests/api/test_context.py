@@ -100,14 +100,26 @@ def _seed_context(db: Session, project_id: int, *, site_built: bool = True) -> N
 def test_builtin_templates_are_listed_and_read_only(admin_client: TestClient) -> None:
     items = admin_client.get("/api/v1/taxonomy-templates").json()["items"]
     builtin = {i["name"] for i in items if i["builtin"]}
-    assert {"calidad", "sgi-integrado", "sgi-iso27001"} <= builtin
+    assert {"calidad-iso9001", "sgi-integrado", "sgi-iso27001"} <= builtin
 
-    detail = admin_client.get("/api/v1/taxonomy-templates/calidad").json()
+    url = "/api/v1/taxonomy-templates/calidad-iso9001"
+    detail = admin_client.get(url).json()
     assert detail["markdown"].startswith("---\n") and detail["domains"] and detail["material_types"]
-    assert admin_client.put("/api/v1/taxonomy-templates/calidad", json={"markdown": TEMPLATE}).json()["code"] == (
-        "template_builtin"
-    )
-    assert admin_client.delete("/api/v1/taxonomy-templates/calidad").json()["code"] == "template_builtin"
+    assert admin_client.put(url, json={"markdown": TEMPLATE}).json()["code"] == "template_builtin"
+    assert admin_client.delete(url).json()["code"] == "template_builtin"
+
+
+def test_old_builtin_name_still_opens_its_replacement(admin_client: TestClient) -> None:
+    """``calidad`` pasó a ``calidad-iso9001`` (doc_organize 2.14.0): no se lista, pero los proyectos que lo guardaron
+    siguen abriéndola, y no se puede usar para una personalizada."""
+    names = {i["name"] for i in admin_client.get("/api/v1/taxonomy-templates").json()["items"]}
+    assert "calidad" not in names
+
+    old = admin_client.get("/api/v1/taxonomy-templates/calidad").json()
+    new = admin_client.get("/api/v1/taxonomy-templates/calidad-iso9001").json()
+    assert old["builtin"] and old["markdown"] == new["markdown"]
+    put = admin_client.put("/api/v1/taxonomy-templates/calidad", json={"markdown": TEMPLATE}).json()
+    assert put["code"] == "template_builtin"
 
 
 def test_admin_creates_updates_and_deletes_custom_templates(admin_client: TestClient, db: Session) -> None:

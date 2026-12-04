@@ -3,7 +3,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { ADMIN_PASSWORD, ADMIN_USER, createProject, login } from './helpers';
 
 // Fase 7 con el worker de compose: escanear /mnt/e2e/proyectos/2024 (documentos sintéticos del CI) → construir el
-// contexto con la plantilla incluida «calidad» → abrir el sitio Zensical aislado → borrar el contexto en dos pasos.
+// contexto con la plantilla incluida «calidad-iso9001» → abrir el sitio Zensical aislado → borrar el contexto en dos pasos.
 test.skip(!ADMIN_USER || !ADMIN_PASSWORD, 'Define DOW_E2E_ADMIN_USER y DOW_E2E_ADMIN_PASSWORD');
 
 function resultValue(page: Page, label: string) {
@@ -27,7 +27,7 @@ test('contexto: construir con plantilla, ver el sitio aislado y borrar', async (
   await expect(page.getByText('El proyecto aún no tiene contexto.')).toBeVisible();
   await page.getByText('Plantilla', { exact: true }).first().click();
   await page.getByRole('combobox', { name: 'Plantilla' }).click();
-  await page.getByRole('option', { name: /\(calidad\)$/ }).click();
+  await page.getByRole('option', { name: /\(calidad-iso9001\)$/ }).click();
   // Paso 1 Taxonomía → paso 2 Construir.
   await page.getByRole('link', { name: 'Siguiente: Construir' }).click();
   await page.getByRole('button', { name: 'Construir' }).click();

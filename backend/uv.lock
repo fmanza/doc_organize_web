@@ -511,8 +511,8 @@ wheels = [
 
 [[package]]
 name = "doc-organize"
-version = "2.13.0"
-source = { url = "https://github.com/fmanza/doc_organize/releases/download/v2.13.0/doc_organize-2.13.0-py3-none-any.whl" }
+version = "2.14.0"
+source = { url = "https://github.com/fmanza/doc_organize/releases/download/v2.14.0/doc_organize-2.14.0-py3-none-any.whl" }
 dependencies = [
     { name = "aiofiles" },
     { name = "aiosqlite" },
@@ -529,7 +529,7 @@ dependencies = [
     { name = "tzdata" },
 ]
 wheels = [
-    { url = "https://github.com/fmanza/doc_organize/releases/download/v2.13.0/doc_organize-2.13.0-py3-none-any.whl", hash = "sha256:2f3a2d1a66914feea7e0ea12a0a891abe5f64d113aa76274f58538a74f236207" },
+    { url = "https://github.com/fmanza/doc_organize/releases/download/v2.14.0/doc_organize-2.14.0-py3-none-any.whl", hash = "sha256:f6b274b1cc06aa1084df47b4e2e7a4c4b33bdf0aa13dc866b21ddca53cf82721" },
 ]
 
 [package.optional-dependencies]
@@ -646,7 +646,7 @@ gpu = [
 requires-dist = [
     { name = "alembic", specifier = ">=1.16" },
     { name = "cryptography", specifier = ">=50.0.2" },
-    { name = "doc-organize", extras = ["ai", "context", "export", "site"], url = "https://github.com/fmanza/doc_organize/releases/download/v2.13.0/doc_organize-2.13.0-py3-none-any.whl" },
+    { name = "doc-organize", extras = ["ai", "context", "export", "site"], url = "https://github.com/fmanza/doc_organize/releases/download/v2.14.0/doc_organize-2.14.0-py3-none-any.whl" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "pillow", specifier = ">=13.0.0" },
     { name = "pwdlib", extras = ["argon2"], specifier = ">=0.3" },
@@ -657,7 +657,7 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
-av = [{ name = "doc-organize", extras = ["av"], url = "https://github.com/fmanza/doc_organize/releases/download/v2.13.0/doc_organize-2.13.0-py3-none-any.whl" }]
+av = [{ name = "doc-organize", extras = ["av"], url = "https://github.com/fmanza/doc_organize/releases/download/v2.14.0/doc_organize-2.14.0-py3-none-any.whl" }]
 cpu = [
     { name = "torch", specifier = ">=2.2.2,<3", index = "https://download.pytorch.org/whl/cpu", conflict = { package = "doc-organize-web", group = "cpu" } },
     { name = "torchvision", specifier = ">=0.17,<1", index = "https://download.pytorch.org/whl/cpu", conflict = { package = "doc-organize-web", group = "cpu" } },
@@ -672,7 +672,7 @@ dev = [
 ]
 docs = [{ name = "zensical", specifier = ">=0.1.1" }]
 gpu = [
-    { name = "doc-organize", extras = ["ocr-gpu"], url = "https://github.com/fmanza/doc_organize/releases/download/v2.13.0/doc_organize-2.13.0-py3-none-any.whl" },
+    { name = "doc-organize", extras = ["ocr-gpu"], url = "https://github.com/fmanza/doc_organize/releases/download/v2.14.0/doc_organize-2.14.0-py3-none-any.whl" },
     { name = "torch", specifier = ">=2.2.2,<3", index = "https://download.pytorch.org/whl/cu130", conflict = { package = "doc-organize-web", group = "gpu" } },
     { name = "torchvision", specifier = ">=0.17,<1", index = "https://download.pytorch.org/whl/cu130", conflict = { package = "doc-organize-web", group = "gpu" } },
 ]

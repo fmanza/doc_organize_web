@@ -507,6 +507,14 @@ def builtin_templates() -> dict[str, TemplateInfo]:
     return {summary.name: _info(load_builtin_template(summary.name)) for summary in list_builtin_templates()}
 
 
+def builtin_template_aliases() -> dict[str, str]:
+    """Nombres antiguos de plantillas incluidas y el nombre que los sustituye (``DEPRECATED_BUILTIN_ALIASES``, 2.14.0:
+    ``calidad`` → ``calidad-iso9001``). ``load_builtin_template`` los resuelve; ``list_builtin_templates`` no los lista."""
+    from doc_organize.context.taxonomy_templates import DEPRECATED_BUILTIN_ALIASES
+
+    return dict(DEPRECATED_BUILTIN_ALIASES)
+
+
 def builtin_template_markdown(name: str) -> str | None:
     """Markdown de la plantilla incluida ``name`` (``render_taxonomy_template``: solo el front matter), o ``None``."""
     from doc_organize import TaxonomyTemplateError, load_builtin_template, render_taxonomy_template
