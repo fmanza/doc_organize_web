@@ -32,6 +32,39 @@ rutas con `/` del contenedor, y el backend solo se despliega en Linux. Para ejec
 `backend-dev` de arriba; el CI (Linux) los ejecuta siempre. Un test nuevo que compare rutas del contenedor lleva
 `@pytest.mark.posix_paths`.
 
+### Línea base del chat documental
+
+`scripts/measure_chat_baseline.py` mide los artefactos de conversión y la búsqueda de un proyecto (fase 11 del chat,
+[ADR-019](../adr/ADR-019-chat-documental.md)). Solo escribe **cifras agregadas** (JSON y resumen Markdown), nunca
+texto, títulos ni rutas de los documentos, así que el informe se puede adjuntar a un PR:
+
+```bash
+uv run --frozen python scripts/measure_chat_baseline.py --synthetic        # corpus sintético de los tests
+uv run --frozen python scripts/measure_chat_baseline.py --conversion /ruta/salidas/Conversión \
+  --search-db /ruta/estado/search.db --cache-db /ruta/estado/<carpeta>/cache.db \
+  --queries consultas.json --out ../build/logs/chat_baseline.json
+uv run --frozen python scripts/measure_chat_baseline.py --conversion "//nas.example.internal/salidas/Conversión" \
+  --build-index --out ../build/logs/chat_baseline.json                    # sin search.db: índice temporal local
+```
+
+Con `--build-index` el script construye un `search.db` de esquema 2 en una carpeta temporal local (nunca junto a las
+salidas, que pueden estar en red) y mide además la latencia con términos del propio vocabulario, sin escribirlos.
+
+`consultas.json` es un `QuerySet` (`app/domain/search/evaluation.py`): `{"version": 1, "queries": [{"id", "question",
+"expected_sources": [".md relativos a Conversión/"], "answerable", "language", "split", "tags"}]}`. Guárdalo fuera
+del repositorio si sale de documentos reales.
+
+La prueba del §2.6 (PDF nativo, escaneado y mixto con Docling y OCR reales) va fuera del CI y necesita los modelos;
+con el volumen `models` de compose:
+
+```bash
+docker run --rm -v "$PWD/backend:/src/backend" -v "$PWD/build:/src/build" -v doc_organize_web_models:/models:ro \
+  -e DOW_MODELS_DIR=/models doc_organize_web:backend-dev \
+  uv run --frozen pytest -m integration tests/integration/test_pdf_coverage_real.py
+```
+
+Deja las versiones y lo encontrado por caso en `build/logs/chat_pdf_coverage.json`.
+
 Para levantar la API en local (puerto 8000, el que usa el proxy de Vite):
 
 ```bash

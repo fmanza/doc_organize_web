@@ -1,6 +1,7 @@
 import {
   Alert,
   Anchor,
+  Badge,
   Button,
   Card,
   Center,
@@ -121,14 +122,25 @@ export function ContentSearchPage() {
         <Center>
           <Loader aria-label={t('common.loading')} />
         </Center>
-      ) : data.indexed_at === null ? (
+      ) : data.index_status === 'missing' || data.indexed_at === null ? (
         <Alert color="gray">{t('documents.contentSearch.noIndex')}</Alert>
+      ) : data.index_status === 'building' ? (
+        <Alert color="blue">{t('documents.contentSearch.building')}</Alert>
       ) : (
         <>
           <Text size="sm" c="dimmed" role="status">
             {t('documents.contentSearch.total', { count: data.total, formatted: formatCount(data.total) })}{' '}
-            {t('documents.contentSearch.indexedAt', { date: formatDateTime(data.indexed_at) })}
+            {t('documents.contentSearch.indexedAt', { date: formatDateTime(data.indexed_at) })}{' '}
+            {t('documents.contentSearch.excludedHidden')}
           </Text>
+          {data.truncated_total > 0 && (
+            <Alert color="yellow">
+              {t('documents.contentSearch.truncatedTotal', {
+                count: data.truncated_total,
+                formatted: formatCount(data.truncated_total),
+              })}
+            </Alert>
+          )}
           {data.items.map((hit) => (
             <Card withBorder key={hit.output_path} padding="sm">
               <Anchor
@@ -141,6 +153,11 @@ export function ContentSearchPage() {
               <Text size="xs" c="dimmed" ff="monospace" style={{ wordBreak: 'break-all' }}>
                 {hit.output_path}
               </Text>
+              {hit.truncated && (
+                <Badge color="yellow" variant="light" mt={4}>
+                  {t('documents.contentSearch.truncated')}
+                </Badge>
+              )}
               <Text size="sm" mt={4}>
                 {snippetParts(hit.snippet).map((part, index) =>
                   part.match ? <Mark key={index}>{part.text}</Mark> : <span key={index}>{part.text}</span>,

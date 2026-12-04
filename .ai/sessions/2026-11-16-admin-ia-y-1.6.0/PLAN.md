@@ -37,7 +37,7 @@ esa lectura a los sin clasificar (G42, fase L5 de la librería).
   decisión según el umbral. Sale con 2 si se supera el umbral.
 - Resultado en `docs/plan/MEDICION_CONTEXTO_RED.md`.
 
-**Recurso disponible** (2026-11-16): solo `\\NAS_CASA\tmp\VD\_documentación\Calidad\Calidad - General` (SMB, cliente
+**Recurso disponible** (2026-11-16): solo un recurso SMB real (aquí, con nombre ficticio, `//nas.example.internal/documentos/calidad`; cliente
 Windows 11; 3096 ficheros, 2613 PDF/Office, 4,2 GB). No hay NFS ni un worker Linux en Docker contra ese recurso: la
 medición vale para SMB desde Windows; NFS y el cliente CIFS de Linux quedan **sin medir** y se documenta así.
 

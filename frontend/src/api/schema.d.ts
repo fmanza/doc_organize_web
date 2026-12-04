@@ -1359,7 +1359,8 @@ export interface paths {
         };
         /**
          * Buscar en el contenido
-         * @description Documentos convertidos que contienen todas las palabras, los más relevantes primero.
+         * @description Documentos convertidos que contienen todas las palabras, los más relevantes primero. Lo que cae en una carpeta
+         *     excluida del proyecto no aparece ni cuenta (ADR-017, 3.8.0).
          */
         get: operations["search_content_api_v1_projects__project_id__search_get"];
         put?: never;
@@ -7024,6 +7025,12 @@ export interface components {
             snippet: string;
             /** Title */
             title: string;
+            /**
+             * Truncated
+             * @description El documento es más largo que lo indexado: lo del final no se encuentra (3.8.0)
+             * @default false
+             */
+            truncated: boolean;
         };
         /**
          * SearchIndexParams
@@ -7120,14 +7127,28 @@ export interface components {
         /**
          * SearchPage
          * @description Resultados de la búsqueda de texto completo; ``indexed_at`` es ``None`` si aún no hay índice.
+         *
+         *     Las carpetas excluidas del proyecto (ADR-017) no aparecen ni cuentan (3.8.0).
          */
         SearchPage: {
+            /**
+             * Index Status
+             * @description ready: se puede buscar; missing: no hay índice o es de una versión anterior (hay que actualizarlo); building: se está creando o la última actualización no terminó (3.8.0)
+             * @enum {string}
+             */
+            index_status: "ready" | "missing" | "building";
             /** Indexed At */
             indexed_at: string | null;
             /** Items */
             items: components["schemas"]["SearchHitOut"][];
             /** Total */
             total: number;
+            /**
+             * Truncated Total
+             * @description Documentos visibles indexados solo en parte, con o sin coincidencias (3.8.0)
+             * @default 0
+             */
+            truncated_total: number;
         };
         /**
          * SemanticResult

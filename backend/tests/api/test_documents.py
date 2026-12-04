@@ -7,9 +7,11 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import sqlite3
 import sys
 import time
 from collections.abc import Callable
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -417,8 +419,9 @@ def test_search_finds_words_in_the_converted_markdown(
     in_2024 = user_client.get(base, params={"q": "luz", "folder": "2024"}).json()
     syntax = user_client.get(base, params={"q": 'luz OR "portal NEAR( title:*'})
 
-    assert before == {"items": [], "total": 0, "indexed_at": None}
-    assert both["total"] == 2 and both["indexed_at"] is not None
+    assert before == {"items": [], "total": 0, "indexed_at": None, "index_status": "missing", "truncated_total": 0}
+    assert both["total"] == 2 and both["indexed_at"] is not None and both["index_status"] == "ready"
+    assert both["items"][0]["truncated"] is False
     assert {h["output_path"] for h in both["items"]} == {"2024/factura.md", "2025/acta.md"}
     assert "\u0002luz\u0003" in both["items"][0]["snippet"]
     assert [h["title"] for h in accents["items"]] == ["Acta"]
@@ -426,6 +429,80 @@ def test_search_finds_words_in_the_converted_markdown(
     assert syntax.status_code == 200
     assert user_client.get(base, params={"q": "luz", "folder": "otra"}).json()["code"] == "folder_not_saved"
     assert user_client.get(base, params={"q": ""}).status_code == 422
+
+
+def _write_output(root: Path, rel: str, text: str, source_path: str | None = None) -> None:
+    markdown = root / rel
+    markdown.parent.mkdir(parents=True, exist_ok=True)
+    markdown.write_text(text, encoding="utf-8")
+    if source_path is not None:
+        payload = {"source_path": source_path, "title": markdown.stem, "chunks": []}
+        markdown.with_suffix(".json").write_text(json.dumps(payload), encoding="utf-8")
+
+
+def test_search_applies_the_effective_exclusion(
+    user_client: TestClient, project: dict[str, object], migrated: Settings, project_locations: dict[str, Location]
+) -> None:
+    """Chat fase 11 (ADR-017): lo excluido no aparece, no cuenta y no suma truncados, aunque siga en el índice."""
+    root = conversion(migrated)
+    _write_output(root, "2024/privado/nomina.md", "# Nómina\n\nluz", source_path="privado/nomina.pdf")
+    _write_output(root, "2024/temporal.md", "# Temporal\n\nluz", source_path="temporal.tmp")
+    _write_output(root, "2024/viejo.md", "# Viejo\n\nluz", source_path="/srv/abs/viejo.pdf")  # JSON antiguo
+    _write_output(root, "2025/acta.md", "# Acta\n\nluz", source_path="acta.docx")
+    source = Path(project_locations["source"].container_path)
+    (source / "2024" / "privado").mkdir(parents=True, exist_ok=True)
+    reindex(search_db(state_dir(migrated, int(project["id"]))), root)  # type: ignore[arg-type]
+    base = f"/api/v1/projects/{project['id']}"
+
+    before = user_client.get(f"{base}/search", params={"q": "luz"}).json()
+    saved = user_client.put(
+        f"{base}/exclusions",
+        json={"excluded": ["2024/privado"], "ignore_patterns": ["*.tmp"], "exclude_system_folders": False},
+    )
+    after = user_client.get(f"{base}/search", params={"q": "luz"}).json()
+
+    assert before["total"] == 4
+    assert saved.status_code == 200, saved.text
+    assert after["total"] == 2
+    assert {h["output_path"] for h in after["items"]} == {"2024/viejo.md", "2025/acta.md"}
+
+
+def test_search_tells_missing_building_and_truncated_apart(
+    user_client: TestClient, project: dict[str, object], migrated: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.domain.search import index as search_index
+
+    root = conversion(migrated)
+    _write_output(root, "2024/largo.md", "# Largo\n\nluz " + "x" * 50)
+    _write_output(root, "2024/corto.md", "# Corto\n\nluz")
+    db_path = search_db(state_dir(migrated, int(project["id"])))  # type: ignore[arg-type]
+    base = f"/api/v1/projects/{project['id']}/search"
+    monkeypatch.setattr(search_index, "MAX_INDEXED_CHARS", 20)
+
+    reindex(db_path, root)
+    ready = user_client.get(base, params={"q": "luz"}).json()
+    with closing(sqlite3.connect(db_path)) as conn:
+        conn.execute("UPDATE meta SET value = '0' WHERE key = 'complete'")
+        conn.commit()
+    building = user_client.get(base, params={"q": "luz"}).json()
+    with closing(sqlite3.connect(db_path)) as conn:
+        conn.execute("PRAGMA user_version=1")
+        conn.commit()
+    old_schema = user_client.get(base, params={"q": "luz"}).json()
+
+    assert ready["index_status"] == "ready" and ready["truncated_total"] == 1
+    assert {h["output_path"]: h["truncated"] for h in ready["items"]} == {"2024/largo.md": True, "2024/corto.md": False}
+    assert building["index_status"] == "building" and building["items"] == []
+    assert old_schema["index_status"] == "missing" and old_schema["items"] == []
+
+
+def test_search_of_another_project_is_404(
+    user_client: TestClient, project: dict[str, object], make_user: Callable[..., User]
+) -> None:
+    make_user("ajena")
+    other = login_as(user_client, "ajena")
+
+    assert other.get(f"/api/v1/projects/{project['id']}/search", params={"q": "luz"}).status_code == 404
 
 
 # --- exportaciones como runs -------------------------------------------------------------------------------------
