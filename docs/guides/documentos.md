@@ -71,7 +71,7 @@ workspace y se borra según la retención de ejecuciones.
 |---|---|
 | **Calcular tamaño del ZIP** | Cuántos ficheros y cuánto ocuparía el ZIP, sin crearlo |
 | **Exportar ZIP** | Todo `Conversión/` (Markdown, JSON e imágenes de todas las carpetas) y `cache_export.json` con el estado de cada documento |
-| **Excel de la caché** | Una fila por documento: ruta, hash, estado y errores |
+| **Excel de la caché** | Una fila por documento: ruta, hash, estado y última actualización y, desde la 3.7.2, tamaño, tipo, fecha de creación, permisos y propietario (este, solo si el proyecto lo guarda y quien exporta es propietario del proyecto o administrador; en los demás casos, vacío) |
 | **Excel de errores** | Hoja «Estado actual» (documentos que fallan ahora) e «Histórico» (los errores de cada escaneo) |
 | **Excel del historial del contexto** (1.5.0) | Hoja «Construcciones» (una fila por construcción del contexto) y «Cambios» (documentos que entraron, salieron o cambiaron de dominio). Ver [Historial](contexto.md#historial) |
 | **Excel del contexto** (2.0) | Hoja «Documentos» (una fila por documento con su dominio, tipo de material, quién lo clasificó y su confianza, y una columna por cada eje que solo etiqueta; los sin clasificar al final, con el motivo) y «Ejes» (cada valor del catálogo y cuántos documentos lo tienen). Rutas relativas a la carpeta de origen. Ver [Contexto](contexto.md) |

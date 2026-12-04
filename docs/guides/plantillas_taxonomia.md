@@ -88,6 +88,10 @@ ISO/IEC 33000, sin quitar ninguno de antes. En la misma colección, con la IA, e
 dominio de 0,45 a 0,91 (60 documentos). `sgi-integrado` añade los marcos ISO/IEC 27002, ISO 45001, ISO/IEC 42001 y RIA;
 ampliar también sus dominios empeoraba la IA, así que no se hizo.
 
+Desde doc_organize 2.15.0, `ia-iso42001` reconoce mejor las evaluaciones de impacto (algorítmico, ético) y las fichas
+técnicas: por reglas, Evaluación de Impacto pasa de ningún documento a 4 y Ficha del Sistema o Modelo de 3 a 26 en la
+colección de 91 documentos de IA; con la IA, el dominio acertado pasó de 26 a 28 de 44 y el tipo sigue en todos.
+
 !!! note "Cambio de nombre: `calidad` → `calidad-iso9001`"
 
     Ya no aparece `calidad` en las listas, pero un proyecto que la usaba sigue funcionando: ese nombre abre

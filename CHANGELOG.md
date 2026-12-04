@@ -5,6 +5,13 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+### Changed
+
+- **backend**: doc_organize 2.15.0. El Excel de la caché añade tamaño, tipo, fecha de creación, permisos y propietario de
+  cada fichero; el propietario, igual que en el ZIP, solo si el proyecto lo guarda y quien exporta es owner del proyecto
+  o administrador. La plantilla `ia-iso42001` reconoce mejor las evaluaciones de impacto y las fichas técnicas (mismos
+  valores: las decisiones se mantienen).
+
 ## [3.7.1] - 2026-12-04
 
 Plantilla `calidad` renombrada a `calidad-iso9001` y ampliada, con doc_organize 2.14.0, y corrección de privacidad en

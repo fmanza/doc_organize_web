@@ -119,8 +119,9 @@ def test_zip_snapshot_carries_the_file_owner_only_for_project_owners(
     exporter: str,
     expected: str | None,
 ) -> None:
-    """El propietario de cada fichero es un dato personal (3.7.1): ``cache_export.json`` solo lo lleva si el proyecto
-    lo guarda y quien lanzó la exportación es owner del proyecto, como en la lista de documentos."""
+    """El propietario de cada fichero es un dato personal (3.7.1): ``cache_export.json`` y, desde doc_organize 2.15.0,
+    el Excel de la caché solo lo llevan si el proyecto lo guarda y quien lanzó la exportación es owner del proyecto,
+    como en la lista de documentos."""
     with ctx.session_factory() as session:
         stored = session.get(Project, project.id)
         assert stored is not None
@@ -141,6 +142,13 @@ def test_zip_snapshot_carries_the_file_owner_only_for_project_owners(
     with zipfile.ZipFile(ctx.workdir / EXPORT_ZIP) as archive:
         entries = json.loads(archive.read("cache_export.json"))["entries"]
     assert [e["owner_name"] for e in entries if e["file_path"].endswith("acta.txt")] == [expected]
+
+    export.run_xlsx(ctx, ExportXlsxParams(kind="cache"), project)
+
+    sheet = load_workbook(ctx.workdir / "export" / "Proyecto_A-cache.xlsx", read_only=True).worksheets[0]
+    rows = list(sheet.iter_rows(values_only=True))
+    owner = rows[0].index("Propietario")
+    assert [row[owner] for row in rows[1:] if str(row[2]).endswith("acta.txt")] == [expected]
 
 
 def test_zip_preview_writes_nothing(ctx: JobContext, project: Project, db: Session) -> None:
