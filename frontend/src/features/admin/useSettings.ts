@@ -16,7 +16,7 @@ export function useAdminSettings() {
 export function useUpdateSettings() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (values: Record<string, number | null>) =>
+    mutationFn: async (values: Record<string, number | boolean | null>) =>
       unwrap(await api.PATCH('/api/v1/admin/settings', { body: { values } })),
     onSuccess: (data) => queryClient.setQueryData(['admin', 'settings'], data),
   });

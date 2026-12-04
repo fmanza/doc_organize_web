@@ -43,14 +43,17 @@ ADMIN_KEYS: Final[tuple[str, ...]] = (
     "ai_max_documents_per_run",
     "ai_draft_timeout_seconds",
     "ai_draft_retries",
+    "chat_enabled",
+    "chat_retention_days",
 )
 
 Source = Literal["db", "env", "default"]
 
-SettingGroup = Literal["security", "locations", "storage", "ai"]
+SettingGroup = Literal["security", "locations", "storage", "ai", "chat"]
 
-#: Sección de cada clave en la administración: «Ajustes» pinta las tres primeras y «IA › Parámetros» la de ``ai``. Lo
-#: decide el backend para que el frontend no deduzca la sección por el prefijo de la clave.
+#: Sección de cada clave en la administración: «Ajustes» pinta ``security``, ``locations``, ``storage`` y ``chat`` y
+#: «IA › Parámetros» la de ``ai``. Lo decide el backend para que el frontend no deduzca la sección por el prefijo de
+#: la clave.
 SETTING_GROUPS: Final[dict[str, SettingGroup]] = {
     "session_idle_minutes": "security",
     "session_absolute_hours": "security",
@@ -68,6 +71,8 @@ SETTING_GROUPS: Final[dict[str, SettingGroup]] = {
     "ai_max_documents_per_run": "ai",
     "ai_draft_timeout_seconds": "ai",
     "ai_draft_retries": "ai",
+    "chat_enabled": "chat",
+    "chat_retention_days": "chat",
 }
 
 
@@ -112,6 +117,8 @@ def _validate(key: str, value: Any) -> Any:
 def _adapter(key: str) -> TypeAdapter[Any]:
     """Validador del campo ``key`` de ``Settings`` con su tipo y sus restricciones (``ge``/``le``)."""
     field = Settings.model_fields[key]
+    if not field.metadata:  # p. ej. ``chat_enabled: bool`` (``Annotated`` exige al menos un metadato)
+        return TypeAdapter(cast(Any, field.annotation))
     # ``Annotated`` construido en tiempo de ejecución: mypy no puede tiparlo.
     return TypeAdapter(cast(Any, Annotated[field.annotation, *field.metadata]))
 

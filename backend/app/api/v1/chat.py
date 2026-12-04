@@ -1,0 +1,305 @@
+"""``/api/v1/projects/{id}/conversations`` y ``/chat/scope``: chat documental sin IA (fase 12, ADR-019).
+
+Cualquier miembro del proyecto (``viewer``) usa el chat; las conversaciones son **privadas** de su autor (404 a
+cualquier otro). Con ``chat_enabled`` desactivado, todo responde ``chat_disabled`` (403). Nada aquí llama a un modelo.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Query, Response, status
+
+from app.api.deps import CurrentUser, DbSession, SettingsDep
+from app.api.v1.listing import LimitQuery, OffsetQuery
+from app.api.v1.schemas.chat import (
+    ChatScopeOptions,
+    ConversationCreate,
+    ConversationOut,
+    ConversationPage,
+    ConversationUpdate,
+    ListItemOut,
+    ListItemPage,
+    ScopeAxisOut,
+    ScopeOptionOut,
+    SourceOut,
+    TurnCreate,
+    TurnOut,
+    TurnPage,
+)
+from app.core.config import Settings
+from app.db.models import Project, ProjectContext, User
+from app.domain.chat import service as chat
+from app.domain.chat.errors import ChatTextRequiredError
+from app.domain.chat.scope import ChatScope, resolve
+from app.domain.chat.service import TurnRequest, TurnView
+from app.domain.context.service import axis_counts
+from app.domain.passages.store import current_generation, is_building
+from app.domain.projects import service as projects
+from app.domain.projects.service import state_dir
+
+router = APIRouter(prefix="/projects", tags=["chat"])
+
+_ERRORS: dict[int | str, dict[str, Any]] = {
+    401: {"description": "No autenticado"},
+    403: {"description": "Chat desactivado por un administrador (chat_disabled)"},
+    404: {"description": "Proyecto o conversación no encontrados (o sin acceso: las conversaciones son privadas)"},
+}
+
+
+def _project(db: DbSession, settings: Settings, project_id: int, user: User) -> Project:
+    """Proyecto visible para ``user`` (cualquier rol) con el chat activado: autorización antes que nada."""
+    access = projects.get_access(db, project_id, user)
+    chat.require_enabled(settings)
+    return access.project
+
+
+def _turn_out(view: TurnView) -> TurnOut:
+    return TurnOut(
+        id=view.id,
+        seq=view.seq,
+        client_turn_id=view.client_turn_id,
+        operation=view.operation,
+        request=view.request,
+        result=view.result,
+        state=view.state,
+        generation=view.generation,
+        created_at=view.created_at,
+        sources=[SourceOut.model_validate(source, from_attributes=True) for source in view.sources],
+        scope_changed=view.scope_changed,
+    )
+
+
+@router.get(
+    "/{project_id}/conversations", response_model=ConversationPage, summary="Mis conversaciones", responses=_ERRORS
+)
+def list_conversations(
+    project_id: int,
+    user: CurrentUser,
+    db: DbSession,
+    settings: SettingsDep,
+    q: Annotated[str | None, Query(max_length=200, description="Busca en el título")] = None,
+    limit: LimitQuery = 50,
+    offset: OffsetQuery = 0,
+) -> ConversationPage:
+    """Conversaciones del usuario en el proyecto, la de actividad más reciente primero."""
+    project = _project(db, settings, project_id, user)
+    rows, total = chat.list_conversations(db, project, user, q=q, limit=limit, offset=offset)
+    return ConversationPage(items=[ConversationOut.model_validate(row) for row in rows], total=total)
+
+
+@router.post(
+    "/{project_id}/conversations",
+    response_model=ConversationOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Crear una conversación",
+    responses=_ERRORS,
+)
+def create_conversation(
+    project_id: int, body: ConversationCreate, user: CurrentUser, db: DbSession, settings: SettingsDep
+) -> ConversationOut:
+    project = _project(db, settings, project_id, user)
+    return ConversationOut.model_validate(chat.create_conversation(db, project, user, body.title))
+
+
+@router.get(
+    "/{project_id}/conversations/{conversation_id}",
+    response_model=ConversationOut,
+    summary="Ver una conversación",
+    responses=_ERRORS,
+)
+def get_conversation(
+    project_id: int, conversation_id: int, user: CurrentUser, db: DbSession, settings: SettingsDep
+) -> ConversationOut:
+    project = _project(db, settings, project_id, user)
+    return ConversationOut.model_validate(chat.get_conversation(db, project, user, conversation_id))
+
+
+@router.patch(
+    "/{project_id}/conversations/{conversation_id}",
+    response_model=ConversationOut,
+    summary="Renombrar una conversación",
+    responses=_ERRORS,
+)
+def rename_conversation(
+    project_id: int,
+    conversation_id: int,
+    body: ConversationUpdate,
+    user: CurrentUser,
+    db: DbSession,
+    settings: SettingsDep,
+) -> ConversationOut:
+    project = _project(db, settings, project_id, user)
+    conversation = chat.get_conversation(db, project, user, conversation_id)
+    return ConversationOut.model_validate(chat.rename_conversation(db, conversation, body.title))
+
+
+@router.delete(
+    "/{project_id}/conversations/{conversation_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Borrar una conversación",
+    responses=_ERRORS,
+)
+def delete_conversation(
+    project_id: int, conversation_id: int, user: CurrentUser, db: DbSession, settings: SettingsDep
+) -> Response:
+    """Borra la conversación con sus turnos y fuentes (no recupera lo que ya se haya copiado o descargado)."""
+    project = _project(db, settings, project_id, user)
+    chat.delete_conversation(db, chat.get_conversation(db, project, user, conversation_id))
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get(
+    "/{project_id}/conversations/{conversation_id}/turns",
+    response_model=TurnPage,
+    summary="Historial de una conversación",
+    responses=_ERRORS,
+)
+def list_turns(
+    project_id: int,
+    conversation_id: int,
+    user: CurrentUser,
+    db: DbSession,
+    settings: SettingsDep,
+    limit: LimitQuery = 50,
+    offset: OffsetQuery = 0,
+) -> TurnPage:
+    """Turnos del más antiguo al más reciente, revalidados con la autorización y la exclusión actuales."""
+    project = _project(db, settings, project_id, user)
+    conversation = chat.get_conversation(db, project, user, conversation_id)
+    views, total = chat.list_turns(db, settings, project, conversation, limit=limit, offset=offset)
+    return TurnPage(items=[_turn_out(view) for view in views], total=total)
+
+
+@router.post(
+    "/{project_id}/conversations/{conversation_id}/turns",
+    response_model=TurnOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Buscar, contar o listar sin IA",
+    responses={
+        **_ERRORS,
+        409: {"description": "No hay índice de búsqueda publicado (chat_index_unavailable)"},
+        422: {
+            "description": (
+                "Ámbito sin documentos (chat_scope_empty), búsqueda demasiado amplia (search_too_broad), carpeta "
+                "ajena (folder_not_saved) o datos no válidos"
+            )
+        },
+    },
+)
+def create_turn(
+    project_id: int,
+    conversation_id: int,
+    body: TurnCreate,
+    user: CurrentUser,
+    db: DbSession,
+    settings: SettingsDep,
+) -> TurnOut:
+    """Ejecuta el turno en la misma petición y lo guarda. Repetir el mismo ``client_turn_id`` devuelve el guardado."""
+    project = _project(db, settings, project_id, user)
+    conversation = chat.get_conversation(db, project, user, conversation_id)
+    scope = ChatScope(
+        corpus=body.scope.corpus,
+        versions=body.scope.versions,
+        folders=tuple(body.scope.folders),
+        domains=tuple(body.scope.domains),
+        material_types=tuple(body.scope.material_types),
+        axes=tuple(body.scope.axes),
+    )
+    request = TurnRequest(
+        client_turn_id=body.client_turn_id,
+        operation=body.operation,
+        scope=scope,
+        text=body.text,
+        search_mode=body.search_mode,
+        include_hidden=body.include_hidden,
+        group_by=body.group_by,
+        list_filter=body.list_filter,
+        list_value=body.list_value,
+    )
+    if body.operation == "search" and not (body.text or "").strip():
+        raise ChatTextRequiredError("Escribe qué quieres buscar.")
+    return _turn_out(chat.create_turn(db, settings, project, conversation, request))
+
+
+@router.get(
+    "/{project_id}/conversations/{conversation_id}/turns/{turn_id}/items",
+    response_model=ListItemPage,
+    summary="Otra página de un listado",
+    responses={**_ERRORS, 422: {"description": "El proyecto ya no tiene contexto (chat_scope_empty)"}},
+)
+def list_turn_items(
+    project_id: int,
+    conversation_id: int,
+    turn_id: int,
+    user: CurrentUser,
+    db: DbSession,
+    settings: SettingsDep,
+    limit: LimitQuery = 50,
+    offset: OffsetQuery = 0,
+) -> ListItemPage:
+    """Página del listado de un turno, recalculada con el ámbito y la exclusión actuales."""
+    project = _project(db, settings, project_id, user)
+    conversation = chat.get_conversation(db, project, user, conversation_id)
+    items, total = chat.list_items(db, project, chat.get_turn(db, conversation, turn_id), limit=limit, offset=offset)
+    return ListItemPage(items=[ListItemOut.model_validate(item) for item in items], total=total)
+
+
+@router.get(
+    "/{project_id}/chat/scope", response_model=ChatScopeOptions, summary="Opciones del ámbito", responses=_ERRORS
+)
+def scope_options(project_id: int, user: CurrentUser, db: DbSession, settings: SettingsDep) -> ChatScopeOptions:
+    """Carpetas, dominios, tipos de material y ejes del contexto (con documentos visibles por valor) y estado del
+    índice de pasajes."""
+    project = _project(db, settings, project_id, user)
+    state = state_dir(settings, project.id)
+    generation = current_generation(state)
+    building = is_building(state)
+    context = db.get(ProjectContext, project.id)
+    domains: list[ScopeOptionOut] = []
+    materials: list[ScopeOptionOut] = []
+    axes: list[ScopeAxisOut] = []
+    if context is not None:
+        resolved = resolve(db, project, ChatScope(versions="all"))
+        domain_counts: dict[str, int] = {}
+        material_counts: dict[str, tuple[str, int]] = {}
+        for doc in resolved.documents:
+            domain_counts[doc.domain or ""] = domain_counts.get(doc.domain or "", 0) + 1
+            name, n = material_counts.get(doc.material_type or "", (doc.material_type_name or "", 0))
+            material_counts[doc.material_type or ""] = (name, n + 1)
+        domains = [
+            ScopeOptionOut(key=slug, label=resolved.domain_names.get(slug, slug), documents=n)
+            for slug, n in sorted(domain_counts.items())
+        ]
+        materials = [
+            ScopeOptionOut(key=slug, label=name or slug, documents=n)
+            for slug, (name, n) in sorted(material_counts.items())
+        ]
+        counts = axis_counts(db, project.id)
+        organizing = {"domain", "material_type"}
+        for axis in context.taxonomy_axes or []:
+            key = str(axis.get("key") or "")
+            if not key or key in organizing or axis.get("organizes"):
+                continue
+            values = [
+                ScopeOptionOut(
+                    key=str(v.get("slug")),
+                    label=str(v.get("name") or v.get("slug")),
+                    documents=counts.get((key, str(v.get("slug"))), 0),
+                )
+                for v in axis.get("values") or []
+                if v.get("slug")
+            ]
+            axes.append(ScopeAxisOut(key=key, name=str(axis.get("name") or key), values=values))
+    indexed_at = datetime.fromtimestamp(generation.stat().st_mtime, tz=UTC) if generation is not None else None
+    return ChatScopeOptions(
+        has_context=context is not None,
+        folders=sorted(project.source_subpaths, key=str.casefold),
+        domains=domains,
+        material_types=materials,
+        axes=axes,
+        index_status="ready" if generation is not None else "building" if building else "missing",
+        indexed_at=indexed_at,
+        updating=building,
+    )

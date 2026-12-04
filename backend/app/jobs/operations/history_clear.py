@@ -7,18 +7,21 @@ API) y vuelve a comprobar que el destino es ``rw``.
 from __future__ import annotations
 
 import os
+import shutil
 import stat
 from pathlib import Path
 
 from sqlalchemy import delete
 
 from app.db.models import Project, ProjectContext
+from app.domain.chat import service as chat_service
 from app.domain.context import manifest_versions
 from app.domain.context.service import MAX_VERSION_BYTES
 from app.domain.documents.errors import OutputNotFoundError, OutputTooLargeError
 from app.domain.documents.service import read_inside
 from app.domain.identity import audit
 from app.domain.identity.audit import AuditAction
+from app.domain.passages.store import passages_dir
 from app.domain.runs.operations import HistoryClearParams
 from app.domain.runs.results import HistoryClearResult
 from app.integrations.doc_organize import DocOrganizeOperationError, clear_project_history
@@ -49,10 +52,14 @@ def run(ctx: JobContext, params: HistoryClearParams, project: Project | None) ->
             clear_project_history(paths.output.absolute, paths.state, name=project.name, created_at=project.created_at)
         except DocOrganizeOperationError as exc:
             raise JobFailed("clear_failed", str(exc)) from None
+        # El índice de pasajes es estado de la web (doc_organize no lo conoce): se vacía con las salidas.
+        shutil.rmtree(passages_dir(paths.state), ignore_errors=True)
     ctx.progress("clear", 1, 1)
     with ctx.session_factory() as db:
         # Vaciar las salidas borra también el contexto (context.json, carpeta reorganizada y sitio): fuera su proyección.
         db.execute(delete(ProjectContext).where(ProjectContext.project_id == project.id))
+        # Sin salidas, las conversaciones del chat (y sus fuentes) ya no se pueden verificar: se borran (fase 12).
+        chat_service.delete_for_project(db, project.id)
         audit.record(
             db,
             action=AuditAction.PROJECT_HISTORY_CLEAR,

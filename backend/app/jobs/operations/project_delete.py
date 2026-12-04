@@ -12,6 +12,7 @@ import logging
 from sqlalchemy import update
 
 from app.db.models import Project, utcnow
+from app.domain.chat import service as chat_service
 from app.domain.identity import audit
 from app.domain.identity.audit import AuditAction
 from app.domain.projects.service import state_dir
@@ -56,6 +57,8 @@ def run(ctx: JobContext, params: ProjectDeleteParams, project: Project | None) -
                 .where(Project.id == project.id)
                 .values(status="deleted", deleted_at=utcnow(), source_location_id=None, destination_location_id=None)
             )
+            # El borrado del proyecto es lógico: sus conversaciones del chat (privadas) se borran ya (§13).
+            chat_service.delete_for_project(db, project.id)
             db.commit()
         leftovers: list[str] = []
         if paths and outputs:

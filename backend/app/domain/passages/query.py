@@ -316,3 +316,24 @@ def search_passages(
             )
         )
     return PassageSearchResult(hits, int(total), int(total_passages), status, generation, built_at, summary)
+
+
+def passage_hashes(project_state: Path, outputs: list[str]) -> dict[str, dict[str, str]] | None:
+    """``salida -> {passage_id: huella}`` en la generación publicada (solo las salidas indexadas), para revalidar las
+    fuentes de un turno (§13). ``None`` si no hay índice."""
+    path = current_generation(project_state)
+    if path is None:
+        return None
+    found: dict[str, dict[str, str]] = {output: {} for output in outputs}
+    with closing(_open(path, None)) as conn:
+        for start in range(0, len(outputs), 500):
+            chunk = outputs[start : start + 500]
+            marks = ", ".join("?" for _ in chunk)
+            rows = conn.execute(
+                "SELECT d.output, r.passage_id, r.content_hash FROM documents d "  # noqa: S608 - marcas fijas
+                f"JOIN passage_rows r ON r.doc_id = d.doc_id WHERE d.reason IS NULL AND d.output IN ({marks})",
+                chunk,
+            )
+            for output, passage, digest in rows:
+                found[output][passage] = digest
+    return {output: passages for output, passages in found.items() if passages}

@@ -362,6 +362,14 @@
       "ai_max_documents_per_run": {
         "label": "Documentos con IA por ejecución",
         "hint": "Tope de documentos que una construcción del contexto puede enviar a la IA, por tarea (clasificar y describir cuentan cada uno el suyo). Una funcionalidad con máximo propio en «Modelos por funcionalidad» usa el menor."
+      },
+      "chat_enabled": {
+        "label": "Chat documental",
+        "hint": "Si está activado, los miembros de cada proyecto pueden buscar, contar y listar documentos desde el chat. Sin IA no se envía nada fuera."
+      },
+      "chat_retention_days": {
+        "label": "Retención de conversaciones (días)",
+        "hint": "Las conversaciones sin actividad durante este plazo se borran. 0 = no se borran nunca."
       }
     },
     "aiMoved": "Los tiempos, reintentos y límites de la IA están ahora en",
@@ -369,10 +377,13 @@
     "sections": {
       "security": "Sesión e inicio de sesión",
       "locations": "Ubicaciones",
-      "storage": "Retención y cuotas"
+      "storage": "Retención y cuotas",
+      "chat": "Chat documental"
     },
     "usedIn": "Se usa en:",
-    "usedInLabel": "Funcionalidades que usan {{label}}"
+    "usedInLabel": "Funcionalidades que usan {{label}}",
+    "enabled": "Activado",
+    "disabled": "Desactivado"
   },
   "capabilities": {
     "title": "Capacidades de la instancia",

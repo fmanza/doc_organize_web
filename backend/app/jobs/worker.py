@@ -49,6 +49,7 @@ from app.db.models import (
     utcnow,
 )
 from app.db.session import get_engine
+from app.domain.chat import service as chat_service
 from app.domain.identity import users as identity_users
 from app.domain.locations.service import probe_all
 from app.domain.settings.service import effective_settings
@@ -64,6 +65,8 @@ MAINTENANCE_SECONDS: Final = 30.0
 KILL_AFTER_TERMINATE: Final = 5.0
 CAPABILITIES_EVERY: Final = timedelta(hours=1)
 PURGE_EVERY: Final = timedelta(hours=1)
+#: Purga de conversaciones del chat caducadas (``chat_retention_days``, fase 12).
+CHAT_PURGE_EVERY: Final = timedelta(days=1)
 ORPHANS_EVERY: Final = timedelta(minutes=1)
 STALE_WORKER_ROWS: Final = timedelta(days=1)
 TIMEOUT_MESSAGE: Final = "La operación superó el tiempo máximo."
@@ -399,6 +402,8 @@ class JobWorker:
                 logger.info("Ubicaciones sondeadas", extra={"statuses": probe_all(db, settings)})
             if queue.claim_periodic(db, "purge_workspace", self.id, PURGE_EVERY):
                 purge_workspace(db, settings)
+            if settings.chat_retention_days and queue.claim_periodic(db, "purge_chat", self.id, CHAT_PURGE_EVERY):
+                chat_service.purge_expired(db, settings)
             if queue.claim_periodic(db, "close_orphans", self.id, ORPHANS_EVERY):
                 # Runs de workers que murieron sin que nadie los reiniciara (varios workers, o uno que no vuelve).
                 for run_id in queue.close_orphans(db, stale_before=self._stale_before()):

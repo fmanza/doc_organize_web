@@ -643,6 +643,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/chat/scope": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Opciones del ámbito
+         * @description Carpetas, dominios, tipos de material y ejes del contexto (con documentos visibles por valor) y estado del
+         *     índice de pasajes.
+         */
+        get: operations["scope_options_api_v1_projects__project_id__chat_scope_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/context": {
         parameters: {
             query?: never;
@@ -1080,6 +1101,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mis conversaciones
+         * @description Conversaciones del usuario en el proyecto, la de actividad más reciente primero.
+         */
+        get: operations["list_conversations_api_v1_projects__project_id__conversations_get"];
+        put?: never;
+        /** Crear una conversación */
+        post: operations["create_conversation_api_v1_projects__project_id__conversations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/conversations/{conversation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ver una conversación */
+        get: operations["get_conversation_api_v1_projects__project_id__conversations__conversation_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Borrar una conversación
+         * @description Borra la conversación con sus turnos y fuentes (no recupera lo que ya se haya copiado o descargado).
+         */
+        delete: operations["delete_conversation_api_v1_projects__project_id__conversations__conversation_id__delete"];
+        options?: never;
+        head?: never;
+        /** Renombrar una conversación */
+        patch: operations["rename_conversation_api_v1_projects__project_id__conversations__conversation_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/conversations/{conversation_id}/turns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Historial de una conversación
+         * @description Turnos del más antiguo al más reciente, revalidados con la autorización y la exclusión actuales.
+         */
+        get: operations["list_turns_api_v1_projects__project_id__conversations__conversation_id__turns_get"];
+        put?: never;
+        /**
+         * Buscar, contar o listar sin IA
+         * @description Ejecuta el turno en la misma petición y lo guarda. Repetir el mismo ``client_turn_id`` devuelve el guardado.
+         */
+        post: operations["create_turn_api_v1_projects__project_id__conversations__conversation_id__turns_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/conversations/{conversation_id}/turns/{turn_id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Otra página de un listado
+         * @description Página del listado de un turno, recalculada con el ámbito y la exclusión actuales.
+         */
+        get: operations["list_turn_items_api_v1_projects__project_id__conversations__conversation_id__turns__turn_id__items_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/documents": {
         parameters: {
             query?: never;
@@ -1251,6 +1359,47 @@ export interface paths {
          * @description Markdown, JSON o imagen de ``Conversión/`` con tipo fijo; el navegador nunca lo interpreta como página.
          */
         get: operations["get_output_api_v1_projects__project_id__outputs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/outputs/annotations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Anotaciones de una salida para el visor
+         * @description Descripciones automáticas de imagen (para marcarlas en el visor: no son contenido del documento) y secciones,
+         *     leídas del JSON de conversión (3.9.0). Vacías si el Markdown no tiene JSON.
+         */
+        get: operations["get_output_annotations_api_v1_projects__project_id__outputs_annotations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/outputs/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Imagen de una salida convertida
+         * @description Imagen referenciada desde un Markdown convertido (3.9.0, G59): la referencia se normaliza y se valida aquí.
+         */
+        get: operations["get_output_image_api_v1_projects__project_id__outputs_image_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2616,6 +2765,59 @@ export interface components {
             slug: string;
         };
         /**
+         * ChatScopeIn
+         * @description Ámbito del turno (§5). Por defecto, el contexto organizado y solo versiones vigentes. ``domains`` admite ``""``
+         *     para «sin clasificar».
+         */
+        ChatScopeIn: {
+            /** Axes */
+            axes?: string[];
+            /**
+             * Corpus
+             * @description context: contexto organizado; all: todos los convertidos (explícito)
+             * @default context
+             * @enum {string}
+             */
+            corpus: "context" | "all";
+            /** Domains */
+            domains?: string[];
+            /** Folders */
+            folders?: string[];
+            /** Material Types */
+            material_types?: string[];
+            /**
+             * Versions
+             * @default current
+             * @enum {string}
+             */
+            versions: "current" | "all";
+        };
+        /**
+         * ChatScopeOptions
+         * @description Opciones del ámbito y estado del índice de pasajes.
+         */
+        ChatScopeOptions: {
+            /** Axes */
+            axes: components["schemas"]["ScopeAxisOut"][];
+            /** Domains */
+            domains: components["schemas"]["ScopeOptionOut"][];
+            /** Folders */
+            folders: string[];
+            /** Has Context */
+            has_context: boolean;
+            /**
+             * Index Status
+             * @enum {string}
+             */
+            index_status: "ready" | "missing" | "building";
+            /** Indexed At */
+            indexed_at: string | null;
+            /** Material Types */
+            material_types: components["schemas"]["ScopeOptionOut"][];
+            /** Updating */
+            updating: boolean;
+        };
+        /**
          * ContextAuditParams
          * @description Informe del auditor de la taxonomía (W7, ``audit_taxonomy``), sin IA: estadísticas por eje y propuestas.
          */
@@ -3733,6 +3935,42 @@ export interface components {
             status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
             /** Workspace Purged */
             workspace_purged: boolean;
+        };
+        /** ConversationCreate */
+        ConversationCreate: {
+            /** Title */
+            title?: string | null;
+        };
+        /** ConversationOut */
+        ConversationOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Project Id */
+            project_id: number;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** ConversationPage */
+        ConversationPage: {
+            /** Items */
+            items: components["schemas"]["ConversationOut"][];
+            /** Total */
+            total: number;
+        };
+        /** ConversationUpdate */
+        ConversationUpdate: {
+            /** Title */
+            title: string;
         };
         /**
          * CsrfToken
@@ -5233,6 +5471,35 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** ListItemOut */
+        ListItemOut: {
+            /** Domain */
+            domain: string | null;
+            /** Folder */
+            folder: string;
+            /** Is Current */
+            is_current: boolean | null;
+            /** Key */
+            key: string;
+            /** Material Type */
+            material_type: string | null;
+            /** Material Type Name */
+            material_type_name: string | null;
+            /** Path */
+            path: string;
+            /** Title */
+            title: string;
+        };
+        /** ListItemPage */
+        ListItemPage: {
+            /** Items */
+            items: components["schemas"]["ListItemOut"][];
+            /**
+             * Total
+             * @description Total actual del listado (recalculado con la exclusión de ahora)
+             */
+            total: number;
+        };
         /**
          * LocationCreate
          * @description Alta de ubicación. ``path`` es relativa a ``DOW_LOCATIONS_ROOT`` (``/mnt``) y no se puede cambiar después.
@@ -5762,6 +6029,17 @@ export interface components {
             status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
             /** Workspace Purged */
             workspace_purged: boolean;
+        };
+        /**
+         * OutputAnnotations
+         * @description Lo que el visor necesita para marcar un documento convertido: descripciones automáticas de imagen (no son
+         *     contenido del documento) y secciones.
+         */
+        OutputAnnotations: {
+            /** Image Descriptions */
+            image_descriptions: string[];
+            /** Sections */
+            sections: string[];
         };
         /**
          * PasswordChange
@@ -7009,6 +7287,24 @@ export interface components {
             /** Used */
             used: boolean;
         };
+        /** ScopeAxisOut */
+        ScopeAxisOut: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Values */
+            values: components["schemas"]["ScopeOptionOut"][];
+        };
+        /** ScopeOptionOut */
+        ScopeOptionOut: {
+            /** Documents */
+            documents: number;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
         /**
          * SearchHitOut
          * @description Documento convertido que contiene las palabras buscadas.
@@ -7238,13 +7534,13 @@ export interface components {
          */
         SettingOut: {
             /** Default */
-            default: number;
+            default: boolean | number;
             /**
              * Group
-             * @description Sección de la administración: «Ajustes» (security, locations, storage) o «IA › Parámetros» (ai).
+             * @description Sección de la administración: «Ajustes» (security, locations, storage, chat) o «IA › Parámetros» (ai).
              * @enum {string}
              */
-            group: "security" | "locations" | "storage" | "ai";
+            group: "security" | "locations" | "storage" | "ai" | "chat";
             /** Key */
             key: string;
             /**
@@ -7252,8 +7548,11 @@ export interface components {
              * @enum {string}
              */
             source: "db" | "env" | "default";
-            /** Value */
-            value: number;
+            /**
+             * Value
+             * @description Entero; booleano en los interruptores (chat_enabled, 3.9.0)
+             */
+            value: boolean | number;
         };
         /**
          * SettingsPage
@@ -7270,7 +7569,7 @@ export interface components {
         SettingsUpdate: {
             /** Values */
             values: {
-                [key: string]: number | null;
+                [key: string]: boolean | number | null;
             };
         };
         /**
@@ -7285,6 +7584,50 @@ export interface components {
             expires_at: string;
             /** Url */
             url: string;
+        };
+        /**
+         * SourceOut
+         * @description Fuente ``S<ordinal>`` con su localizador. ``state``: ok, changed (versión anterior; puede no coincidir) o
+         *     unavailable (la fuente ya no está).
+         */
+        SourceOut: {
+            /** Context Key */
+            context_key: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "text" | "table" | "generated" | "index" | "repeated";
+            /** Ordinal */
+            ordinal: number;
+            /**
+             * Output
+             * @description Markdown relativo a Conversión/ (abre el visor)
+             */
+            output: string;
+            /** Page Numbers */
+            page_numbers: number[];
+            /** Passage Id */
+            passage_id: string;
+            /**
+             * Quote
+             * @description Cita literal (≤ 300 caracteres) para resaltarla en el visor
+             */
+            quote: string;
+            /** Section */
+            section: string;
+            /**
+             * Snippet
+             * @description Fragmento; las coincidencias van entre U+0002 y U+0003 (texto, nunca HTML)
+             */
+            snippet: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "changed" | "unavailable";
+            /** Title */
+            title: string;
         };
         /**
          * SubfolderList
@@ -7911,6 +8254,101 @@ export interface components {
         TenantUpdate: {
             /** Name */
             name: string;
+        };
+        /**
+         * TurnCreate
+         * @description Turno sin IA. ``search``: ``text`` y ``search_mode``; ``count``: ``group_by``; ``list``: ``list_filter`` y
+         *     ``list_value``. ``client_turn_id`` hace el envío idempotente (el mismo id devuelve el turno ya guardado).
+         */
+        TurnCreate: {
+            /** Client Turn Id */
+            client_turn_id: string;
+            /**
+             * Group By
+             * @default domain
+             * @enum {string}
+             */
+            group_by: "domain" | "material_type" | "folder" | "classification" | "version";
+            /**
+             * Include Hidden
+             * @description Incluir índices y texto repetido (marcas de agua)
+             * @default false
+             */
+            include_hidden: boolean;
+            /**
+             * List Filter
+             * @default all
+             * @enum {string}
+             */
+            list_filter: "all" | "domain" | "material_type" | "unclassified";
+            /** List Value */
+            list_value?: string | null;
+            /**
+             * Operation
+             * @enum {string}
+             */
+            operation: "search" | "count" | "list";
+            scope?: components["schemas"]["ChatScopeIn"];
+            /**
+             * Search Mode
+             * @default auto
+             * @enum {string}
+             */
+            search_mode: "auto" | "words" | "phrase" | "code";
+            /** Text */
+            text?: string | null;
+        };
+        /**
+         * TurnOut
+         * @description Turno revalidado. ``state=restricted``: depende de documentos que ya no se pueden ver (sin resultado ni
+         *     fuentes). ``result`` depende de la operación (ver la guía); en todas lleva ``coverage`` y ``reasons``.
+         */
+        TurnOut: {
+            /** Client Turn Id */
+            client_turn_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Generation */
+            generation: string | null;
+            /** Id */
+            id: number;
+            /**
+             * Operation
+             * @enum {string}
+             */
+            operation: "search" | "count" | "list";
+            /** Request */
+            request: {
+                [key: string]: unknown;
+            };
+            /** Result */
+            result: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Scope Changed
+             * @description El ámbito cambió respecto al turno anterior
+             */
+            scope_changed: boolean;
+            /** Seq */
+            seq: number;
+            /** Sources */
+            sources: components["schemas"]["SourceOut"][];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "completed" | "restricted" | "error";
+        };
+        /** TurnPage */
+        TurnPage: {
+            /** Items */
+            items: components["schemas"]["TurnOut"][];
+            /** Total */
+            total: number;
         };
         /**
          * UserBrief
@@ -9956,6 +10394,58 @@ export interface operations {
             };
         };
     };
+    scope_options_api_v1_projects__project_id__chat_scope_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatScopeOptions"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Chat desactivado por un administrador (chat_disabled) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o conversación no encontrados (o sin acceso: las conversaciones son privadas) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_context_api_v1_projects__project_id__context_get: {
         parameters: {
             query?: never;
@@ -11450,6 +11940,453 @@ export interface operations {
             };
         };
     };
+    list_conversations_api_v1_projects__project_id__conversations_get: {
+        parameters: {
+            query?: {
+                /** @description Busca en el título */
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationPage"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Chat desactivado por un administrador (chat_disabled) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o conversación no encontrados (o sin acceso: las conversaciones son privadas) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_conversation_api_v1_projects__project_id__conversations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationOut"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Chat desactivado por un administrador (chat_disabled) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o conversación no encontrados (o sin acceso: las conversaciones son privadas) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_conversation_api_v1_projects__project_id__conversations__conversation_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+                conversation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationOut"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Chat desactivado por un administrador (chat_disabled) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o conversación no encontrados (o sin acceso: las conversaciones son privadas) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_conversation_api_v1_projects__project_id__conversations__conversation_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+                conversation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Chat desactivado por un administrador (chat_disabled) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o conversación no encontrados (o sin acceso: las conversaciones son privadas) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_conversation_api_v1_projects__project_id__conversations__conversation_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+                conversation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversationUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationOut"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Chat desactivado por un administrador (chat_disabled) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o conversación no encontrados (o sin acceso: las conversaciones son privadas) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_turns_api_v1_projects__project_id__conversations__conversation_id__turns_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                project_id: number;
+                conversation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TurnPage"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Chat desactivado por un administrador (chat_disabled) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o conversación no encontrados (o sin acceso: las conversaciones son privadas) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_turn_api_v1_projects__project_id__conversations__conversation_id__turns_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+                conversation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TurnCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TurnOut"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Chat desactivado por un administrador (chat_disabled) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o conversación no encontrados (o sin acceso: las conversaciones son privadas) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No hay índice de búsqueda publicado (chat_index_unavailable) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ámbito sin documentos (chat_scope_empty), búsqueda demasiado amplia (search_too_broad), carpeta ajena (folder_not_saved) o datos no válidos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_turn_items_api_v1_projects__project_id__conversations__conversation_id__turns__turn_id__items_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                project_id: number;
+                conversation_id: number;
+                turn_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListItemPage"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Chat desactivado por un administrador (chat_disabled) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o conversación no encontrados (o sin acceso: las conversaciones son privadas) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description El proyecto ya no tiene contexto (chat_scope_empty) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_documents_api_v1_projects__project_id__documents_get: {
         parameters: {
             query?: {
@@ -12077,6 +13014,137 @@ export interface operations {
                 content?: never;
             };
             /** @description Tipo no permitido en el visor (output_type_not_allowed) */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Ubicación no disponible */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_output_annotations_api_v1_projects__project_id__outputs_annotations_get: {
+        parameters: {
+            query: {
+                /** @description Markdown relativo a Conversión/ */
+                path: string;
+            };
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutputAnnotations"];
+                };
+            };
+            /** @description Ruta no válida */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto no encontrado (o sin acceso) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Ubicación no disponible */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_output_image_api_v1_projects__project_id__outputs_image_get: {
+        parameters: {
+            query: {
+                /** @description Markdown relativo a Conversión/ que referencia la imagen */
+                md: string;
+                /** @description Referencia tal como aparece en el Markdown (\ o /) */
+                ref: string;
+            };
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ruta no válida */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto no encontrado (o sin acceso) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No es una imagen (output_type_not_allowed) */
             415: {
                 headers: {
                     [name: string]: unknown;

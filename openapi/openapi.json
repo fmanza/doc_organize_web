@@ -1941,6 +1941,143 @@
         "title": "CatalogEntryOut",
         "type": "object"
       },
+      "ChatScopeIn": {
+        "additionalProperties": false,
+        "description": "Ámbito del turno (§5). Por defecto, el contexto organizado y solo versiones vigentes. ``domains`` admite ``\"\"``\npara «sin clasificar».",
+        "properties": {
+          "axes": {
+            "items": {
+              "pattern": "^[a-z][a-z0-9_]{0,40}:[a-z0-9-]{1,128}$",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Axes",
+            "type": "array"
+          },
+          "corpus": {
+            "default": "context",
+            "description": "context: contexto organizado; all: todos los convertidos (explícito)",
+            "enum": [
+              "context",
+              "all"
+            ],
+            "title": "Corpus",
+            "type": "string"
+          },
+          "domains": {
+            "items": {
+              "maxLength": 128,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Domains",
+            "type": "array"
+          },
+          "folders": {
+            "items": {
+              "maxLength": 4096,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Folders",
+            "type": "array"
+          },
+          "material_types": {
+            "items": {
+              "maxLength": 128,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Material Types",
+            "type": "array"
+          },
+          "versions": {
+            "default": "current",
+            "enum": [
+              "current",
+              "all"
+            ],
+            "title": "Versions",
+            "type": "string"
+          }
+        },
+        "title": "ChatScopeIn",
+        "type": "object"
+      },
+      "ChatScopeOptions": {
+        "description": "Opciones del ámbito y estado del índice de pasajes.",
+        "properties": {
+          "axes": {
+            "items": {
+              "$ref": "#/components/schemas/ScopeAxisOut"
+            },
+            "title": "Axes",
+            "type": "array"
+          },
+          "domains": {
+            "items": {
+              "$ref": "#/components/schemas/ScopeOptionOut"
+            },
+            "title": "Domains",
+            "type": "array"
+          },
+          "folders": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Folders",
+            "type": "array"
+          },
+          "has_context": {
+            "title": "Has Context",
+            "type": "boolean"
+          },
+          "index_status": {
+            "enum": [
+              "ready",
+              "missing",
+              "building"
+            ],
+            "title": "Index Status",
+            "type": "string"
+          },
+          "indexed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Indexed At"
+          },
+          "material_types": {
+            "items": {
+              "$ref": "#/components/schemas/ScopeOptionOut"
+            },
+            "title": "Material Types",
+            "type": "array"
+          },
+          "updating": {
+            "title": "Updating",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "has_context",
+          "folders",
+          "domains",
+          "material_types",
+          "axes",
+          "index_status",
+          "indexed_at",
+          "updating"
+        ],
+        "title": "ChatScopeOptions",
+        "type": "object"
+      },
       "ContextAuditParams": {
         "additionalProperties": false,
         "description": "Informe del auditor de la taxonomía (W7, ``audit_taxonomy``), sin IA: estadísticas por eje y propuestas.",
@@ -5142,6 +5279,97 @@
           "can_cancel"
         ],
         "title": "ContextReviewAgentRunOut",
+        "type": "object"
+      },
+      "ConversationCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "ConversationCreate",
+        "type": "object"
+      },
+      "ConversationOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "title",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ConversationOut",
+        "type": "object"
+      },
+      "ConversationPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ConversationOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "ConversationPage",
+        "type": "object"
+      },
+      "ConversationUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "ConversationUpdate",
         "type": "object"
       },
       "CsrfToken": {
@@ -9173,6 +9401,104 @@
         "title": "LabelConfusion",
         "type": "object"
       },
+      "ListItemOut": {
+        "properties": {
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain"
+          },
+          "folder": {
+            "title": "Folder",
+            "type": "string"
+          },
+          "is_current": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Current"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "material_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Type"
+          },
+          "material_type_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Type Name"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "folder",
+          "path",
+          "domain",
+          "material_type",
+          "material_type_name",
+          "is_current"
+        ],
+        "title": "ListItemOut",
+        "type": "object"
+      },
+      "ListItemPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ListItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "description": "Total actual del listado (recalculado con la exclusión de ahora)",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "ListItemPage",
+        "type": "object"
+      },
       "LocationCreate": {
         "description": "Alta de ubicación. ``path`` es relativa a ``DOW_LOCATIONS_ROOT`` (``/mnt``) y no se puede cambiar después.",
         "properties": {
@@ -10500,6 +10826,31 @@
           "can_cancel"
         ],
         "title": "NoopRunOut",
+        "type": "object"
+      },
+      "OutputAnnotations": {
+        "description": "Lo que el visor necesita para marcar un documento convertido: descripciones automáticas de imagen (no son\ncontenido del documento) y secciones.",
+        "properties": {
+          "image_descriptions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Image Descriptions",
+            "type": "array"
+          },
+          "sections": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sections",
+            "type": "array"
+          }
+        },
+        "required": [
+          "image_descriptions",
+          "sections"
+        ],
+        "title": "OutputAnnotations",
         "type": "object"
       },
       "PasswordChange": {
@@ -14013,6 +14364,55 @@
         "title": "ScannedFolderRemoved",
         "type": "object"
       },
+      "ScopeAxisOut": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/ScopeOptionOut"
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "values"
+        ],
+        "title": "ScopeAxisOut",
+        "type": "object"
+      },
+      "ScopeOptionOut": {
+        "properties": {
+          "documents": {
+            "title": "Documents",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "documents"
+        ],
+        "title": "ScopeOptionOut",
+        "type": "object"
+      },
       "SearchHitOut": {
         "description": "Documento convertido que contiene las palabras buscadas.",
         "properties": {
@@ -14618,16 +15018,24 @@
         "description": "Ajuste administrable con su valor efectivo, el que tendría sin cambio en la web y su origen.",
         "properties": {
           "default": {
-            "title": "Default",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Default"
           },
           "group": {
-            "description": "Sección de la administración: «Ajustes» (security, locations, storage) o «IA › Parámetros» (ai).",
+            "description": "Sección de la administración: «Ajustes» (security, locations, storage, chat) o «IA › Parámetros» (ai).",
             "enum": [
               "security",
               "locations",
               "storage",
-              "ai"
+              "ai",
+              "chat"
             ],
             "title": "Group",
             "type": "string"
@@ -14646,8 +15054,16 @@
             "type": "string"
           },
           "value": {
-            "title": "Value",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "description": "Entero; booleano en los interruptores (chat_enabled, 3.9.0)",
+            "title": "Value"
           }
         },
         "required": [
@@ -14684,6 +15100,9 @@
             "additionalProperties": {
               "anyOf": [
                 {
+                  "type": "boolean"
+                },
+                {
                   "type": "integer"
                 },
                 {
@@ -14719,6 +15138,95 @@
           "expires_at"
         ],
         "title": "SiteSessionOut",
+        "type": "object"
+      },
+      "SourceOut": {
+        "description": "Fuente ``S<ordinal>`` con su localizador. ``state``: ok, changed (versión anterior; puede no coincidir) o\nunavailable (la fuente ya no está).",
+        "properties": {
+          "context_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context Key"
+          },
+          "kind": {
+            "enum": [
+              "text",
+              "table",
+              "generated",
+              "index",
+              "repeated"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "ordinal": {
+            "title": "Ordinal",
+            "type": "integer"
+          },
+          "output": {
+            "description": "Markdown relativo a Conversión/ (abre el visor)",
+            "title": "Output",
+            "type": "string"
+          },
+          "page_numbers": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Page Numbers",
+            "type": "array"
+          },
+          "passage_id": {
+            "title": "Passage Id",
+            "type": "string"
+          },
+          "quote": {
+            "description": "Cita literal (≤ 300 caracteres) para resaltarla en el visor",
+            "title": "Quote",
+            "type": "string"
+          },
+          "section": {
+            "title": "Section",
+            "type": "string"
+          },
+          "snippet": {
+            "description": "Fragmento; las coincidencias van entre U+0002 y U+0003 (texto, nunca HTML)",
+            "title": "Snippet",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "changed",
+              "unavailable"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ordinal",
+          "output",
+          "title",
+          "section",
+          "page_numbers",
+          "kind",
+          "quote",
+          "snippet",
+          "passage_id",
+          "context_key",
+          "state"
+        ],
+        "title": "SourceOut",
         "type": "object"
       },
       "SubfolderList": {
@@ -16495,6 +17003,217 @@
           "name"
         ],
         "title": "TenantUpdate",
+        "type": "object"
+      },
+      "TurnCreate": {
+        "additionalProperties": false,
+        "description": "Turno sin IA. ``search``: ``text`` y ``search_mode``; ``count``: ``group_by``; ``list``: ``list_filter`` y\n``list_value``. ``client_turn_id`` hace el envío idempotente (el mismo id devuelve el turno ya guardado).",
+        "properties": {
+          "client_turn_id": {
+            "maxLength": 64,
+            "minLength": 8,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Client Turn Id",
+            "type": "string"
+          },
+          "group_by": {
+            "default": "domain",
+            "enum": [
+              "domain",
+              "material_type",
+              "folder",
+              "classification",
+              "version"
+            ],
+            "title": "Group By",
+            "type": "string"
+          },
+          "include_hidden": {
+            "default": false,
+            "description": "Incluir índices y texto repetido (marcas de agua)",
+            "title": "Include Hidden",
+            "type": "boolean"
+          },
+          "list_filter": {
+            "default": "all",
+            "enum": [
+              "all",
+              "domain",
+              "material_type",
+              "unclassified"
+            ],
+            "title": "List Filter",
+            "type": "string"
+          },
+          "list_value": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "List Value"
+          },
+          "operation": {
+            "enum": [
+              "search",
+              "count",
+              "list"
+            ],
+            "title": "Operation",
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/ChatScopeIn"
+          },
+          "search_mode": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "words",
+              "phrase",
+              "code"
+            ],
+            "title": "Search Mode",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "client_turn_id",
+          "operation"
+        ],
+        "title": "TurnCreate",
+        "type": "object"
+      },
+      "TurnOut": {
+        "description": "Turno revalidado. ``state=restricted``: depende de documentos que ya no se pueden ver (sin resultado ni\nfuentes). ``result`` depende de la operación (ver la guía); en todas lleva ``coverage`` y ``reasons``.",
+        "properties": {
+          "client_turn_id": {
+            "title": "Client Turn Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "generation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generation"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "operation": {
+            "enum": [
+              "search",
+              "count",
+              "list"
+            ],
+            "title": "Operation",
+            "type": "string"
+          },
+          "request": {
+            "additionalProperties": true,
+            "title": "Request",
+            "type": "object"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "scope_changed": {
+            "description": "El ámbito cambió respecto al turno anterior",
+            "title": "Scope Changed",
+            "type": "boolean"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceOut"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "completed",
+              "restricted",
+              "error"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "seq",
+          "client_turn_id",
+          "operation",
+          "request",
+          "result",
+          "state",
+          "generation",
+          "created_at",
+          "sources",
+          "scope_changed"
+        ],
+        "title": "TurnOut",
+        "type": "object"
+      },
+      "TurnPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TurnOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "TurnPage",
         "type": "object"
       },
       "UserBrief": {
@@ -19194,6 +19913,58 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/chat/scope": {
+      "get": {
+        "description": "Carpetas, dominios, tipos de material y ejes del contexto (con documentos visibles por valor) y estado del\níndice de pasajes.",
+        "operationId": "scope_options_api_v1_projects__project_id__chat_scope_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatScopeOptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Chat desactivado por un administrador (chat_disabled)"
+          },
+          "404": {
+            "description": "Proyecto o conversación no encontrados (o sin acceso: las conversaciones son privadas)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Opciones del ámbito",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/context": {
       "get": {
         "description": "Resumen del último contexto construido (404 ``context_not_found`` si no hay).",
@@ -21162,6 +21933,574 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/conversations": {
+      "get": {
+        "description": "Conversaciones del usuario en el proyecto, la de actividad más reciente primero.",
+        "operationId": "list_conversations_api_v1_projects__project_id__conversations_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Busca en el título",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Busca en el título",
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Chat desactivado por un administrador (chat_disabled)"
+          },
+          "404": {
+            "description": "Proyecto o conversación no encontrados (o sin acceso: las conversaciones son privadas)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mis conversaciones",
+        "tags": [
+          "chat"
+        ]
+      },
+      "post": {
+        "operationId": "create_conversation_api_v1_projects__project_id__conversations_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Chat desactivado por un administrador (chat_disabled)"
+          },
+          "404": {
+            "description": "Proyecto o conversación no encontrados (o sin acceso: las conversaciones son privadas)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Crear una conversación",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/conversations/{conversation_id}": {
+      "delete": {
+        "description": "Borra la conversación con sus turnos y fuentes (no recupera lo que ya se haya copiado o descargado).",
+        "operationId": "delete_conversation_api_v1_projects__project_id__conversations__conversation_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Chat desactivado por un administrador (chat_disabled)"
+          },
+          "404": {
+            "description": "Proyecto o conversación no encontrados (o sin acceso: las conversaciones son privadas)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Borrar una conversación",
+        "tags": [
+          "chat"
+        ]
+      },
+      "get": {
+        "operationId": "get_conversation_api_v1_projects__project_id__conversations__conversation_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Chat desactivado por un administrador (chat_disabled)"
+          },
+          "404": {
+            "description": "Proyecto o conversación no encontrados (o sin acceso: las conversaciones son privadas)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ver una conversación",
+        "tags": [
+          "chat"
+        ]
+      },
+      "patch": {
+        "operationId": "rename_conversation_api_v1_projects__project_id__conversations__conversation_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Chat desactivado por un administrador (chat_disabled)"
+          },
+          "404": {
+            "description": "Proyecto o conversación no encontrados (o sin acceso: las conversaciones son privadas)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Renombrar una conversación",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/conversations/{conversation_id}/turns": {
+      "get": {
+        "description": "Turnos del más antiguo al más reciente, revalidados con la autorización y la exclusión actuales.",
+        "operationId": "list_turns_api_v1_projects__project_id__conversations__conversation_id__turns_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TurnPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Chat desactivado por un administrador (chat_disabled)"
+          },
+          "404": {
+            "description": "Proyecto o conversación no encontrados (o sin acceso: las conversaciones son privadas)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Historial de una conversación",
+        "tags": [
+          "chat"
+        ]
+      },
+      "post": {
+        "description": "Ejecuta el turno en la misma petición y lo guarda. Repetir el mismo ``client_turn_id`` devuelve el guardado.",
+        "operationId": "create_turn_api_v1_projects__project_id__conversations__conversation_id__turns_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TurnCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TurnOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Chat desactivado por un administrador (chat_disabled)"
+          },
+          "404": {
+            "description": "Proyecto o conversación no encontrados (o sin acceso: las conversaciones son privadas)"
+          },
+          "409": {
+            "description": "No hay índice de búsqueda publicado (chat_index_unavailable)"
+          },
+          "422": {
+            "description": "Ámbito sin documentos (chat_scope_empty), búsqueda demasiado amplia (search_too_broad), carpeta ajena (folder_not_saved) o datos no válidos"
+          }
+        },
+        "summary": "Buscar, contar o listar sin IA",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/conversations/{conversation_id}/turns/{turn_id}/items": {
+      "get": {
+        "description": "Página del listado de un turno, recalculada con el ámbito y la exclusión actuales.",
+        "operationId": "list_turn_items_api_v1_projects__project_id__conversations__conversation_id__turns__turn_id__items_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "turn_id",
+            "required": true,
+            "schema": {
+              "title": "Turn Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListItemPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Chat desactivado por un administrador (chat_disabled)"
+          },
+          "404": {
+            "description": "Proyecto o conversación no encontrados (o sin acceso: las conversaciones son privadas)"
+          },
+          "422": {
+            "description": "El proyecto ya no tiene contexto (chat_scope_empty)"
+          }
+        },
+        "summary": "Otra página de un listado",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/documents": {
       "get": {
         "description": "Documentos de la caché de doc_organize (por carpeta de origen y ruta si no se pide otro orden), con su estado\nde conversión. La búsqueda mira la ruta relativa a la carpeta, nunca la del servidor.",
@@ -22117,6 +23456,148 @@
           }
         },
         "summary": "Ver una salida convertida",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/outputs/annotations": {
+      "get": {
+        "description": "Descripciones automáticas de imagen (para marcarlas en el visor: no son contenido del documento) y secciones,\nleídas del JSON de conversión (3.9.0). Vacías si el Markdown no tiene JSON.",
+        "operationId": "get_output_annotations_api_v1_projects__project_id__outputs_annotations_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Markdown relativo a Conversión/",
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "description": "Markdown relativo a Conversión/",
+              "maxLength": 4096,
+              "title": "Path",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutputAnnotations"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "Ruta no válida"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "404": {
+            "description": "Proyecto no encontrado (o sin acceso)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Ubicación no disponible"
+          }
+        },
+        "summary": "Anotaciones de una salida para el visor",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/outputs/image": {
+      "get": {
+        "description": "Imagen referenciada desde un Markdown convertido (3.9.0, G59): la referencia se normaliza y se valida aquí.",
+        "operationId": "get_output_image_api_v1_projects__project_id__outputs_image_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Markdown relativo a Conversión/ que referencia la imagen",
+            "in": "query",
+            "name": "md",
+            "required": true,
+            "schema": {
+              "description": "Markdown relativo a Conversión/ que referencia la imagen",
+              "maxLength": 4096,
+              "title": "Md",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Referencia tal como aparece en el Markdown (\\ o /)",
+            "in": "query",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "description": "Referencia tal como aparece en el Markdown (\\ o /)",
+              "maxLength": 4096,
+              "title": "Ref",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "Ruta no válida"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "404": {
+            "description": "Proyecto no encontrado (o sin acceso)"
+          },
+          "415": {
+            "description": "No es una imagen (output_type_not_allowed)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Ubicación no disponible"
+          }
+        },
+        "summary": "Imagen de una salida convertida",
         "tags": [
           "documents"
         ]

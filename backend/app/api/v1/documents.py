@@ -23,6 +23,7 @@ from app.api.v1.schemas import (
     SubfolderList,
     SubfolderOut,
 )
+from app.api.v1.schemas.chat import OutputAnnotations
 from app.domain.documents import service as documents
 from app.domain.passages.query import VisibleFn, search_passages
 from app.domain.passages.store import folder_of
@@ -228,6 +229,62 @@ def get_output(
             "Content-Disposition": f"inline; filename*=UTF-8''{quote(output.name)}",
         },
     )
+
+
+_VIEWER_HEADERS: dict[str, str] = {
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": "private, no-store",
+    "Content-Security-Policy": "default-src 'none'; sandbox; frame-ancestors 'none'",
+}
+
+
+@router.get(
+    "/{project_id}/outputs/image",
+    response_class=Response,
+    summary="Imagen de una salida convertida",
+    responses={
+        **_ERRORS,
+        400: {"description": "Ruta no válida"},
+        415: {"description": "No es una imagen (output_type_not_allowed)"},
+        503: {"description": "Ubicación no disponible"},
+    },
+)
+def get_output_image(
+    project_id: int,
+    user: CurrentUser,
+    db: DbSession,
+    settings: SettingsDep,
+    md: Annotated[str, Query(max_length=4096, description="Markdown relativo a Conversión/ que referencia la imagen")],
+    ref: Annotated[str, Query(max_length=4096, description=r"Referencia tal como aparece en el Markdown (\ o /)")],
+) -> Any:
+    """Imagen referenciada desde un Markdown convertido (3.9.0, G59): la referencia se normaliza y se valida aquí."""
+    access = projects.get_access(db, project_id, user)
+    output = documents.image_for_markdown(settings, access.project, md, ref)
+    return Response(
+        content=output.content,
+        media_type=output.content_type,
+        headers={**_VIEWER_HEADERS, "Content-Disposition": f"inline; filename*=UTF-8''{quote(output.name)}"},
+    )
+
+
+@router.get(
+    "/{project_id}/outputs/annotations",
+    response_model=OutputAnnotations,
+    summary="Anotaciones de una salida para el visor",
+    responses={**_ERRORS, 400: {"description": "Ruta no válida"}, 503: {"description": "Ubicación no disponible"}},
+)
+def get_output_annotations(
+    project_id: int,
+    user: CurrentUser,
+    db: DbSession,
+    settings: SettingsDep,
+    path: Annotated[str, Query(max_length=4096, description="Markdown relativo a Conversión/")],
+) -> OutputAnnotations:
+    """Descripciones automáticas de imagen (para marcarlas en el visor: no son contenido del documento) y secciones,
+    leídas del JSON de conversión (3.9.0). Vacías si el Markdown no tiene JSON."""
+    access = projects.get_access(db, project_id, user)
+    found = documents.output_annotations(settings, access.project, path)
+    return OutputAnnotations(image_descriptions=found.image_descriptions, sections=found.sections)
 
 
 @router.get(

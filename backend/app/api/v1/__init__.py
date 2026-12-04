@@ -1,5 +1,5 @@
 """API v1: auth, users, sessions y audit (Fase 1); locations, fs, admin e instance (Fase 2); projects y runs (Fase 3);
-documents (Fase 5); duplicates (Fase 6); context (Fase 7); ai (Fase 8); tenancy (Fase 9).
+documents (Fase 5); duplicates (Fase 6); context (Fase 7); ai (Fase 8); tenancy (Fase 9); chat (fase 12).
 
 Todo método no seguro bajo ``/api/v1`` exige token CSRF (``csrf_protect``).
 """
@@ -12,6 +12,7 @@ from app.api.v1 import (
     ai,
     audit,
     auth,
+    chat,
     context,
     documents,
     duplicates,
@@ -40,4 +41,5 @@ router.include_router(projects.router)
 router.include_router(documents.router)
 router.include_router(duplicates.router)
 router.include_router(context.router)
+router.include_router(chat.router)
 router.include_router(runs.router)

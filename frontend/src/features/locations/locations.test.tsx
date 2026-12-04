@@ -309,6 +309,28 @@ describe('SettingsPage', () => {
     expect(await reset?.json()).toEqual({ values: { password_min_length: null } });
   });
 
+  it('cambia un ajuste booleano con un interruptor (chat, 3.9.0)', async () => {
+    const chat = [
+      { key: 'chat_enabled', value: true, default: true, source: 'default', group: 'chat' },
+      { key: 'chat_retention_days', value: 0, default: 0, source: 'default', group: 'chat' },
+    ];
+    const fetchMock = stubApi({
+      ...session(ADMIN),
+      'GET /api/v1/admin/settings': { body: { items: chat } },
+      'PATCH /api/v1/admin/settings': { body: { items: chat } },
+    });
+    const user = userEvent.setup();
+
+    renderRoute('/admin/settings');
+    expect(await screen.findByRole('heading', { name: 'Chat documental' })).toBeInTheDocument();
+    await user.click(screen.getByRole('switch', { name: 'Chat documental' }));
+    await user.click(screen.getByRole('button', { name: 'Guardar Chat documental' }));
+
+    await waitFor(() => expect(callsTo(fetchMock, 'PATCH', '/api/v1/admin/settings')).toHaveLength(1));
+    const [save] = callsTo(fetchMock, 'PATCH', '/api/v1/admin/settings');
+    expect(await save?.json()).toEqual({ values: { chat_enabled: false } });
+  });
+
   it('agrupa los ajustes por sección y deja los de IA para «IA › Parámetros» (W1)', async () => {
     stubApi({ ...session(ADMIN), 'GET /api/v1/admin/settings': { body: SETTINGS } });
 

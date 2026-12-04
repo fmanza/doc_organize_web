@@ -467,3 +467,69 @@ def json_output(project: Project, raw: bytes, output: str) -> bytes:
         folder = _folder_of(project, output)
         data["source_path"] = f"{folder}/{source}" if folder else source
     return json.dumps(data, ensure_ascii=False).encode("utf-8")
+
+
+# --- visor del chat (fase 12) ----------------------------------------------------------------------------------------
+
+_IMAGE_TYPES: Final = frozenset(t for t in OUTPUT_TYPES.values() if t.startswith("image/"))
+
+
+def image_for_markdown(settings: Settings, project: Project, markdown: str, reference: str) -> OutputContent:
+    r"""Imagen que referencia el Markdown ``markdown`` (relativo a ``Conversión/``) con ``reference``, relativa a él.
+
+    La referencia se normaliza aquí (G59: doc_organize escribe ``\`` en Windows) y se rechaza si es absoluta, remota
+    o sale de ``Conversión/``; después pasa por ``read_output`` (resolvedor y lectura dentro de la carpeta).
+
+    Raises:
+        InvalidRelativePathError: ``markdown`` no es relativo.
+        OutputTypeNotAllowedError: No es una imagen.
+        OutputNotFoundError: No existe, o la referencia es absoluta, remota o sale de ``Conversión/``.
+    """
+    md = normalize_relative(markdown)
+    ref = reference.strip().replace("\\", "/")
+    if not md.lower().endswith(".md") or not ref or ":" in ref or ref.startswith("/"):
+        raise OutputNotFoundError()
+    parts: list[str] = []
+    for part in [*PurePosixPath(md).parent.parts, *ref.split("/")]:
+        if part in ("", "."):
+            continue
+        if part == "..":
+            if not parts:
+                raise OutputNotFoundError()
+            parts.pop()
+        else:
+            parts.append(part)
+    target = "/".join(parts)
+    if OUTPUT_TYPES.get(Path(target).suffix.lower()) not in _IMAGE_TYPES:
+        raise OutputTypeNotAllowedError("Solo se sirven imágenes PNG, JPEG, GIF o WebP.")
+    return read_output(settings, project, target)
+
+
+@dataclass(frozen=True)
+class OutputAnnotations:
+    """Descripciones automáticas de imagen y secciones de una salida, del JSON de conversión."""
+
+    image_descriptions: list[str]
+    sections: list[str]
+
+
+def output_annotations(settings: Settings, project: Project, markdown: str) -> OutputAnnotations:
+    """Anotaciones del ``.md`` (vacías si no tiene JSON o no se puede leer).
+
+    Raises:
+        InvalidRelativePathError: Ruta no relativa.
+        OutputTypeNotAllowedError: No es un ``.md``.
+    """
+    from app.integrations.doc_organize.conversion_json import ConversionReadError, parse_conversion_json
+
+    md = normalize_relative(markdown)
+    if not md.lower().endswith(".md"):
+        raise OutputTypeNotAllowedError("Las anotaciones son de un Markdown convertido.")
+    try:
+        data = read_output(settings, project, f"{md[:-3]}.json").content
+        record = parse_conversion_json(json.loads(data))
+    except (OutputNotFoundError, OutputTooLargeError, ConversionReadError, ValueError):
+        return OutputAnnotations(image_descriptions=[], sections=[])
+    descriptions = list(dict.fromkeys(d for chunk in record.chunks for d in chunk.image_descriptions))
+    sections = list(dict.fromkeys(h for chunk in record.chunks for h in chunk.headings))
+    return OutputAnnotations(image_descriptions=descriptions, sections=sections)

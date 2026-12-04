@@ -362,6 +362,14 @@
       "ai_max_documents_per_run": {
         "label": "Documents with AI per run",
         "hint": "Maximum number of documents a context build can send to the AI, per task (classify and describe each count separately). A feature with its own maximum in “Models by feature” uses the lower one."
+      },
+      "chat_enabled": {
+        "label": "Document chat",
+        "hint": "When on, project members can search, count and list documents from the chat. Without AI nothing is sent anywhere."
+      },
+      "chat_retention_days": {
+        "label": "Conversation retention (days)",
+        "hint": "Conversations with no activity for this long are deleted. 0 = never deleted."
       }
     },
     "aiMoved": "AI timeouts, retries and limits are now in",
@@ -369,10 +377,13 @@
     "sections": {
       "security": "Session and sign-in",
       "locations": "Locations",
-      "storage": "Retention and quotas"
+      "storage": "Retention and quotas",
+      "chat": "Document chat"
     },
     "usedIn": "Used in:",
-    "usedInLabel": "Features that use {{label}}"
+    "usedInLabel": "Features that use {{label}}",
+    "enabled": "On",
+    "disabled": "Off"
   },
   "capabilities": {
     "title": "Instance capabilities",
