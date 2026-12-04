@@ -3,7 +3,7 @@
 Contrato: **no se parchea doc_organize desde la web**; cada hueco tiene un rodeo en
 `backend/app/integrations/doc_organize/` hasta que la librería lo resuelva (tareas `L-*` de `TAREAS_DOC_ORGANIZE.md`).
 
-**Estado (2026-12-04)**: `develop` consume **doc_organize 2.15.1**, la última release publicada (la web 3.7.2 salió con la
+**Estado (2026-12-04)**: `develop` consume **doc_organize 2.15.2**, la última release publicada (la web 3.7.2 salió con la
 2.15.0). Quedan **dos
 huecos abiertos: G47 y G49**; G50 se descartó tras medirlo. La 3.0 retira los últimos rodeos de huecos ya resueltos
 (G23 y G30). El historial de versiones fijadas desde la 0.9.3 está en la columna «Resuelto en» de la tabla
@@ -18,6 +18,7 @@ huecos abiertos: G47 y G49**; G50 se descartó tras medirlo. La 3.0 retira los �
 
 | # | Resuelto en | Cómo | Rodeo retirado |
 |---|---|---|---|
+| G52 | doc_organize 2.15.2 (2026-12-04) | Las herramientas `get_document` y `propose_decision` del `ReviewAgent` comparan la clave en NFC y conservan la original: un nombre de fichero creado en macOS (tildes NFD) quedaba sin propuesta porque el modelo reescribe la clave en NFC («no está en tu parte de la cola»). Sin rodeo en la web: basta con la versión nueva. |
 | G51 | doc_organize 2.15.1 (2026-12-04) | `_needs_ocr` también pide OCR si alguna página de `confidence.pages` tiene `parse_score` NaN: antes solo miraba la nota global, que descarta esas páginas, y un PDF mixto (páginas nativas y escaneadas) quedaba en la caché como `success` sin el texto escaneado. Lo detectó la auditoría del chat documental | Ninguno (no lo había). Los PDF mixtos ya en la caché solo se reprocesan si el fichero cambia o con «Forzar reconversión» en [Escaneo](../guides/escaneo.md#forzar-reconversión) |
 | G48 | doc_organize 2.10.0; web 3.6.0 (2026-12-03) | Las tres plantillas incluidas, con los **mismos slugs** (las decisiones siguen valiendo), tienen pocas palabras clave por valor, frases propias del tema o del tipo de documento y ninguna compartida; las SGI añaden el eje de etiqueta `marcos`. En un corpus real de unos 2500 documentos, los tipos incoherentes con el nombre del documento bajan del 82 % al 3 % (`calidad`), del 42 % al 6 % (`sgi-integrado`) y del 31 % al 1 % (`sgi-iso27001`). `calidad` trae perfil para la IA; las SGI conservan las descripciones, porque las nuevas no acertaron más con IA | Las versiones corregidas para importar como plantillas personalizadas en la guía [Plantillas de taxonomía](../guides/plantillas_taxonomia.md#las-plantillas-incluidas) |
 | G50 | Descartado (2026-12-03) | Medido en un corpus real de unos 2500 documentos: «documentos cubiertos sin conflicto» **empeora** en 4 de los 6 ejes con las plantillas corregidas de G48, cuya mejora es de precisión (tipos incoherentes con el nombre del documento del 82 % al 3 %), algo que ninguna métrica sin referencia ve; además, una palabra clave genérica la inflaría. `TaxonomyRulesReport.improves_on` no cambia | Ninguno: la guía [Taxonomías](../guides/taxonomias.md#comprobar-antes-de-construir) explica que la cobertura y los conflictos no dicen si las reglas aciertan y que una propuesta se juzga con una muestra |

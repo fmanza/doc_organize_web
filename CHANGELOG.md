@@ -12,6 +12,9 @@ ROADMAP (`0.<fase+1>.0`).
   convertido sin el texto de las páginas escaneadas (lo detectó la auditoría del chat documental). Los PDF mixtos que ya
   están en la caché no se reprocesan solos: hace falta que el fichero cambie o un escaneo con
   [«Forzar reconversión»](docs/guides/escaneo.md#forzar-reconversión).
+- **backend**: doc_organize 2.15.2. «Propuestas del revisor» propone también para los documentos con tildes en el
+  nombre escritas en otra forma Unicode (ficheros creados en macOS): antes el revisor rechazaba su clave y esos
+  documentos se quedaban sin propuesta.
 
 ## [3.7.2] - 2026-12-04
 
