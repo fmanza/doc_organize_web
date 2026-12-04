@@ -25,13 +25,18 @@ DEFAULT_K: Final = (1, 5, 10)
 
 
 class EvalQuery(BaseModel):
-    """Una consulta etiquetada. ``expected_sources``: salidas (``.md`` relativos a ``Conversión/``) que la responden."""
+    """Una consulta etiquetada. ``expected_sources``: salidas (``.md`` relativos a ``Conversión/``) que la responden.
+
+    ``superseded_sources``: versiones anteriores de esas fuentes. No cuentan como acierto; el informe cuenta las
+    consultas en las que una de ellas sale por delante de la vigente.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
     id: str = Field(min_length=1, max_length=64)
     question: str = Field(min_length=1, max_length=500)
     expected_sources: list[str] = Field(default_factory=list, max_length=100)
+    superseded_sources: list[str] = Field(default_factory=list, max_length=100)
     answerable: bool = True
     language: str = Field(default="es", min_length=2, max_length=8)
     split: Literal["dev", "held_out"] = "dev"
@@ -62,6 +67,9 @@ class QueryOutcome:
     expected: int
     seconds: float
     tags: list[str] = field(default_factory=list)
+    #: Tiene versiones anteriores etiquetadas / una de ellas sale antes que cualquier fuente vigente.
+    has_superseded: bool = False
+    superseded_first: bool = False
 
 
 @dataclass(frozen=True)
@@ -79,6 +87,8 @@ class EvalReport:
     latency_p95: float
     errors: int
     by_tag: dict[str, dict[str, float]]
+    with_superseded: int = 0
+    superseded_first: int = 0
 
     def as_dict(self) -> dict[str, object]:
         return {
@@ -92,6 +102,7 @@ class EvalReport:
             "latency_seconds": {"p50": round(self.latency_p50, 4), "p95": round(self.latency_p95, 4)},
             "errors": self.errors,
             "by_tag": self.by_tag,
+            "superseded": {"queries": self.with_superseded, "ranked_before_current": self.superseded_first},
         }
 
 
@@ -129,7 +140,20 @@ def run_query(query: EvalQuery, retrieve: Retriever, *, max_k: int) -> QueryOutc
     expected = list(dict.fromkeys(unicodedata.normalize("NFC", s) for s in query.expected_sources))
     position = {source: index for index, source in enumerate(returned, start=1)}
     ranks = sorted(position[s] for s in expected if s in position)
-    return QueryOutcome(query.id, query.answerable, len(returned), ranks, len(expected), seconds, list(query.tags))
+    superseded = {unicodedata.normalize("NFC", s) for s in query.superseded_sources}
+    old = [position[s] for s in superseded if s in position]
+    first = bool(old) and (not ranks or min(old) < ranks[0])
+    return QueryOutcome(
+        query.id,
+        query.answerable,
+        len(returned),
+        ranks,
+        len(expected),
+        seconds,
+        list(query.tags),
+        has_superseded=bool(superseded),
+        superseded_first=first,
+    )
 
 
 def _mean(values: Sequence[float]) -> float:
@@ -146,7 +170,17 @@ def evaluate(query_set: QuerySet, retrieve: Retriever, *, ks: Sequence[int] = DE
             outcomes.append(run_query(query, retrieve, max_k=max_k))
         except Exception:  # noqa: BLE001 - el arnés no se detiene por una consulta (se cuenta como error)
             errors += 1
-            outcomes.append(QueryOutcome(query.id, query.answerable, 0, [], len(query.expected_sources), 0.0))
+            outcomes.append(
+                QueryOutcome(
+                    query.id,
+                    query.answerable,
+                    0,
+                    [],
+                    len(query.expected_sources),
+                    0.0,
+                    has_superseded=bool(query.superseded_sources),
+                )
+            )
     graded = [o for o in outcomes if o.answerable and o.expected]
     unanswerable = [o for o in outcomes if not o.answerable]
     tags = sorted({t for o in graded for t in o.tags})
@@ -170,4 +204,6 @@ def evaluate(query_set: QuerySet, retrieve: Retriever, *, ks: Sequence[int] = DE
         latency_p95=percentile(latencies, 0.95),
         errors=errors,
         by_tag=by_tag,
+        with_superseded=sum(1 for o in graded if o.has_superseded),
+        superseded_first=sum(1 for o in graded if o.superseded_first),
     )

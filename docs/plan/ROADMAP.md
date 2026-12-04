@@ -246,7 +246,7 @@ Especificación: [PROMPT_CHAT_DOCUMENTAL.md](PROMPT_CHAT_DOCUMENTAL.md) (v1.5, �
 
 | Fase | Nombre | Versión | Requiere de doc_organize |
 |---|---|---|---|
-| 11 | Inspección y línea base — implementada y medida (2026-12-04, 3.8.0); falta revisar las etiquetas de las consultas | 3.8.0 | — (consume 2.15.2) |
+| 11 | Inspección y línea base — **cerrada** (2026-12-04, 3.8.0; etiquetas revisadas por una persona) | 3.8.0 | — (consume 2.15.2) |
 | 12 | Consulta sin IA | — | Formato de conversión ampliado (G53–G57); si no está publicado, rodeos en la capa y modo degradado de JSON antiguos. OCR por página: 2.15.1 (G51) |
 | 13 | Consulta con IA | — | Tarea `answer` (G63) |
 | 14 | Reutilización y entrega | — | — |
@@ -260,7 +260,9 @@ Especificación: [PROMPT_CHAT_DOCUMENTAL.md](PROMPT_CHAT_DOCUMENTAL.md) (v1.5, �
 > el wheel de `uv.lock` (5/5 casos). Recall de partida con 46 consultas etiquetadas: recall@10 = 0,60 (preguntas
 > naturales 0,18; palabras clave 0,85); p95 4,9 s, y el tope de 5 s no se cumplía en consultas con palabras vacías
 > (corregido con un hotfix en la misma 3.8.0: máximo medido 3,0 s; ADR-019 §5).
-> **Queda** la revisión humana de las etiquetas (las preparó un asistente de IA).
+> Una persona revisó las etiquetas el 2026-12-04. Desde entonces solo cuenta la versión vigente de cada documento, y
+> con las etiquetas revisadas el recall@10 sigue en 0,60 y el p95 baja a 0,13 s. En 2 de las 5 consultas con versiones
+> etiquetadas, la antigua sale antes que la vigente.
 
 - WD-11.1 Esta sección del ROADMAP con las fases 11–15.
 - WD-11.2 [ADR-019](../adr/ADR-019-chat-documental.md): decisiones, inventario, riesgos, contratos propuestos para las

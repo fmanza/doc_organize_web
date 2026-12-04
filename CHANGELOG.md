@@ -5,6 +5,14 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+### Added
+
+- **backend**: el arnés de evaluación de la recuperación acepta `superseded_sources`, las versiones anteriores de cada
+  fuente esperada. No cuentan como acierto, y el informe dice en cuántas consultas una de ellas sale por delante de la
+  versión vigente.
+- **docs**: fase 11 del chat documental cerrada. Una persona revisó las etiquetas de las consultas, y el ADR-019 §5
+  recoge los criterios y la nueva medición: recall@10 0,60 y p95 0,13 s.
+
 ## [3.8.0] - 2026-12-04
 
 Chat documental, fase 11: inspección y línea base ([ADR-019](docs/adr/ADR-019-chat-documental.md), sesión
