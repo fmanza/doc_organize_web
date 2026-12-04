@@ -147,18 +147,26 @@ fragmentos con `success`; con OCR recupera las dos páginas; y el **mixto autom�
 cubre la librería.
 
 **Recall de partida de `/search`** (2026-12-04): 46 consultas etiquetadas sobre el corpus real (42 con respuesta, 4
-sin ella; 12 reservadas, `held_out`), guardadas fuera del repositorio. Las etiquetó un asistente de IA buscando todas las
-fuentes de cada respuesta en el corpus; **están pendientes de revisión humana** (§17: otra IA nunca es el único
-criterio) y pueden cambiar las cifras.
+sin ella; 12 reservadas, `held_out`), guardadas fuera del repositorio. Las etiquetó un asistente de IA buscando todas
+las fuentes de cada respuesta en el corpus, y **las revisó una persona** (§17) consulta a consulta con estos criterios:
+- **Versiones:** solo la versión vigente de un documento cuenta como acierto. Las anteriores van en
+  `superseded_sources`, y el informe cuenta cuántas veces una de ellas sale por delante de la vigente.
+- **Normas y guías externas:** cuentan también cuando la pregunta habla de la empresa.
+- **Duplicados:** todas las copias de un mismo documento cuentan.
+- **Descripciones automáticas de imagen:** se mantienen como respondibles, para comprobar que el chat las marca.
 
-| Métrica | Valor |
-|---|---|
-| Recall@1 / @5 / @10 | 0,40 / 0,60 / 0,60 |
-| nDCG@10 · MRR | 0,56 · 0,59 |
-| Por tipo de consulta (recall@10) | palabras clave 0,85 (20) · **preguntas naturales 0,18** (17) · códigos 1,0 (3) · inglés 1,0 (3) · descripción automática 1,0 (2) |
-| Por forma del documento (recall@10) | tablas de hoja de cálculo 0 (2) · PPTX 0 (2) · NFD 0 (2): las seis son preguntas naturales, así que aún no se distingue el efecto de la forma del de la pregunta |
-| Sin respuesta con resultados | 1 de 4 |
-| Latencia (evaluación) | p50 0,15 s · **p95 4,9 s** |
+La revisión añadió fuentes internas o guías que se habían pasado en cinco consultas y dejó cinco con versiones
+anteriores.
+
+| Métrica | Etiquetas revisadas (después del hotfix) | Primera medición, sin revisar |
+|---|---|---|
+| Recall@1 / @5 / @10 | 0,39 / 0,60 / 0,60 | 0,40 / 0,60 / 0,60 |
+| nDCG@10 · MRR | 0,56 · 0,60 | 0,56 · 0,59 |
+| Por tipo de consulta (recall@10) | palabras clave 0,86 (20) · **preguntas naturales 0,18** (17) · códigos 0,92 (3) · inglés 1,0 (3) · descripción automática 1,0 (2) | palabras clave 0,85 · naturales 0,18 · códigos 1,0 |
+| Por forma del documento (recall@10) | tablas de hoja de cálculo 0 (2) · PPTX 0 (2) · NFD 0 (2): las seis son preguntas naturales, así que aún no se distingue el efecto de la forma del de la pregunta | igual |
+| Versión anterior por delante de la vigente | 2 de 5 | — |
+| Sin respuesta con resultados | 1 de 4 | 1 de 4 |
+| Latencia (evaluación) | p50 0,08 s · p95 0,13 s | p50 0,15 s · **p95 4,9 s** (antes del hotfix) |
 
 Lecturas para la fase 12:
 
@@ -179,6 +187,9 @@ Lecturas para la fase 12:
    total son los mismos.
 3. Las descripciones automáticas se encuentran (recall 1,0), y por eso el chat debe marcarlas (`generated`): las dos
    consultas de prueba buscan textos que solo existen en descripciones inventadas por el modelo de descripción.
+4. **Las versiones antiguas compiten con las vigentes**: en 2 de las 5 consultas con versiones etiquetadas, la anterior
+   sale por delante. La recuperación de la fase 12 necesita saber qué documentos son versiones de otro y preferir el
+   vigente, o al menos avisar de que hay varias versiones.
 
 Para el recuento de no indexados por estado de conversión hacen falta los `cache.db` del proyecto (`--cache-db`), que
 están en el estado local de la aplicación, no en la carpeta de salidas.

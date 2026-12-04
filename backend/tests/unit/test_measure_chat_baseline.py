@@ -65,6 +65,30 @@ def test_sources_are_compared_in_nfc() -> None:
     assert evaluate(queries, lambda _: [nfd]).recall[1] == 1.0
 
 
+def test_superseded_versions_do_not_count_and_are_reported_when_first() -> None:
+    queries = QuerySet(
+        queries=[
+            EvalQuery(id="a", question="antes", expected_sources=["v5.md"], superseded_sources=["v3.md"]),
+            EvalQuery(id="b", question="despues", expected_sources=["v5.md"], superseded_sources=["v3.md"]),
+            EvalQuery(id="c", question="solo vieja", expected_sources=["v5.md"], superseded_sources=["v3.md"]),
+            EvalQuery(id="d", question="sin versiones", expected_sources=["x.md"]),
+        ]
+    )
+    results = {
+        "antes": ["v3.md", "v5.md"],
+        "despues": ["v5.md", "v3.md"],
+        "solo vieja": ["v3.md"],
+        "sin versiones": ["x.md"],
+    }
+
+    report = evaluate(queries, lambda q: results[q], ks=(1, 5))
+
+    assert report.recall[1] == pytest.approx(2 / 4)  # la versión antigua nunca es un acierto
+    assert report.recall[5] == pytest.approx(3 / 4)
+    assert (report.with_superseded, report.superseded_first) == (3, 2)
+    assert report.as_dict()["superseded"] == {"queries": 3, "ranked_before_current": 2}
+
+
 def test_query_set_rejects_unknown_fields() -> None:
     with pytest.raises(ValueError):
         QuerySet.model_validate({"version": 1, "queries": [{"id": "a", "question": "q", "extra": 1}]})

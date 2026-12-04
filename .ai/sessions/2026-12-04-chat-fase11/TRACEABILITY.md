@@ -148,15 +148,32 @@ función SQLite recibe valores enlazados; los documentos excluidos no se cuentan
   hotfix, el fragmento se calcula fila a fila con `snippet_query`, que solo marca las palabras de 4 o más letras, y
   con el presupuesto `SNIPPET_SECONDS`. No volver a poner `snippet()` en la consulta paginada.
 - **[evaluación]**: el arnés compara fuentes en NFC; las rutas del índice son las del disco (pueden estar en NFD).
-- **[chat]**: la fase 11 no está **cerrada** hasta medir la línea base sobre un corpus real (ADR-019 §5); no planificar
-  la fase 12 sin esas cifras.
+- **[chat]**: la fase 12 se mide contra la línea base del ADR-019 §5 (etiquetas revisadas); no cambiar las etiquetas
+  para que salga mejor y no ajustar nada a las consultas `held_out`.
+- **[evaluación]**: solo la versión vigente es `expected_sources`; las anteriores van en `superseded_sources` y el
+  informe cuenta `superseded.ranked_before_current`. Aunque las devuelva, nunca cuentan como acierto.
+
+## Revisión humana de las etiquetas (2026-12-04)
+
+Revisadas con el usuario en cuatro tandas, siguiendo los criterios del ADR-019 §5:
+- **Versiones:** solo cuenta la vigente; las anteriores se anotan aparte.
+- **Normas y guías externas:** cuentan.
+- **Duplicados:** cuentan todas las copias.
+- **Descripciones automáticas de imagen:** se mantienen.
+
+Cambios:
+- versiones anteriores anotadas en q03, q04, q09, q11 y q17;
+- fuentes añadidas en q05, q17, q22, q32 y q42.
+
+El arnés gana el campo `superseded_sources` (test `test_superseded_versions_do_not_count_and_are_reported_when_first`).
+Medición repetida: recall@10 0,60, MRR 0,60, p95 0,13 s y versión anterior por delante de la vigente en 2 de 5 (informe
+en `build/logs/chat_baseline_vd_revisada.json`, solo cifras agregadas).
 
 ## Veredicto final
-Veredicto: GO_CONDICIONAL
+Veredicto: GO (fase 11 cerrada tras la revisión humana de las etiquetas, 2026-12-04)
 Pendientes al cierre:
-- Línea base real **medida** (ADR-019 §5, 2026-12-04), con recall de partida sobre 46 consultas etiquetadas por la IA
-  (fuera del repositorio, en `build/private/consultas_vd.json`): **falta la revisión humana** de las etiquetas.
-  Opcional: `cache.db` del proyecto (`--cache-db`) para los no indexados por estado.
+- Línea base real **medida** y etiquetas **revisadas** (ADR-019 §5). Opcional: `cache.db` del proyecto
+  (`--cache-db`) para los no indexados por estado.
 - ~~Tope de 5 s de `/search` incumplido~~: **corregido con `/hotfix`** (ver «Hotfix» abajo).
 - Heurística de índices (puntos guía) sin aciertos en el corpus real: rehacer en la fase 12 o con `labels` (G55).
 - `PARIDAD.md`: sin fila (el chat no existía en la web integrada).
