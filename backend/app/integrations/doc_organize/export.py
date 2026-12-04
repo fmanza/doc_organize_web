@@ -56,6 +56,8 @@ class ExportRequest:
         states: Carpeta de estado de cada carpeta de origen (una caché y un historial de errores en cada una).
         rename: Ruta absoluta de un documento → ruta que ve el usuario (``2024/facturas/a.pdf``).
         clean: Mensaje de error → mensaje sin rutas del contenedor.
+        include_owner: Conservar la cuenta propietaria de cada fichero (dato personal, 3.7.1): solo si quien exporta
+            es owner del proyecto o admin; si no, ``cache_export.json`` la lleva vacía.
     """
 
     output_root: Path
@@ -69,6 +71,7 @@ class ExportRequest:
     roots: tuple[str, ...] = ()
     #: Si una ruta absoluta de la caché queda fuera por la exclusión efectiva (web 2.7, ADR-017): no se exporta.
     skip: Callable[[str], bool] | None = field(default=None, compare=False, repr=False)
+    include_owner: bool = False
     #: Entradas ya cargadas (la vista previa y la escritura del ZIP leen las cachés una sola vez).
     loaded: dict[str, Any] = field(default_factory=dict, compare=False, repr=False)
 
@@ -97,6 +100,7 @@ def _entries(request: ExportRequest) -> list[CacheEntry]:
             update={
                 "file_path": request.rename(entry.file_path),
                 "error_message": request.clean(entry.error_message) if entry.error_message else None,
+                "owner_name": entry.owner_name if request.include_owner else None,
             }
         )
         for entry in entries

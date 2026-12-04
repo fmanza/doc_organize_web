@@ -6,6 +6,9 @@
 - Excel: la caché (``cache``), los errores de escaneo (``errors``: estado actual e histórico), el historial del
   contexto (``context_history``, 1.5.0) o los documentos del contexto con sus ejes (``context_documents``, 2.0).
 
+``cache_export.json`` lleva el propietario de cada fichero (si el proyecto lo guarda) solo cuando quien lanzó la
+exportación es owner del proyecto o admin al ejecutarse, como en la lista de documentos (3.7.1).
+
 ``cache_export.json`` y los Excel no llevan rutas del contenedor: las rutas de documentos van relativas a su carpeta de
 origen (``2024/facturas/a.pdf``) y los mensajes de error, enmascarados. Excepción aceptada por el mantenedor hasta que
 doc_organize lo corrija: los JSON de ``Conversión/`` que van en el ZIP llevan ``source_path`` absoluta (G23).
@@ -20,8 +23,10 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Final
 
-from app.db.models import Project
+from app.db.models import Project, User
 from app.domain.documents.paths import DocumentNamer, folder_roots
+from app.domain.projects.errors import ProjectForbiddenError, ProjectNotFoundError
+from app.domain.projects.service import get_access
 from app.domain.runs.operations import ExportXlsxParams, ExportZipParams
 from app.domain.runs.results import ExportXlsxResult, ExportZipResult
 from app.domain.runs.service import MB, quota_used_bytes
@@ -46,6 +51,20 @@ def _file_name(project: Project, suffix: str) -> str:
     return f"{stem}{suffix}"
 
 
+def _sees_owner(ctx: JobContext, project: Project) -> bool:
+    """Quien lanzó el run es owner del proyecto (o admin) ahora: el propietario de cada fichero es un dato personal."""
+    if ctx.created_by is None:
+        return False
+    with ctx.session_factory() as db:
+        user = db.get(User, ctx.created_by)
+        if user is None or not user.is_active:
+            return False
+        try:
+            return get_access(db, project.id, user).role == "owner"
+        except (ProjectNotFoundError, ProjectForbiddenError):
+            return False
+
+
 def _request(ctx: JobContext, project: Project) -> ExportRequest:
     paths = project_paths(project, ctx)
     source = project.source_location
@@ -63,6 +82,7 @@ def _request(ctx: JobContext, project: Project) -> ExportRequest:
         project_name=project.name,
         created_at=project.created_at,
         skip=None if excluder.empty else excluder.covers,
+        include_owner=project.capture_owner and _sees_owner(ctx, project),
     )
 
 

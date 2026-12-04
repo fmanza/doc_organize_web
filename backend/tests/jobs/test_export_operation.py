@@ -6,7 +6,8 @@ from __future__ import annotations
 
 import json
 import zipfile
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -17,7 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings
-from app.db.models import Artifact, Location, Project
+from app.db.models import Artifact, Location, Project, User
 from app.db.session import get_engine
 from app.domain.projects.service import state_dir
 from app.domain.runs.operations import ExportXlsxParams, ExportZipParams, SearchIndexParams
@@ -28,7 +29,9 @@ from app.jobs import queue
 from app.jobs.context import JobCancelled, JobContext, JobFailed
 from app.jobs.operations import export, search_index
 from tests.api.test_documents import entry, write_cache
-from tests.conftest import project_payload
+from tests.conftest import add_member, project_payload
+
+EXPORT_ZIP = Path("export") / "Proyecto_A.zip"
 
 
 @pytest.fixture
@@ -100,6 +103,44 @@ def test_zip_has_outputs_and_snapshot_without_container_paths(
     assert paths == ["2024/factura.txt", "2024/roto.pdf", "2025/acta.txt"]
     assert "«Origen»/2024/roto.pdf" in snapshot
     _no_container_paths(snapshot, migrated)
+
+
+@pytest.mark.parametrize(
+    ("capture_owner", "exporter", "expected"),
+    [(True, "owner", "ana"), (True, "viewer", None), (True, "editor", None), (False, "owner", None)],
+)
+def test_zip_snapshot_carries_the_file_owner_only_for_project_owners(
+    ctx: JobContext,
+    project: Project,
+    user_client: TestClient,
+    make_user: Callable[..., User],
+    migrated: Settings,
+    capture_owner: bool,
+    exporter: str,
+    expected: str | None,
+) -> None:
+    """El propietario de cada fichero es un dato personal (3.7.1): ``cache_export.json`` solo lo lleva si el proyecto
+    lo guarda y quien lanzó la exportación es owner del proyecto, como en la lista de documentos."""
+    with ctx.session_factory() as session:
+        stored = session.get(Project, project.id)
+        assert stored is not None
+        stored.capture_owner = capture_owner
+        session.commit()
+    project.capture_owner = capture_owner
+    source = Path(project.source_location.container_path)
+    owned = entry(source / "2025" / "acta.txt").model_copy(update={"owner_name": "ana"})
+    write_cache(folder_cache(state_dir(migrated, project.id), "2025"), [owned])
+    if exporter != "owner":
+        add_member(user_client, project.id, make_user, f"miembro-{exporter}", exporter)
+        with ctx.session_factory() as session:
+            member = session.scalars(select(User).where(User.username == f"miembro-{exporter}")).one()
+        ctx = replace(ctx, created_by=member.id)
+
+    export.run_zip(ctx, ExportZipParams(), project)
+
+    with zipfile.ZipFile(ctx.workdir / EXPORT_ZIP) as archive:
+        entries = json.loads(archive.read("cache_export.json"))["entries"]
+    assert [e["owner_name"] for e in entries if e["file_path"].endswith("acta.txt")] == [expected]
 
 
 def test_zip_preview_writes_nothing(ctx: JobContext, project: Project, db: Session) -> None:

@@ -15,6 +15,13 @@ ROADMAP (`0.<fase+1>.0`).
   `calidad-iso9001` (hasta doc_organize 3.0), y no se puede usar para una plantilla personalizada.
 - **docs**: guía de plantillas con «¿Cuál elijo?» y el aviso del cambio de nombre.
 
+### Security
+
+- **backend**: `cache_export.json` (dentro de «Exportar ZIP») llevaba el propietario de cada fichero a cualquier
+  miembro que exportara, aunque la lista de documentos solo se lo muestra a los owners del proyecto y a los
+  administradores. Ahora solo lo lleva si quien lanzó la exportación es owner del proyecto o admin al ejecutarse.
+  Afecta solo a proyectos con «Guardar el propietario de cada fichero» activado (desactivado por defecto).
+
 ## [3.7.0] - 2026-12-03
 
 Plantillas de taxonomía: tres nuevas (ENS, ISO/IEC 42001 y Reglamento de IA) y `sgi-iso27001` revisada, con
