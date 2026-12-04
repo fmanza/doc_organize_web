@@ -5,6 +5,11 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.7.2] - 2026-12-04
+
+Excel de la caché con los metadatos de cada fichero y `ia-iso42001` revisada, con doc_organize 2.15.0. Sin migraciones
+ni cambios en el contrato; se actualiza desde la 3.7.1 cambiando la imagen.
+
 ### Changed
 
 - **backend**: doc_organize 2.15.0. El Excel de la caché añade tamaño, tipo, fecha de creación, permisos y propietario de
