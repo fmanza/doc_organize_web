@@ -5,6 +5,14 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+### Fixed
+
+- **backend**: doc_organize 2.15.1. Los PDF mixtos (páginas nativas y escaneadas) pasan por OCR: antes la conversión
+  solo miraba la nota global de Docling, que ignora las páginas sin texto, y el documento quedaba en la caché como
+  convertido sin el texto de las páginas escaneadas (lo detectó la auditoría del chat documental). Los PDF mixtos que ya
+  están en la caché no se reprocesan solos: hace falta que el fichero cambie o un escaneo con
+  [«Forzar reconversión»](docs/guides/escaneo.md#forzar-reconversión).
+
 ## [3.7.2] - 2026-12-04
 
 Excel de la caché con los metadatos de cada fichero y `ia-iso42001` revisada, con doc_organize 2.15.0. Sin migraciones
