@@ -4,8 +4,9 @@
 - id: 2026-12-04-chat-fase11
 - fecha: 2026-12-04
 - rama: feat/chat-fase-11
-- skill: phase
-- fase: PLAN + AUDIT_PLAN + IMPLEMENT + AUDIT_CODE + VERSION (chat documental, fase 11)
+- skill: phase + hotfix + version_closure
+- fase: PLAN + AUDIT_PLAN + IMPLEMENT + AUDIT_CODE + VERSION (chat documental, fase 11); hotfix del tope de 5 s de
+  `/search`; cierre de la versión 3.8.0
 
 ## Prompt issued
 
@@ -97,6 +98,36 @@ función SQLite recibe valores enlazados; los documentos excluidos no se cuentan
   - `pytest`: 846 passed y 53 skipped. El fallo de formato y el aviso S608 se corrigieron después, y se volvieron a
     pasar la comprobación estática y los tests de búsqueda.
 - **Rollback**: revertir el commit del hotfix; no toca el índice ni el contrato.
+
+## Cierre de la versión 3.8.0 (2026-12-04)
+
+- **Versión**: 3.8.0 en `CHANGELOG.md`, `backend/pyproject.toml`, `backend/app/__init__.py` y `frontend/package.json`,
+  y en sus derivados `uv.lock`, `package-lock.json`, `openapi.json` (`info.version`) y `DOW_TAG` de `.env.example`.
+  Comprobado: coinciden en todos.
+- **API HTTP** (`GET /api/v1/projects/{id}/documents/search`): añade los campos `index_status`, `truncated_total` y
+  `truncated` por resultado. Ningún endpoint nuevo ni retirado. Con el hotfix, `snippet` puede venir vacío si se
+  agota el presupuesto de los fragmentos.
+- **Migraciones**:
+  - ninguna en Alembic ni en `config.db`;
+  - `search.db` pasa al esquema 2 y se rehace sola en el siguiente escaneo o con «Actualizar la búsqueda»;
+  - sin cambios en volúmenes, secretos ni variables `DOW_*`.
+- **Compatibilidad**:
+  - doc_organize 2.15.2, la misma que la 3.7.3;
+  - en desarrollo, `pypdfium2` en el grupo `dev`, con la versión ya bloqueada;
+  - sin cambios de imagen base, Python ni Node.
+- **Paridad**: sin fila en `PARIDAD.md`, porque el chat no existía en la web integrada. Huecos G53–G66 abiertos en
+  `DOC_ORGANIZE_GAPS.md`.
+- **Imagen y health** (con el hotfix): `docker compose -p dow-cierre up -d --build` con `DOW_TAG=3.8.0-cierre` y
+  `DOW_PORT=8091`. `/api/health` devolvió 200: `version 3.8.0`, `doc_organize_version 2.15.2`, `database ok`.
+  Después, `down -v` y borrado de la imagen; el stack local 3.1.0 no se tocó.
+- **Rollback**:
+  - volver a la imagen 3.7.3 (`DOW_TAG=3.7.3`);
+  - no hay `alembic downgrade`;
+  - el worker de la 3.7.3 reconstruye el `search.db` de esquema 2 al reindexar (comprobado en su `_connect`): hay que
+    lanzar «Actualizar la búsqueda» o un escaneo;
+  - hasta entonces, la búsqueda de la 3.7.3 encuentra los mismos documentos, pero su fragmento sale vacío, porque
+    lee la columna 2, que ahora es `truncated`;
+  - no hace falta restaurar `config.db`.
 
 ## Directrices para Futuras IAs
 - **[search]**: `search()` devuelve `SearchResult` (no una tupla) con `status` `ready/missing/building`; un
