@@ -73,6 +73,9 @@ nav = [
       "plan/DECISIONES_Y_RIESGOS.md",
       "plan/MEJORAS.md",
       "plan/INSTRUCCIONES_IA.md",
+      "plan/PROMPT_CHAT_DOCUMENTAL.md",
+      "plan/AUDITORIA_CHAT_DOCUMENTAL.md",
+      "plan/CHAT_DOCUMENTAL_EJECUCION.md",
     ] },
   ] },
 ]
