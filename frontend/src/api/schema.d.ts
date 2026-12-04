@@ -1359,7 +1359,8 @@ export interface paths {
         };
         /**
          * Buscar en el contenido
-         * @description Documentos convertidos que contienen todas las palabras, los más relevantes primero. Lo que cae en una carpeta
+         * @description Documentos convertidos con pasajes que coinciden, los más relevantes primero (índice de pasajes, 3.9.0: basta
+         *     con alguna de las palabras; los códigos y las frases entre comillas son obligatorios). Lo que cae en una carpeta
          *     excluida del proyecto no aparece ni cuenta (ADR-017, 3.8.0).
          */
         get: operations["search_content_api_v1_projects__project_id__search_get"];
@@ -7054,14 +7055,26 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
-        /** SearchIndexResult */
+        /**
+         * SearchIndexResult
+         * @description ``indexed``: documentos con pasajes. Desde la 3.9.0 (índice de pasajes): ``passages``, ``not_indexed``
+         *     (salidas sin JSON, ilegibles o vacías y errores de conversión), ``unknown_coverage`` y ``truncated``.
+         */
         SearchIndexResult: {
             /** Added */
             added?: number | null;
             /** Indexed */
             indexed?: number | null;
+            /** Not Indexed */
+            not_indexed?: number | null;
+            /** Passages */
+            passages?: number | null;
             /** Removed */
             removed?: number | null;
+            /** Truncated */
+            truncated?: number | null;
+            /** Unknown Coverage */
+            unknown_coverage?: number | null;
             /** Updated */
             updated?: number | null;
         } & {
@@ -12489,7 +12502,7 @@ export interface operations {
     search_content_api_v1_projects__project_id__search_get: {
         parameters: {
             query: {
-                /** @description Palabras a buscar (todas) */
+                /** @description Palabras a buscar */
                 q: string;
                 /** @description Solo esta carpeta de origen */
                 folder?: string | null;

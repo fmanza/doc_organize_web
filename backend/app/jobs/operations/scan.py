@@ -258,10 +258,10 @@ def _accumulate(total: dict[str, Any], outcome: ScanOutcome, *, resumed: bool = 
         total["event_schema_version"] = outcome.event_schema_version
 
 
-def _index(ctx: JobContext, paths: ProjectPaths, result: dict[str, Any]) -> None:
-    """Pone al día la búsqueda de texto completo con lo convertido; si falla, el escaneo no se da por fallido."""
+def _index(ctx: JobContext, project: Project, paths: ProjectPaths, result: dict[str, Any]) -> None:
+    """Pone al día el índice de pasajes con lo convertido; si falla, el escaneo no se da por fallido."""
     try:
-        result["search_indexed"] = reindex_project(ctx, paths, cancellable=False).total
+        result["search_indexed"] = reindex_project(ctx, project, paths, cancellable=False).documents
     except (OSError, sqlite3.Error):
         ctx.log(
             "No se pudo actualizar la búsqueda de texto completo; lánzala desde «Buscar en el contenido».",
@@ -415,7 +415,7 @@ def run(ctx: JobContext, params: ScanParams, project: Project | None) -> ScanRes
             db.commit()
     if not result.get("excluded_cached"):  # doc_organize 1.3.0 siempre lo da: sin exclusiones, el resultado de 1.3.0
         result.pop("excluded_cached", None)
-    _index(ctx, paths, result)
+    _index(ctx, project, paths, result)
     _freshness(ctx, project)
     if failed:
         result["failed_folders"] = len(failed)

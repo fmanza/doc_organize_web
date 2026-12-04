@@ -24,11 +24,12 @@ from app.api.v1.schemas import (
     SubfolderOut,
 )
 from app.domain.documents import service as documents
+from app.domain.passages.query import VisibleFn, search_passages
+from app.domain.passages.store import folder_of
 from app.domain.projects import exclusions
 from app.domain.projects import service as projects
 from app.domain.projects.exclusions import OutputExclusion
 from app.domain.projects.service import state_dir
-from app.domain.search.index import search, search_db
 
 router = APIRouter(prefix="/projects", tags=["documents"])
 
@@ -243,27 +244,46 @@ def search_content(
     user: CurrentUser,
     db: DbSession,
     settings: SettingsDep,
-    q: Annotated[str, Query(min_length=1, max_length=200, description="Palabras a buscar (todas)")],
+    q: Annotated[str, Query(min_length=1, max_length=200, description="Palabras a buscar")],
     folder: Annotated[str | None, Query(max_length=4096, description="Solo esta carpeta de origen")] = None,
     limit: LimitQuery = 50,
     offset: OffsetQuery = 0,
 ) -> SearchPage:
-    """Documentos convertidos que contienen todas las palabras, los más relevantes primero. Lo que cae en una carpeta
+    """Documentos convertidos con pasajes que coinciden, los más relevantes primero (índice de pasajes, 3.9.0: basta
+    con alguna de las palabras; los códigos y las frases entre comillas son obligatorios). Lo que cae en una carpeta
     excluida del proyecto no aparece ni cuenta (ADR-017, 3.8.0)."""
     access = projects.get_access(db, project_id, user)
-    excluded = OutputExclusion(access.project.source_subpaths, exclusions.effective(db, access.project))
-    result = search(
-        search_db(state_dir(settings, access.project.id)),
+    result = search_passages(
+        state_dir(settings, access.project.id),
         q,
-        folders=documents.select_folders(access.project, folder),
-        excluded=None if excluded.empty else excluded,
+        visible=output_visibility(
+            access.project.source_subpaths,
+            documents.select_folders(access.project, folder),
+            OutputExclusion(access.project.source_subpaths, exclusions.effective(db, access.project)),
+        ),
         limit=limit,
         offset=offset,
     )
     return SearchPage(
-        items=[SearchHitOut.model_validate(h) for h in result.hits],
+        items=[
+            SearchHitOut(output_path=h.output, title=h.title, snippet=h.snippet, truncated=h.truncated)
+            for h in result.hits
+        ],
         total=result.total,
-        indexed_at=result.indexed_at,
+        indexed_at=result.built_at,
         index_status=result.status,
-        truncated_total=result.truncated_total,
+        truncated_total=result.summary.truncated if result.summary else 0,
     )
+
+
+def output_visibility(project_folders: list[str], selected: list[str], excluded: OutputExclusion) -> VisibleFn:
+    """Salida visible: de una de las carpetas ``selected`` del proyecto y no excluida (ADR-017)."""
+    chosen = set(selected)
+    every = chosen == set(project_folders)
+
+    def visible(output: str, source: str | None, _key: str | None) -> bool:
+        if not every and folder_of(output, project_folders) not in chosen:
+            return False
+        return excluded.empty or not excluded(output, source)
+
+    return visible

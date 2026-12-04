@@ -14074,6 +14074,7 @@
       },
       "SearchIndexResult": {
         "additionalProperties": true,
+        "description": "``indexed``: documentos con pasajes. Desde la 3.9.0 (índice de pasajes): ``passages``, ``not_indexed``\n(salidas sin JSON, ilegibles o vacías y errores de conversión), ``unknown_coverage`` y ``truncated``.",
         "properties": {
           "added": {
             "anyOf": [
@@ -14097,6 +14098,28 @@
             ],
             "title": "Indexed"
           },
+          "not_indexed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Indexed"
+          },
+          "passages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passages"
+          },
           "removed": {
             "anyOf": [
               {
@@ -14107,6 +14130,28 @@
               }
             ],
             "title": "Removed"
+          },
+          "truncated": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Truncated"
+          },
+          "unknown_coverage": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unknown Coverage"
           },
           "updated": {
             "anyOf": [
@@ -22626,7 +22671,7 @@
     },
     "/api/v1/projects/{project_id}/search": {
       "get": {
-        "description": "Documentos convertidos que contienen todas las palabras, los más relevantes primero. Lo que cae en una carpeta\nexcluida del proyecto no aparece ni cuenta (ADR-017, 3.8.0).",
+        "description": "Documentos convertidos con pasajes que coinciden, los más relevantes primero (índice de pasajes, 3.9.0: basta\ncon alguna de las palabras; los códigos y las frases entre comillas son obligatorios). Lo que cae en una carpeta\nexcluida del proyecto no aparece ni cuenta (ADR-017, 3.8.0).",
         "operationId": "search_content_api_v1_projects__project_id__search_get",
         "parameters": [
           {
@@ -22639,12 +22684,12 @@
             }
           },
           {
-            "description": "Palabras a buscar (todas)",
+            "description": "Palabras a buscar",
             "in": "query",
             "name": "q",
             "required": true,
             "schema": {
-              "description": "Palabras a buscar (todas)",
+              "description": "Palabras a buscar",
               "maxLength": 200,
               "minLength": 1,
               "title": "Q",
