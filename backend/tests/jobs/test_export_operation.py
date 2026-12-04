@@ -229,8 +229,9 @@ def test_search_index_is_incremental(ctx: JobContext, project: Project, migrated
     assert (first["added"], first["indexed"]) == (2, 2)
     assert (second["added"], second["updated"], second["removed"]) == (0, 0, 0)
     assert (third["removed"], third["indexed"]) == (1, 1)
-    hits, total, _ = search(search_db(state_dir(migrated, project.id)), "luz", limit=10, offset=0)
-    assert total == 1 and hits[0].output_path == "2024/factura.md"
+    result = search(search_db(state_dir(migrated, project.id)), "luz", limit=10, offset=0)
+    assert result.status == "ready"
+    assert result.total == 1 and result.hits[0].output_path == "2024/factura.md"
 
 
 @pytest.mark.posix_paths

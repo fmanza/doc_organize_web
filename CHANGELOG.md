@@ -5,6 +5,34 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.8.0] - 2026-12-04
+
+Chat documental, fase 11: inspección y línea base ([ADR-019](docs/adr/ADR-019-chat-documental.md), sesión
+`.ai/sessions/2026-12-04-chat-fase11/`). Sin migraciones de `config.db` ni cambios de doc_organize (2.15.2). El índice
+de búsqueda pasa al esquema 2: se rehace en el siguiente escaneo o con «Actualizar la búsqueda», y hasta entonces la
+búsqueda dice que no está preparada.
+
+### Fixed
+
+- **backend**: «Buscar en el contenido» aplica la exclusión efectiva del proyecto
+  ([ADR-017](docs/adr/ADR-017-exclusion-efectiva.md)) al consultar: lo que está en una carpeta excluida no aparece ni
+  cuenta en el total, aunque siga en el índice. Antes solo filtraba por carpeta de origen.
+- **backend**: los documentos más largos que lo indexado (2 000 000 caracteres) se marcan (`truncated` en cada
+  resultado y `truncated_total` en la página); antes se cortaban sin avisar.
+- **backend**: la búsqueda distingue «índice no disponible» (`index_status: missing`) y «en construcción»
+  (`building`) de «sin resultados».
+
+### Added
+
+- **frontend**: la página de búsqueda muestra esos estados, la marca «Buscado solo en su comienzo», un aviso con los
+  documentos truncados y una nota de que las carpetas excluidas no aparecen.
+- **backend**: `scripts/measure_chat_baseline.py`, medición reproducible de los artefactos de conversión y de la
+  búsqueda que solo escribe cifras agregadas; arnés de evaluación de la recuperación
+  (`app/domain/search/evaluation.py`: Recall@k, nDCG@k, MRR, latencias) y corpus sintético de los tests.
+- **backend**: prueba de integración (fuera del CI) que repite la validación de PDF nativos, escaneados y mixtos del
+  prompt del chat con Docling y OCR reales; pasa con doc_organize 2.15.2 y Docling 2.142.0.
+- **docs**: ADR-019, sección «Chat documental» del ROADMAP (fases 11–15) y huecos G53–G66 de doc_organize.
+
 ## [3.7.3] - 2026-12-04
 
 OCR de los PDF mixtos y revisor con nombres de fichero de macOS, con doc_organize 2.15.2 (incluye la 2.15.1). Sin

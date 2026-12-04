@@ -24,7 +24,9 @@ from app.api.v1.schemas import (
     SubfolderOut,
 )
 from app.domain.documents import service as documents
+from app.domain.projects import exclusions
 from app.domain.projects import service as projects
+from app.domain.projects.exclusions import OutputExclusion
 from app.domain.projects.service import state_dir
 from app.domain.search.index import search, search_db
 
@@ -246,13 +248,22 @@ def search_content(
     limit: LimitQuery = 50,
     offset: OffsetQuery = 0,
 ) -> SearchPage:
-    """Documentos convertidos que contienen todas las palabras, los más relevantes primero."""
+    """Documentos convertidos que contienen todas las palabras, los más relevantes primero. Lo que cae en una carpeta
+    excluida del proyecto no aparece ni cuenta (ADR-017, 3.8.0)."""
     access = projects.get_access(db, project_id, user)
-    hits, total, indexed_at = search(
+    excluded = OutputExclusion(access.project.source_subpaths, exclusions.effective(db, access.project))
+    result = search(
         search_db(state_dir(settings, access.project.id)),
         q,
         folders=documents.select_folders(access.project, folder),
+        excluded=None if excluded.empty else excluded,
         limit=limit,
         offset=offset,
     )
-    return SearchPage(items=[SearchHitOut.model_validate(h) for h in hits], total=total, indexed_at=indexed_at)
+    return SearchPage(
+        items=[SearchHitOut.model_validate(h) for h in result.hits],
+        total=result.total,
+        indexed_at=result.indexed_at,
+        index_status=result.status,
+        truncated_total=result.truncated_total,
+    )

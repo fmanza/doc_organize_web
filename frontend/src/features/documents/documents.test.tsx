@@ -280,10 +280,17 @@ describe('ContentSearchPage', () => {
       'GET /api/v1/projects/7/search': {
         body: {
           items: [
-            { output_path: '2024/factura.md', title: 'Factura', snippet: 'Importe de la \u0002luz\u0003.' },
+            {
+              output_path: '2024/factura.md',
+              title: 'Factura',
+              snippet: 'Importe de la \u0002luz\u0003.',
+              truncated: true,
+            },
           ],
           total: 1,
           indexed_at: '2026-11-01T08:00:00Z',
+          index_status: 'ready',
+          truncated_total: 2,
         },
       },
     });
@@ -297,10 +304,33 @@ describe('ContentSearchPage', () => {
       `/projects/7/documents/view?path=${encodeURIComponent('2024/factura.md')}`,
     );
     expect(screen.getByText('luz', { selector: 'mark' })).toBeInTheDocument();
+    expect(screen.getByText('Buscado solo en su comienzo')).toBeInTheDocument();
+    expect(screen.getByText(/2 documentos son tan largos/)).toBeInTheDocument();
+    expect(screen.getByText(/Las carpetas excluidas del proyecto no aparecen/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Actualizar la búsqueda' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Limpiar la búsqueda' }));
     expect(screen.getByRole('textbox', { name: 'Buscar' })).toHaveValue('');
+  });
+
+  it.each([
+    ['missing', null, /aún no está preparada o es de una versión anterior/],
+    ['building', '2026-11-01T08:00:00Z', /se está preparando, o su última actualización no terminó/],
+  ])('distingue el índice %s de «sin resultados»', async (status, indexedAt, message) => {
+    stubApi({
+      ...session(USER),
+      ...PROJECT_ROUTES,
+      'GET /api/v1/projects/7/search': {
+        body: { items: [], total: 0, indexed_at: indexedAt, index_status: status, truncated_total: 0 },
+      },
+    });
+    const user = userEvent.setup();
+
+    renderRoute('/projects/7/search');
+
+    await user.type(await screen.findByRole('textbox', { name: 'Buscar' }), 'luz');
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 });
 

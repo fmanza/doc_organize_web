@@ -1,6 +1,6 @@
 [project]
 name = "doc_organize_web"
-version = "3.7.3"
+version = "3.8.0"
 description = "Aplicación web multiusuario sobre doc_organize: ubicaciones, proyectos y ejecuciones agrupadas."
 readme = "../README.md"
 requires-python = ">=3.12,<3.13"
@@ -33,6 +33,8 @@ dev = [
     "ruff>=0.12",
     "mypy>=1.17",
     "httpx2>=2.16",
+    # Prueba de integración del §2.6 del chat (PDF nativo, escaneado y mixto): ya llegaba con doc_organize.
+    "pypdfium2>=5.14",
 ]
 docs = [
     "zensical>=0.1.1",  # sitio de documentación (zensical.toml en la raíz)

@@ -14029,6 +14029,12 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "truncated": {
+            "default": false,
+            "description": "El documento es más largo que lo indexado: lo del final no se encuentra (3.8.0)",
+            "title": "Truncated",
+            "type": "boolean"
           }
         },
         "required": [
@@ -14312,8 +14318,18 @@
         "type": "object"
       },
       "SearchPage": {
-        "description": "Resultados de la búsqueda de texto completo; ``indexed_at`` es ``None`` si aún no hay índice.",
+        "description": "Resultados de la búsqueda de texto completo; ``indexed_at`` es ``None`` si aún no hay índice.\n\nLas carpetas excluidas del proyecto (ADR-017) no aparecen ni cuentan (3.8.0).",
         "properties": {
+          "index_status": {
+            "description": "ready: se puede buscar; missing: no hay índice o es de una versión anterior (hay que actualizarlo); building: se está creando o la última actualización no terminó (3.8.0)",
+            "enum": [
+              "ready",
+              "missing",
+              "building"
+            ],
+            "title": "Index Status",
+            "type": "string"
+          },
           "indexed_at": {
             "anyOf": [
               {
@@ -14336,12 +14352,19 @@
           "total": {
             "title": "Total",
             "type": "integer"
+          },
+          "truncated_total": {
+            "default": 0,
+            "description": "Documentos visibles indexados solo en parte, con o sin coincidencias (3.8.0)",
+            "title": "Truncated Total",
+            "type": "integer"
           }
         },
         "required": [
           "items",
           "total",
-          "indexed_at"
+          "indexed_at",
+          "index_status"
         ],
         "title": "SearchPage",
         "type": "object"
@@ -17108,7 +17131,7 @@
   },
   "info": {
     "title": "doc_organize_web",
-    "version": "3.7.3"
+    "version": "3.8.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -22603,7 +22626,7 @@
     },
     "/api/v1/projects/{project_id}/search": {
       "get": {
-        "description": "Documentos convertidos que contienen todas las palabras, los más relevantes primero.",
+        "description": "Documentos convertidos que contienen todas las palabras, los más relevantes primero. Lo que cae en una carpeta\nexcluida del proyecto no aparece ni cuenta (ADR-017, 3.8.0).",
         "operationId": "search_content_api_v1_projects__project_id__search_get",
         "parameters": [
           {

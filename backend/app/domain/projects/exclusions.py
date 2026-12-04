@@ -19,6 +19,7 @@ import hashlib
 import json
 import os
 import re
+import unicodedata
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from fnmatch import translate
@@ -276,3 +277,52 @@ class PathFilter:
 def path_filter(location_root: Path, roots: Iterable[Path], exclusion: EffectiveExclusion) -> PathFilter:
     """``PathFilter`` de una exclusión efectiva: une las rutas relativas con la raíz real de la ubicación."""
     return PathFilter(roots, [location_root / path for path in exclusion.paths], exclusion.patterns)
+
+
+def _nfc(value: str) -> str:
+    return unicodedata.normalize("NFC", value)
+
+
+class OutputExclusion:
+    """Si una salida de ``Conversión/`` queda excluida, sin tocar el disco (búsqueda de la API, chat fase 11).
+
+    Mismo criterio que ``PathFilter`` pero sobre rutas relativas con ``/`` y comparadas en NFC (un nombre creado en
+    macOS llega en NFD): prefijo de las rutas excluidas (relativas a la ubicación) y patrones ``fnmatch`` sobre el
+    nombre en minúsculas de cada tramo por debajo de la carpeta de origen.
+
+    La salida ``<carpeta>/<dirs>/<stem>.md`` se lleva a la ruta de su original con el ``source_path`` relativo del JSON
+    (``<carpeta>/<source_path>``). Sin él (JSON antiguos o ausentes) se usa la del ``.md`` sin extensión: los prefijos
+    de carpeta funcionan, pero un patrón con extensión (``*.tmp``) o un tramo saneado (``rstrip(" .")``) pueden no
+    coincidir.
+    """
+
+    def __init__(self, folders: Iterable[str], exclusion: EffectiveExclusion) -> None:
+        self._folders = sorted((_nfc(f) for f in folders), key=len, reverse=True)
+        self._excluded = [_nfc(path).rstrip("/") for path in exclusion.paths]
+        self._regex = (
+            re.compile("|".join(translate(p.lower()) for p in exclusion.patterns)) if exclusion.patterns else None
+        )
+
+    @property
+    def empty(self) -> bool:
+        return not self._excluded and self._regex is None
+
+    def _folder(self, output: str) -> str | None:
+        for folder in self._folders:
+            if not folder or output.startswith(folder + "/"):
+                return folder
+        return None
+
+    def __call__(self, output_path: str, source_path: str | None) -> bool:
+        output = _nfc(output_path)
+        folder = self._folder(output)
+        if folder is None:
+            return False  # fuera de las carpetas del proyecto: ya lo filtra la carpeta
+        prefix = f"{folder}/" if folder else ""
+        inside = _nfc(source_path) if source_path else output[len(prefix) :].removesuffix(".md")
+        full = prefix + inside
+        if any(full == ex or full.startswith(ex + "/") for ex in self._excluded):
+            return True
+        if self._regex is None:
+            return False
+        return any(self._regex.match(part.lower()) for part in inside.split("/") if part)

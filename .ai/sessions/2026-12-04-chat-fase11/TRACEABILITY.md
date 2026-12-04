@@ -1,0 +1,103 @@
+# TRACEABILITY
+
+## Session metadata
+- id: 2026-12-04-chat-fase11
+- fecha: 2026-12-04
+- rama: feat/chat-fase-11
+- skill: phase
+- fase: PLAN + AUDIT_PLAN + IMPLEMENT + AUDIT_CODE + VERSION (chat documental, fase 11)
+
+## Prompt issued
+
+`/phase` — Fase 11 (Chat documental; `docs/plan/PROMPT_CHAT_DOCUMENTAL.md` v1.5, §18), alcance completo, sin mejoras
+opcionales, doc_organize 2.15.2, huecos desde G53, sin GPU, commits autorizados en `feat/chat-fase-11`. Aprobación del
+PLAN: «aprobado, implementa con el corpus sintético».
+
+## Context supplied
+- `docs/plan/PROMPT_CHAT_DOCUMENTAL.md` (v1.5), `docs/plan/CHAT_DOCUMENTAL_EJECUCION.md`
+- `.github/skills/phase-implementation/SKILL.md`, `.github/agents/plan-architect.agent.md`
+- Código: `domain/search/index.py`, `api/v1/documents.py`, `domain/projects/exclusions.py`,
+  `jobs/operations/search_index.py`, `features/documents/ContentSearchPage.tsx`
+- Clon de doc_organize `../doc_organize` (`5598a6f`, v2.15.2), solo lectura: `projects/layout.py`
+  (`resolve_output_paths`), `converter/converter.py` (`source_path` relativo), `cache/cache_manager.py`
+  (`cache_entries`)
+
+## AI output summary
+- PLAN y AUDIT_PLAN (`PLAN.md`), veredicto `GO_CONDICIONAL`; aprobado con medición solo sintética.
+- `search.db` esquema 2: `source` (origen relativo del JSON, NFC) y `truncated`; `meta.complete`; `SearchResult` con
+  `status` y `truncated_total`.
+- `OutputExclusion` (exclusión efectiva sobre rutas relativas, NFC) aplicada como función SQLite en el `WHERE` de
+  `/search`; contrato con `index_status`, `truncated_total` y `truncated`; OpenAPI y cliente regenerados.
+- Arnés `app/domain/search/evaluation.py`, corpus `tests/chat_corpus.py`, script `scripts/measure_chat_baseline.py`.
+- Prueba de integración del §2.6 con pypdfium2 (grupo `dev`, versión ya bloqueada 5.14.0).
+- Frontend: estados del índice, marca y aviso de truncado, nota de exclusiones (es/en).
+- Docs: ROADMAP «Chat documental», ADR-019 (+ nav de Zensical), G53–G66, guías `documentos.md` y `desarrollo.md`,
+  CHANGELOG 3.8.0, `.ai/product.md`.
+
+## Matriz requisito → implementación → prueba → resultado → limitación
+
+| Requisito (prompt) | Implementación | Prueba | Resultado | Limitación |
+|---|---|---|---|---|
+| §8: `/search` aplica la exclusión efectiva | `OutputExclusion` + `dow_excluded` en el `WHERE` | `test_search_applies_the_effective_exclusion`, `test_output_exclusion*`, `test_exclusion_inside_the_query_keeps_total_and_pages_consistent` | Verde | JSON sin `source_path` relativo: un patrón con extensión puede no aplicarse (modo degradado, contado) |
+| §8: marcar truncados | `truncated` por documento, `truncated_total` | `test_reindex_marks_truncated_and_completes`, `test_search_tells_missing_building_and_truncated_apart`, Vitest | Verde | — |
+| §8: «índice no disponible» ≠ «sin resultados» | `index_status` `ready/missing/building` | Mismos tests + `test_a_cancelled_first_pass_stays_building`, Vitest `it.each` | Verde | `building` también cubre una actualización cancelada |
+| Autorización / IDOR | `get_access` antes de abrir el índice | `test_search_of_another_project_is_404` | Verde (404) | — |
+| §18: medición reproducible, solo agregados | `measure_chat_baseline.py` | `test_script_reports_only_aggregates` (incluye comprobación de privacidad) | Verde sobre el sintético | **Sin corpus real** (decisión del revisor) |
+| §17: arnés y conjunto sintético | `evaluation.py`, `chat_corpus.py` | `test_metrics_by_hand`, `test_evaluate_counts_errors_and_unanswerable`, `test_synthetic_corpus_baseline_with_the_current_search` | Verde; recall@10 = 1,0 | El sintético no mide calidad real |
+| §8.4.9: §2.6 con el wheel de `uv.lock` | `tests/integration/test_pdf_coverage_real.py` | Ejecutada en `backend-dev` con el volumen `doc_organize_web_models` | **5/5** (log en `build/logs/chat_pdf_coverage.json`) | OCR explícito en el conversor no alcanzable desde la web |
+| §18: ADR-019, ROADMAP, huecos G53+ | Documentos | `zensical build --strict` | Ver AUDIT_CODE | Contratos de fases 12–13 «propuestos» |
+
+## Artefactos generados
+
+| Artefacto | Ruta | Estado |
+|---|---|---|
+| PLAN + AUDIT_PLAN | `.ai/sessions/2026-12-04-chat-fase11/PLAN.md` | aprobado |
+| Índice v2 y exclusión | `backend/app/domain/search/index.py`, `backend/app/domain/projects/exclusions.py` | completado |
+| API y contrato | `backend/app/api/v1/documents.py`, `schemas/documents.py`, `openapi/openapi.json`, `frontend/src/api/schema.d.ts` | completado |
+| Medición y arnés | `backend/scripts/measure_chat_baseline.py`, `backend/app/domain/search/evaluation.py`, `backend/tests/chat_corpus.py` | completado |
+| Integración §2.6 | `backend/tests/integration/test_pdf_coverage_real.py` | ejecutada, 5/5 |
+| Frontend | `frontend/src/features/documents/ContentSearchPage.tsx`, i18n | completado |
+| Docs | `docs/adr/ADR-019-chat-documental.md`, `docs/plan/ROADMAP.md`, `docs/plan/DOC_ORGANIZE_GAPS.md`, guías, CHANGELOG | completado |
+
+## AUDIT_CODE (2026-12-04)
+
+| Comprobación | Resultado |
+|---|---|
+| `ruff format --check`, `ruff check`, `mypy` (backend) | Verde (260 ficheros; 177 en mypy) |
+| `pytest` (backend, Windows) | 838 passed, 53 skipped (`posix_paths`, enlaces), 10 deselected (integración); un fallo inicial por la tupla antigua de `search()` en `tests/jobs/test_export_operation.py`, corregido |
+| `export_openapi.py --check` + `npm run gen:api` | Al día |
+| Frontend: `format:check`, `lint`, `typecheck`, `build` | Verde |
+| Frontend: `npm test` | 241/242 en la suite completa; el fallo (`context/steps.test.tsx`, espera de 17 s) pasa aislado 4/4: inestable por carga, ajeno a la fase |
+| `zensical build --strict` | Sin problemas |
+| Integración §2.6 (`backend-dev` + modelos) | 5/5 |
+| Imagen + `/api/health` | Proyecto compose aislado (`-p dow-fase11`, puerto 8091): 200, versión 3.8.0, doc_organize 2.15.2; desmontado después sin tocar el stack local |
+| E2E (Playwright) | No ejecutado: la fase no añade flujos E2E nuevos y el de búsqueda se cubre con API y Vitest |
+
+Revisión de seguridad (rutas y exclusiones): la API no abre ninguna ruta nueva (`source` es un dato del índice); el
+worker lee el JSON hermano sin seguir enlaces y con tope de tamaño; autorización antes de abrir el índice (404); la
+función SQLite recibe valores enlazados; los documentos excluidos no se cuentan ni se nombran (tampoco en
+`truncated_total`). Sin hallazgos.
+
+## Directrices para Futuras IAs
+- **[search]**: `search()` devuelve `SearchResult` (no una tupla) con `status` `ready/missing/building`; un
+  `user_version` distinto de `SCHEMA_VERSION` (2) se lee en la API como `missing`, y solo el worker reconstruye.
+- **[search]**: la exclusión efectiva de `/search` se aplica con la función SQLite `dow_excluded(path, source)` dentro
+  del `WHERE`; no filtrar en Python después de paginar (rompe total y páginas).
+- **[conversión]**: la salida es `Conversión/<carpeta>/<dirs con rstrip(" .")>/<stem>.md` sin la extensión del
+  original; la ruta del original sale del `source_path` del JSON hermano, relativo a la carpeta escaneada desde
+  doc_organize 0.12.0 y absoluto antes.
+- **[exclusiones]**: `OutputExclusion` compara en NFC; `PathFilter` (worker) compara con `os.path.normcase` sobre rutas
+  absolutas. Mantener sus criterios alineados si cambia uno.
+- **[evaluación]**: el script de línea base no debe emitir texto, títulos, rutas ni preguntas; el test comprueba
+  cadenas del corpus sintético en la salida.
+- **[integración]**: la prueba del §2.6 se ejecuta con la imagen `backend-dev` y el volumen
+  `doc_organize_web_models:/models` (`DOW_MODELS_DIR=/models`); en Windows sin modelos se salta.
+- **[chat]**: la fase 11 no está **cerrada** hasta medir la línea base sobre un corpus real (ADR-019 §5); no planificar
+  la fase 12 sin esas cifras.
+
+## Veredicto final
+Veredicto: GO_CONDICIONAL
+Pendientes al cierre:
+- Línea base real (script sobre un corpus privado y 30–50 consultas etiquetadas; cifras agregadas en ADR-019 §5).
+- `PARIDAD.md`: sin fila (el chat no existía en la web integrada).
+- Migración Alembic: no aplica (`search.db` fuera de Alembic; el esquema 2 se reconstruye solo).

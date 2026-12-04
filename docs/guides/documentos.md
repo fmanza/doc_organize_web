@@ -61,6 +61,19 @@ resaltadas. Cada palabra cuenta también como principio de palabra: «fact» enc
 La búsqueda se pone al día sola al terminar cada escaneo. Para un proyecto escaneado antes de esta versión, un editor
 pulsa **Actualizar la búsqueda** una vez (es una ejecución; tarda según el número de documentos).
 
+Desde la 3.8.0:
+
+- **Las carpetas excluidas del proyecto no aparecen** ni cuentan en el total, aunque se excluyeran después del último
+  escaneo (las mismas reglas que duplicados, contexto y exportaciones; ver [Escaneo](escaneo.md)). En documentos
+  convertidos con versiones muy antiguas de doc_organize, una exclusión por patrón con extensión (`*.tmp`) puede no
+  aplicarse hasta reconvertirlos; las exclusiones de carpeta sí se aplican.
+- **Documentos muy largos**: de cada documento se buscan sus primeros 2 000 000 caracteres. Si uno es más largo, su
+  resultado lleva la marca «Buscado solo en su comienzo» y un aviso dice cuántos hay: lo que esté al final no se
+  encuentra.
+- **Estado de la búsqueda**: «no está preparada» (no hay índice o es de una versión anterior: pulsa **Actualizar la
+  búsqueda**) y «se está preparando» (una actualización en curso o que no terminó) son distintos de no encontrar nada.
+  Al instalar la 3.8.0 la búsqueda se rehace en el siguiente escaneo o con **Actualizar la búsqueda**.
+
 ## Exportar
 
 Desde «Documentos», cualquier miembro puede exportar. Cada exportación es una [ejecución](ejecuciones.md): sigue

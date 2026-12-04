@@ -236,6 +236,66 @@ con confirmación; si el origen es `ro` solo puedo generar informe o copiar a cu
   `backend/pyproject.toml` + `uv lock`, `--before` en npm, `cooldown: default-days: 14` en Dependabot; SHARED
   § «Dependencias», ADR-001 §6, `docs/guides/desarrollo.md` y `DEPENDENCIAS.md`.
 
+## Chat documental
+
+Especificación: [PROMPT_CHAT_DOCUMENTAL.md](PROMPT_CHAT_DOCUMENTAL.md) (v1.5, §18); justificación en
+[AUDITORIA_CHAT_DOCUMENTAL.md](AUDITORIA_CHAT_DOCUMENTAL.md); reparto y flujo en
+[CHAT_DOCUMENTAL_EJECUCION.md](CHAT_DOCUMENTAL_EJECUCION.md); decisión en
+[ADR-019](../adr/ADR-019-chat-documental.md). Cada fase es un `/phase` con el DoD común y una MINOR de la serie 3.x
+(la numeración `0.<n+1>.0` terminó con la 1.0).
+
+| Fase | Nombre | Versión | Requiere de doc_organize |
+|---|---|---|---|
+| 11 | Inspección y línea base — implementada (2026-12-04, 3.8.0); cierre pendiente de la línea base real | 3.8.0 | — (consume 2.15.2) |
+| 12 | Consulta sin IA | — | Formato de conversión ampliado (G53–G57); si no está publicado, rodeos en la capa y modo degradado de JSON antiguos. OCR por página: 2.15.1 (G51) |
+| 13 | Consulta con IA | — | Tarea `answer` (G63) |
+| 14 | Reutilización y entrega | — | — |
+| 15 | Ampliaciones justificadas | — | Según el caso (G58, G60, G61, G66…) |
+
+### Fase 11 — Inspección y línea base
+
+> **Implementada el 2026-12-04 (3.8.0)** con doc_organize 2.15.2. Sesión: `.ai/sessions/2026-12-04-chat-fase11/`.
+> Decisión del revisor del PLAN: medir con el corpus sintético. La condición «línea base medida» queda **pendiente**:
+> ejecutar `scripts/measure_chat_baseline.py` sobre un corpus real (con 30–50 consultas etiquetadas) y anotar las
+> cifras en el §5 del ADR-019 antes de planificar la fase 12. El §2.6 se reprodujo con el wheel de `uv.lock`
+> (5/5 casos, `build/logs/chat_pdf_coverage.json`).
+
+- WD-11.1 Esta sección del ROADMAP con las fases 11–15.
+- WD-11.2 [ADR-019](../adr/ADR-019-chat-documental.md): decisiones, inventario, riesgos, contratos propuestos para las
+  fases 12–13 y umbrales del §8.1.
+- WD-11.3 Huecos G53–G66 en [DOC_ORGANIZE_GAPS.md](DOC_ORGANIZE_GAPS.md).
+- WB-11.1 Arreglos previos de `/search`: exclusión efectiva al consultar (ADR-017), marca de documentos truncados y
+  estado del índice (`ready`/`missing`/`building`) distinto de «sin resultados» (índice de esquema 2).
+- WB-11.2 Medición reproducible `backend/scripts/measure_chat_baseline.py` (solo cifras agregadas), arnés de
+  evaluación (`app/domain/search/evaluation.py`) y corpus sintético (`tests/chat_corpus.py`).
+- WB-11.3 Prueba de integración del §2.6 con el wheel de `uv.lock` (`tests/integration/test_pdf_coverage_real.py`).
+- WF-11.1 Búsqueda: estados del índice, aviso de truncados y nota de carpetas excluidas.
+- **Cierre**: dependencias verificadas, alcance y criterios aceptados, línea base medida.
+
+### Fase 12 — Consulta sin IA
+
+Índice de pasajes por generación con las reglas del §8.1, búsqueda exacta y por frase, operaciones estructuradas,
+conversaciones privadas, panel de fuentes y visor con resaltado y descripciones marcadas; detección de cobertura de
+páginas (§8.4). **Cierre**: uso de extremo a extremo con la IA desconectada; puertas 1, 2 y 4; casos de artefactos del
+§19 (los que exigen Docling real, como pruebas de integración fuera del CI).
+
+### Fase 13 — Consulta con IA
+
+Cola `chat`, contrato y validación (§9), eventos de fase, cancelación, idempotencia, presupuestos, política de destino,
+comprobación de ventana, resumen de un documento y comparación de dos versiones. **Cierre**: las cuatro puertas;
+métricas frente a la línea base; pruebas de seguridad del §19.
+
+### Fase 14 — Reutilización y entrega
+
+Asistentes y plantillas personales y de proyecto, versionados; importación y exportación JSON; guías de usuario y de
+administración; despliegue reversible. **Cierre**: primera versión obligatoria completa y verificable.
+
+### Fase 15 — Ampliaciones justificadas
+
+Reordenación o búsqueda híbrida, Agent Skills (subconjunto), agentes con `AgentRunner`, análisis exhaustivo,
+compartición en el tenant, streaming de texto, consulta visual de figuras. Se decide caso a caso con su medición; lo
+descartado o pendiente se registra. **Cierre**: mejora demostrada sin degradar permisos, privacidad ni presupuesto.
+
 ## Mejoras opcionales (decidir al planificar)
 
 Ejecuciones programadas (re-escaneo nocturno por proyecto), notificaciones al terminar, subida de documentos desde el

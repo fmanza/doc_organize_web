@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -71,11 +72,25 @@ class SearchHitOut(_Out):
     output_path: str = Field(description="Markdown relativo a Conversión/")
     title: str
     snippet: str = Field(description="Fragmento; las coincidencias van entre U+0002 y U+0003 (texto, nunca HTML)")
+    truncated: bool = Field(
+        default=False, description="El documento es más largo que lo indexado: lo del final no se encuentra (3.8.0)"
+    )
 
 
 class SearchPage(BaseModel):
-    """Resultados de la búsqueda de texto completo; ``indexed_at`` es ``None`` si aún no hay índice."""
+    """Resultados de la búsqueda de texto completo; ``indexed_at`` es ``None`` si aún no hay índice.
+
+    Las carpetas excluidas del proyecto (ADR-017) no aparecen ni cuentan (3.8.0)."""
 
     items: list[SearchHitOut]
     total: int
     indexed_at: datetime | None
+    index_status: Literal["ready", "missing", "building"] = Field(
+        description=(
+            "ready: se puede buscar; missing: no hay índice o es de una versión anterior (hay que actualizarlo); "
+            "building: se está creando o la última actualización no terminó (3.8.0)"
+        )
+    )
+    truncated_total: int = Field(
+        default=0, description="Documentos visibles indexados solo en parte, con o sin coincidencias (3.8.0)"
+    )

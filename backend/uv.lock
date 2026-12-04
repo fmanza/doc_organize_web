@@ -599,7 +599,7 @@ provides-extras = ["dev", "docs", "export", "site", "ocr-gpu", "av", "ai", "cont
 
 [[package]]
 name = "doc-organize-web"
-version = "3.7.3"
+version = "3.8.0"
 source = { virtual = "." }
 default-groups = ["cpu", "dev"]
 dependencies = [
@@ -629,6 +629,7 @@ dev = [
     { name = "httpx" },
     { name = "httpx2" },
     { name = "mypy" },
+    { name = "pypdfium2" },
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "ruff" },
@@ -666,6 +667,7 @@ dev = [
     { name = "httpx", specifier = ">=0.28" },
     { name = "httpx2", specifier = ">=2.16" },
     { name = "mypy", specifier = ">=1.17" },
+    { name = "pypdfium2", specifier = ">=5.14" },
     { name = "pytest", specifier = ">=8.4" },
     { name = "pytest-cov", specifier = ">=6.2" },
     { name = "ruff", specifier = ">=0.12" },
