@@ -92,14 +92,20 @@ función SQLite recibe valores enlazados; los documentos excluidos no se cuentan
   cadenas del corpus sintético en la salida.
 - **[integración]**: la prueba del §2.6 se ejecuta con la imagen `backend-dev` y el volumen
   `doc_organize_web_models:/models` (`DOW_MODELS_DIR=/models`); en Windows sin modelos se salta.
+- **[search]**: `QUERY_SECONDS` no acota de verdad: el manejador de progreso de SQLite no interrumpe `snippet()` sobre un
+  cuerpo de 2 000 000 caracteres, y `match_query` convierte palabras vacías en prefijos (`"de"*`). Medido: 5,4–9,7 s.
+- **[evaluación]**: el arnés compara fuentes en NFC; las rutas del índice son las del disco (pueden estar en NFD).
 - **[chat]**: la fase 11 no está **cerrada** hasta medir la línea base sobre un corpus real (ADR-019 §5); no planificar
   la fase 12 sin esas cifras.
 
 ## Veredicto final
 Veredicto: GO_CONDICIONAL
 Pendientes al cierre:
-- Línea base real **medida** (ADR-019 §5, 2026-12-04). Falta el recall de partida: 30–50 consultas etiquetadas sobre
-  ese corpus (`--queries`) y los `cache.db` del proyecto (`--cache-db`) para los no indexados por estado.
+- Línea base real **medida** (ADR-019 §5, 2026-12-04), con recall de partida sobre 46 consultas etiquetadas por la IA
+  (fuera del repositorio, en `build/private/consultas_vd.json`): **falta la revisión humana** de las etiquetas.
+  Opcional: `cache.db` del proyecto (`--cache-db`) para los no indexados por estado.
+- Hallazgo previo a la fase (no corregido aquí): el tope de 5 s de `/search` no se cumple con palabras vacías y
+  documentos enormes (`snippet()` no es interrumpible). Fase 12 o `/hotfix`.
 - Heurística de índices (puntos guía) sin aciertos en el corpus real: rehacer en la fase 12 o con `labels` (G55).
 - `PARIDAD.md`: sin fila (el chat no existía en la web integrada).
 - Migración Alembic: no aplica (`search.db` fuera de Alembic; el esquema 2 se reconstruye solo).

@@ -146,10 +146,34 @@ fragmentos con `success`; con OCR recupera las dos páginas; y el **mixto autom�
 (G51), que en el §2.6 original se perdía. El caso de OCR explícito en el conversor no es alcanzable desde la web y lo
 cubre la librería.
 
-**Pendiente**: la **calidad** de la recuperación (Recall@k, nDCG, MRR) necesita un conjunto de 30–50 consultas
-etiquetadas sobre el corpus real (`--queries`, fuera del repositorio), y el recuento de no indexados por estado de
-conversión, los `cache.db` del proyecto (`--cache-db`), que viven en el estado local de la aplicación y no en la
-carpeta de salidas. Sin ellos no hay cifra de recall de partida contra la que comparar las fases 12 y 13.
+**Recall de partida de `/search`** (2026-12-04): 46 consultas etiquetadas sobre el corpus real (42 con respuesta, 4
+sin ella; 12 reservadas, `held_out`), guardadas fuera del repositorio. Las etiquetó un asistente de IA buscando todas las
+fuentes de cada respuesta en el corpus; **están pendientes de revisión humana** (§17: otra IA nunca es el único
+criterio) y pueden cambiar las cifras.
+
+| Métrica | Valor |
+|---|---|
+| Recall@1 / @5 / @10 | 0,40 / 0,60 / 0,60 |
+| nDCG@10 · MRR | 0,56 · 0,59 |
+| Por tipo de consulta (recall@10) | palabras clave 0,85 (20) · **preguntas naturales 0,18** (17) · códigos 1,0 (3) · inglés 1,0 (3) · descripción automática 1,0 (2) |
+| Por forma del documento (recall@10) | tablas de hoja de cálculo 0 (2) · PPTX 0 (2) · NFD 0 (2): las seis son preguntas naturales, así que aún no se distingue el efecto de la forma del de la pregunta |
+| Sin respuesta con resultados | 1 de 4 |
+| Latencia (evaluación) | p50 0,15 s · **p95 4,9 s** |
+
+Lecturas para la fase 12:
+
+1. **Las preguntas naturales casi no encuentran nada** porque `match_query` exige todas las palabras: con palabras
+   vacías y verbos («¿Qué se hace cuando…?») ningún documento las contiene todas. El índice de pasajes debe ignorar
+   las palabras vacías y ordenar por BM25 sin exigirlas todas (con frase y código exactos aparte).
+2. **El tope de 5 s no se cumple**: en una comprobación local, 4 de 46 consultas tardaron entre 5,4 y 9,7 s sin dar
+   `search_too_broad`. Las palabras vacías con prefijo (`"de"*`, `"la"*`) casan con casi todo, y `snippet()` sobre
+   documentos de hasta 2 000 000 caracteres es una sola llamada que el manejador de progreso no puede interrumpir. Los
+   pasajes pequeños de la fase 12 y quitar las palabras vacías lo resuelven; si hace falta antes, es un `/hotfix`.
+3. Las descripciones automáticas se encuentran (recall 1,0), y por eso el chat debe marcarlas (`generated`): las dos
+   consultas de prueba buscan textos que solo existen en descripciones inventadas por el modelo de descripción.
+
+Para el recuento de no indexados por estado de conversión hacen falta los `cache.db` del proyecto (`--cache-db`), que
+están en el estado local de la aplicación, no en la carpeta de salidas.
 
 ### 6. Decisiones de negocio pendientes (§3.3) y valores mientras tanto
 

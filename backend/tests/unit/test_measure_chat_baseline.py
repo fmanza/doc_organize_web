@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import unicodedata
 from pathlib import Path
 from types import ModuleType
 
@@ -55,6 +56,13 @@ def test_evaluate_counts_errors_and_unanswerable() -> None:
     assert report.mrr == pytest.approx((1 + 0.5 + 0) / 3)
     assert report.unanswerable_with_results == 1
     assert report.by_tag == {"t": {"queries": 1.0, "recall@5": 1.0}}
+
+
+def test_sources_are_compared_in_nfc() -> None:
+    nfd = unicodedata.normalize("NFD", "ENS/Categorización.md")
+    queries = QuerySet(queries=[EvalQuery(id="a", question="q", expected_sources=["ENS/Categorización.md"])])
+
+    assert evaluate(queries, lambda _: [nfd]).recall[1] == 1.0
 
 
 def test_query_set_rejects_unknown_fields() -> None:

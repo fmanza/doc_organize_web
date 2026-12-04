@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import math
 import time
+import unicodedata
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Final, Literal
@@ -122,9 +123,10 @@ def ndcg_at(ranks: Sequence[int], expected: int, k: int) -> float:
 def run_query(query: EvalQuery, retrieve: Retriever, *, max_k: int) -> QueryOutcome:
     """Ejecuta una consulta y mide su latencia (con ``time.perf_counter``)."""
     start = time.perf_counter()
-    returned = list(retrieve(query.question))[:max_k]
+    # Rutas comparadas en NFC (§8.1): en disco un nombre creado en macOS llega en NFD.
+    returned = [unicodedata.normalize("NFC", s) for s in retrieve(query.question)][:max_k]
     seconds = time.perf_counter() - start
-    expected = list(dict.fromkeys(query.expected_sources))
+    expected = list(dict.fromkeys(unicodedata.normalize("NFC", s) for s in query.expected_sources))
     position = {source: index for index, source in enumerate(returned, start=1)}
     ranks = sorted(position[s] for s in expected if s in position)
     return QueryOutcome(query.id, query.answerable, len(returned), ranks, len(expected), seconds, list(query.tags))
