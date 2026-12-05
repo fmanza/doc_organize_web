@@ -247,7 +247,7 @@ Especificación: [PROMPT_CHAT_DOCUMENTAL.md](PROMPT_CHAT_DOCUMENTAL.md) (v1.5, �
 | Fase | Nombre | Versión | Requiere de doc_organize |
 |---|---|---|---|
 | 11 | Inspección y línea base — **cerrada** (2026-12-04, 3.8.0; etiquetas revisadas por una persona) | 3.8.0 | — (consume 2.15.2) |
-| 12 | Consulta sin IA | — | Formato de conversión ampliado (G53–G57); si no está publicado, rodeos en la capa y modo degradado de JSON antiguos. OCR por página: 2.15.1 (G51) |
+| 12 | Consulta sin IA — **cerrada** (2026-12-05, 3.9.0) | 3.9.0 | — (consume 2.15.2; rodeos de G53–G57, G59, G62, G67 y G68) |
 | 13 | Consulta con IA | — | Tarea `answer` (G63) |
 | 14 | Reutilización y entrega | — | — |
 | 15 | Ampliaciones justificadas | — | Según el caso (G58, G60, G61, G66…) |
@@ -277,6 +277,20 @@ Especificación: [PROMPT_CHAT_DOCUMENTAL.md](PROMPT_CHAT_DOCUMENTAL.md) (v1.5, �
 - **Cierre**: dependencias verificadas, alcance y criterios aceptados, línea base medida.
 
 ### Fase 12 — Consulta sin IA
+
+> **Implementada el 2026-12-05 (3.9.0)** con doc_organize 2.15.2. Sesión: `.ai/sessions/2026-12-04-chat-fase12/`.
+> Índice de pasajes por generación, chat «Buscar sin IA» (buscar, contar y listar) con conversaciones privadas y
+> revalidación, y visor con sección, cita y descripciones automáticas marcadas. Puertas 1, 2 y 4 cubiertas por las
+> pruebas de la API; casos de artefactos con JSON sintéticos en el CI y con Docling real en
+> `tests/integration/test_passages_real.py`. Medición de cierre con las 46 consultas revisadas: recall@10 `dev` 0,886
+> y `held_out` 0,933 (antes 0,60), preguntas naturales 0,82 (antes 0,18), p95 0,11 s (ADR-019 §7).
+
+- WB-12.1 Índice de pasajes (`app/domain/passages/`) con las reglas del §8.1, cobertura de páginas de PDF y `/search`
+  sobre él.
+- WB-12.2 Conversaciones, turnos sin IA (buscar, contar, listar), ámbito y revalidación (`app/domain/chat/`,
+  migración 3003); ajustes `chat_enabled` y `chat_retention_days`; imagen y anotaciones para el visor.
+- WF-12.1 Página del chat, visor con ancla, cita y descripciones generadas; interruptor de ajustes booleanos.
+- WD-12.1 Guía [Chat](../guides/chat.md), ADR-019 §7 y huecos G67–G68.
 
 Índice de pasajes por generación con las reglas del §8.1, búsqueda exacta y por frase, operaciones estructuradas,
 conversaciones privadas, panel de fuentes y visor con resaltado y descripciones marcadas; detección de cobertura de
