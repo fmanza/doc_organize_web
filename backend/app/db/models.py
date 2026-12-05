@@ -867,6 +867,8 @@ class Conversation(Base):
 CHAT_AI_OPERATIONS: tuple[str, ...] = ("answer", "summarize", "compare")
 #: Estados de un turno con IA que aún no son finales (siguen a su run).
 CHAT_ACTIVE_TURN_STATUSES: tuple[str, ...] = ("queued", "running")
+#: Condición del índice único parcial de turnos con IA activos (migración ``3004``).
+ACTIVE_AI_TURN_WHERE: Final = "mode = 'ai' AND status IN ('queued', 'running')"
 
 
 class ChatTurn(Base):
@@ -891,6 +893,13 @@ class ChatTurn(Base):
             name="status",
         ),
         Index("ix_chat_turns_run_id", "run_id"),
+        # Un solo turno con IA activo por conversación, también con dos peticiones a la vez (fase 13).
+        Index(
+            "uq_chat_turns_active_ai",
+            "conversation_id",
+            unique=True,
+            sqlite_where=text(ACTIVE_AI_TURN_WHERE),
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
