@@ -1,7 +1,8 @@
 """Configuración de las 2 familias de IA (WB-8.1, ADR-004; doc_organize 2.0, W2).
 
 Desde 2.0 una sola familia, ``litellm``, configura todas las tareas de IA (clasificar, describir, diseñar la taxonomía,
-agentes y embeddings): URL y clave general obligatorias y, por tarea, modelo, clave propia y presupuesto opcionales. La
+agentes, embeddings y, desde la 3.10, respuestas del chat): URL y clave general obligatorias y, por tarea, modelo, clave
+propia, presupuesto y destino (``local``/``external``, ADR-020) opcionales. La
 otra familia, ``litellm_usage``, guarda la clave con la que se consulta el gasto.
 
 Precedencia: valor guardado por un admin en ``ai_settings`` > variable ``DOC_ORGANIZE_*`` del entorno (los mismos
@@ -38,6 +39,7 @@ from app.domain.ai.errors import (
 from app.domain.identity import audit
 from app.domain.identity.audit import AuditAction, RequestContext
 from app.integrations.doc_organize.ai import (
+    DESTINATIONS,
     FAMILIES,
     FAMILIES_BY_KEY,
     OWN_MODEL_TASKS,
@@ -276,6 +278,10 @@ def _validate(spec: FieldSpec, value: str) -> str:
         return value
     if spec.name.startswith("model") and not _MODEL_RE.fullmatch(value):
         raise InvalidAiSettingError(f"{spec.name}: alias de modelo no válido")
+    if spec.name.startswith("destination_"):
+        if value not in DESTINATIONS:
+            raise InvalidAiSettingError(f"{spec.name}: «local» o «external» (vacío = sin clasificar)")
+        return value
     if spec.name.startswith("budget_"):
         if not value.isdigit() or not 1 <= int(value) <= MAX_BUDGET:
             raise InvalidAiSettingError(f"{spec.name}: número de documentos entre 1 y {MAX_BUDGET}")

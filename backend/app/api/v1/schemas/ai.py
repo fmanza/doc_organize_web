@@ -9,7 +9,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 #: doc_organize 2.0 (W2): una familia ``litellm`` para todas las tareas de IA (migración ``0016``) y las dos de uso.
 AiFamilyKey = Literal["litellm", "litellm_usage"]
-AiTaskKey = Literal["classify", "enrich", "taxonomy_design", "agent", "embed", "dedup"]
+AiTaskKey = Literal["classify", "enrich", "taxonomy_design", "agent", "embed", "dedup", "answer"]
 
 
 class AiFieldOut(BaseModel):
@@ -24,7 +24,11 @@ class AiFieldOut(BaseModel):
     hint: str | None
     undecryptable: bool = Field(description="Hay un valor guardado que no se descifra con las claves actuales")
     task: AiTaskKey | None = Field(
-        default=None, description="Tarea del campo en la familia litellm (modelo, clave o presupuesto); null = de todas"
+        default=None,
+        description=(
+            "Tarea del campo en la familia litellm (modelo, clave, presupuesto o destino local/external); null = de "
+            "todas"
+        ),
     )
 
 

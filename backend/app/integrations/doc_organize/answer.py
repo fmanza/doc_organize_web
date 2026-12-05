@@ -1,0 +1,303 @@
+"""Respuestas con citas de la tarea ``answer`` (doc_organize 2.16.0, L-21/L-22; chat documental, fase 13).
+
+Único módulo que importa ``doc_organize.ai.grounding``. Traduce el contrato de la librería (``GroundedAnswer``,
+``validate_citations``, ``LlmClient.complete_json``, ``LlmClient.model_info``, ``redact_credentials``) a tipos propios
+inmutables, para que el dominio y el worker no dependan de los modelos Pydantic de doc_organize. doc_organize se
+importa **dentro** de cada función (G15): la API nunca carga este módulo en caliente.
+
+Firmas verificadas en el wheel 2.16.0::
+
+    grounded_answer_schema() -> dict
+    validate_citations(answer: GroundedAnswer, passages: Sequence[SourcePassage]) -> CitationReport
+    LlmClient.complete_json(task, messages, *, schema, parse, schema_name=None, on_redacted=None, cache=None)
+        -> LlmResult(value, model, response_format, usage: LlmUsage(prompt_tokens, completion_tokens), redacted,
+                     cached, served_model)
+    await LlmClient.model_info(task) -> ModelInfo(task, model, deployments, max_input_tokens, max_output_tokens, ...)
+    redact_credentials(text) -> RedactionResult(text, findings)
+
+Los errores del servicio se traducen a ``AiServiceError`` (código sin URL ni clave), como en ``ai.py``.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from dataclasses import dataclass, field
+from typing import Any, Final, Literal
+
+from app.integrations.doc_organize import ai as _ai
+from app.integrations.doc_organize.ai import AiConnection, AiServiceError, _ai_error, ai_settings_for
+
+logger = logging.getLogger(__name__)
+
+TASK: Final = "answer"
+#: Longitud máxima de una cita (``doc_organize.ai.grounding.MAX_QUOTE_CHARS``).
+MAX_QUOTE_CHARS: Final = 300
+#: ``DEFAULT_MAX_TOKENS["answer"]`` de doc_organize 2.16.0 (tope de salida si no se configura otro).
+DEFAULT_ANSWER_MAX_TOKENS: Final = 2048
+
+AnswerStatus = Literal["complete", "partial", "no_evidence", "needs_clarification"]
+ClaimKind = Literal["documented", "inference"]
+SourceKind = Literal["text", "table", "generated", "index", "repeated", "aggregate"]
+Outcome = Literal["valid", "downgraded", "removed"]
+
+
+@dataclass(frozen=True)
+class SourceText:
+    """Fuente del turno con el **mismo texto** que se envía al modelo (ya redactado)."""
+
+    source_id: str
+    text: str
+    kind: SourceKind
+
+
+@dataclass(frozen=True)
+class Cite:
+    source_id: str
+    quote: str | None
+
+
+@dataclass(frozen=True)
+class Statement:
+    """Afirmación de la respuesta (``Claim``)."""
+
+    text: str
+    kind: ClaimKind
+    citations: tuple[Cite, ...] = ()
+
+
+@dataclass(frozen=True)
+class Answer:
+    """Respuesta fundamentada (``GroundedAnswer``)."""
+
+    status: AnswerStatus
+    claims: tuple[Statement, ...] = ()
+    gaps: tuple[str, ...] = ()
+    clarification: str | None = None
+
+
+@dataclass(frozen=True)
+class StatementCheck:
+    """Resultado de validar una afirmación (``ClaimCheck``)."""
+
+    index: int
+    claim: Statement
+    outcome: Outcome
+    reason: str | None
+    valid: tuple[Cite, ...]
+    invalid: tuple[tuple[Cite, str], ...]
+    result: Statement | None
+
+
+@dataclass(frozen=True)
+class Validation:
+    """Resultado de ``validate_citations``: estado propuesto, comprobación por afirmación y respuesta resultante."""
+
+    status: AnswerStatus
+    checks: tuple[StatementCheck, ...]
+    answer: Answer
+
+
+@dataclass(frozen=True)
+class Generation:
+    """Una llamada a la tarea ``answer``: la respuesta (sin validar) y lo que se sabe de la llamada."""
+
+    answer: Answer
+    model: str
+    served_model: str | None
+    response_format: str
+    prompt_tokens: int | None
+    completion_tokens: int | None
+    redacted: dict[str, int] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class ModelWindow:
+    """Capacidades del modelo de ``answer`` según ``/model/info`` (``found=False`` si el proxy no lo dice)."""
+
+    found: bool
+    max_input_tokens: int | None = None
+    max_output_tokens: int | None = None
+
+
+#: Ventanas ya consultadas en este proceso: ``(base_url, modelo) -> ModelWindow`` (la consulta cuesta una petición).
+_WINDOWS: dict[tuple[str, str], ModelWindow] = {}
+
+
+def clear_window_cache() -> None:
+    """Olvida las ventanas consultadas (tests)."""
+    _WINDOWS.clear()
+
+
+def redact(text: str) -> str:
+    """``text`` con las credenciales redactadas, como lo enviará ``complete_json`` (la segunda redacción de la
+    librería no cambia «REDACTADO»): se valida contra esta misma representación (§9.2.2)."""
+    from doc_organize import redact_credentials
+
+    return str(redact_credentials(text).text)
+
+
+def answer_schema() -> dict[str, Any]:
+    """Esquema JSON de la respuesta (``grounded_answer_schema``), uno nuevo cada vez."""
+    from doc_organize import grounded_answer_schema
+
+    return dict(grounded_answer_schema())
+
+
+def _statement(claim: Any) -> Statement:
+    return Statement(
+        text=str(claim.text),
+        kind=claim.kind,
+        citations=tuple(Cite(str(c.source_id), c.quote) for c in claim.citations),
+    )
+
+
+def _answer(value: Any) -> Answer:
+    return Answer(
+        status=value.status,
+        claims=tuple(_statement(claim) for claim in value.claims),
+        gaps=tuple(str(gap) for gap in value.gaps),
+        clarification=value.clarification,
+    )
+
+
+def _library_answer(answer: Answer) -> Any:
+    from doc_organize import Citation, Claim, GroundedAnswer
+
+    return GroundedAnswer(
+        status=answer.status,
+        claims=[
+            Claim(
+                text=claim.text,
+                kind=claim.kind,
+                citations=[Citation(source_id=c.source_id, quote=c.quote) for c in claim.citations],
+            )
+            for claim in answer.claims
+        ],
+        gaps=list(answer.gaps),
+        clarification=answer.clarification,
+    )
+
+
+def validate(answer: Answer, sources: list[SourceText]) -> Validation:
+    """Comprueba las citas de ``answer`` contra ``sources`` (``validate_citations``: pura y determinista).
+
+    Raises:
+        ValueError: Dos fuentes con el mismo ``source_id``.
+    """
+    from doc_organize import SourcePassage, validate_citations
+
+    report = validate_citations(
+        _library_answer(answer),
+        [SourcePassage(source_id=s.source_id, text=s.text, kind=s.kind) for s in sources],
+    )
+    checks = tuple(
+        StatementCheck(
+            index=int(check.index),
+            claim=_statement(check.claim),
+            outcome=check.outcome,
+            reason=check.reason,
+            valid=tuple(Cite(str(c.source_id), c.quote) for c in check.valid_citations),
+            invalid=tuple(
+                (Cite(str(item.citation.source_id), item.citation.quote), str(item.reason))
+                for item in check.invalid_citations
+            ),
+            result=_statement(check.result) if check.result is not None else None,
+        )
+        for check in report.claims
+    )
+    return Validation(status=report.status, checks=checks, answer=_answer(report.answer))
+
+
+def normalize(text: str) -> str:
+    """Forma en que se comparan una cita y su fuente (``normalize_citation_text``)."""
+    from doc_organize.ai.grounding import normalize_citation_text
+
+    return str(normalize_citation_text(text))
+
+
+def max_output_tokens(connection: AiConnection) -> int:
+    """Tope de salida de ``answer`` (el de la tarea en doc_organize)."""
+    settings = ai_settings_for(connection)
+    value = settings.max_tokens_for(TASK)
+    return int(value) if value else DEFAULT_ANSWER_MAX_TOKENS
+
+
+def generate(connection: AiConnection, messages: list[dict[str, str]]) -> Generation:
+    """Una llamada a ``answer`` con salida estructurada (``complete_json`` cae a ``json_object`` si el modelo no la
+    admite). Los mensajes se redactan otra vez en la librería si ``redact_credentials``.
+
+    Raises:
+        AiServiceError: Falló la llamada o la respuesta no cumple el contrato (código sin detalle).
+    """
+    from doc_organize import AiError, GroundedAnswer, LlmClient
+
+    async def _call() -> Any:
+        async with LlmClient(ai_settings_for(connection), transport=_ai._transport(connection)) as llm:
+            return await llm.complete_json(
+                TASK,
+                messages,
+                schema=answer_schema(),
+                parse=GroundedAnswer.model_validate,
+                schema_name="grounded_answer",
+            )
+
+    try:
+        result = asyncio.run(_call())
+    except AiError as exc:
+        error = _ai_error(exc)
+        logger.warning(
+            "Falló la respuesta con IA del chat",
+            extra={"task": TASK, "error": error.code, "exc_type": type(exc).__name__},
+        )
+        raise error from None
+    usage = result.usage
+    return Generation(
+        answer=_answer(result.value),
+        model=str(result.model),
+        served_model=result.served_model,
+        response_format=str(result.response_format),
+        prompt_tokens=usage.prompt_tokens,
+        completion_tokens=usage.completion_tokens,
+        redacted=dict(result.redacted),
+    )
+
+
+def model_window(connection: AiConnection) -> ModelWindow:
+    """Ventana del modelo de ``answer`` según ``/model/info`` (cacheada por proceso). Si el proxy no la da o falla la
+    consulta, ``found=False`` y quien llama usa el tope del ajuste (``chat_ai_context_tokens``)."""
+    from doc_organize import AiError, LlmClient
+
+    key = (connection.values.get("base_url", ""), connection.model_for(TASK))
+    cached = _WINDOWS.get(key)
+    if cached is not None:
+        return cached
+
+    async def _call() -> Any:
+        async with LlmClient(ai_settings_for(connection), transport=_ai._transport(connection)) as llm:
+            return await llm.model_info(TASK)
+
+    try:
+        info = asyncio.run(_call())
+    except AiError as exc:
+        logger.info("Sin capacidades del modelo de answer", extra={"exc_type": type(exc).__name__})
+        window = ModelWindow(found=False)
+    else:
+        window = ModelWindow(
+            found=bool(info.found), max_input_tokens=info.max_input_tokens, max_output_tokens=info.max_output_tokens
+        )
+    _WINDOWS[key] = window
+    return window
+
+
+__all__ = [
+    "AiServiceError",
+    "Answer",
+    "Cite",
+    "Generation",
+    "ModelWindow",
+    "SourceText",
+    "Statement",
+    "StatementCheck",
+    "Validation",
+]

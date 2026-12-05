@@ -42,15 +42,22 @@ if TYPE_CHECKING:
 
 FamilyKey = Literal["litellm", "litellm_usage"]
 #: Tareas de IA de doc_organize (``AI_TASKS``): clasificar, describir, diseñar la taxonomía, agentes, embeddings del
-#: contexto y (2.2) embeddings de los duplicados por contenido.
-TaskKey = Literal["classify", "enrich", "taxonomy_design", "agent", "embed", "dedup"]
-TASKS: Final[tuple[TaskKey, ...]] = ("classify", "enrich", "taxonomy_design", "agent", "embed", "dedup")
+#: contexto, (2.2) embeddings de los duplicados por contenido y (2.16, chat fase 13) respuestas con citas.
+TaskKey = Literal["classify", "enrich", "taxonomy_design", "agent", "embed", "dedup", "answer"]
+TASKS: Final[tuple[TaskKey, ...]] = ("classify", "enrich", "taxonomy_design", "agent", "embed", "dedup", "answer")
 #: Tareas de embeddings (``EMBEDDING_TASKS``): se prueban con ``/embeddings``, no con una respuesta JSON.
 EMBEDDING_TASKS: Final[frozenset[TaskKey]] = frozenset({"embed", "dedup"})
 #: Tareas que solo se usan con un modelo propio (2.2): sin él, la funcionalidad queda desactivada.
 OWN_MODEL_TASKS: Final[frozenset[TaskKey]] = frozenset({"dedup"})
 #: Tareas con presupuesto de documentos por construcción (``ai_max_documents``): las que recorren el corpus.
-BUDGET_TASKS: Final[tuple[TaskKey, ...]] = ("classify", "enrich")
+DOCUMENT_BUDGET_TASKS: Final[tuple[TaskKey, ...]] = ("classify", "enrich")
+#: Tareas con campo de presupuesto (``budget_<tarea>``): las de documentos y ``answer`` (chat fase 13), cuyo presupuesto
+#: es el de pasajes por turno (el menor entre él y ``chat_ai_max_passages``); no va a ``TaskSettings.max_documents``.
+BUDGET_TASKS: Final[tuple[TaskKey, ...]] = (*DOCUMENT_BUDGET_TASKS, "answer")
+#: Destino de cada modelo (ADR-020, chat fase 13): ``local`` (el servicio corre en la organización) o ``external``. Lo
+#: clasifica el admin de instancia en ``destination_<tarea>``; sin clasificar, el chat con IA no se puede usar.
+Destination = Literal["local", "external"]
+DESTINATIONS: Final[tuple[Destination, ...]] = ("local", "external")
 AiErrorCode = Literal["ai_auth", "ai_connection", "ai_error"]
 #: Resultado de «Probar conexión»: los de ``AiErrorCode`` y ``ai_model`` (el modelo no respondió: alias inexistente o no
 #: permitido para la clave).
@@ -95,7 +102,8 @@ class FamilySpec:
 
 
 def _litellm_fields() -> tuple[FieldSpec, ...]:
-    """URL y clave general (obligatorias) y, por tarea, modelo, clave propia (D12) y presupuesto (opcionales)."""
+    """URL y clave general (obligatorias) y, por tarea, modelo, clave propia (D12), presupuesto y destino
+    (opcionales)."""
     fields = [
         FieldSpec("base_url", f"{ENV_PREFIX}BASE_URL", secret=False, required=True),
         FieldSpec("virtual_key", f"{ENV_PREFIX}VIRTUAL_KEY", secret=True, required=True),
@@ -108,6 +116,8 @@ def _litellm_fields() -> tuple[FieldSpec, ...]:
         )
         if task in BUDGET_TASKS:
             fields.append(FieldSpec(f"budget_{task}", None, secret=False, required=False, task=task))
+        # Sin variable de entorno: la clasificación es una decisión del admin (ADR-020), auditada en ``ai_settings``.
+        fields.append(FieldSpec(f"destination_{task}", None, secret=False, required=False, task=task))
     return tuple(fields)
 
 
@@ -134,6 +144,12 @@ def default_model(task: TaskKey) -> str:
     from doc_organize import default_model_alias
 
     return str(default_model_alias(task))
+
+
+def default_alias(task: TaskKey) -> str:
+    """``default_model(task)`` sin importar doc_organize (la API no lo carga, G15): «doc-organize-<tarea>», con
+    guiones. Un test comprueba que coincide con el de la librería."""
+    return f"doc-organize-{task.replace('_', '-')}"
 
 
 @dataclass(frozen=True)
@@ -163,6 +179,11 @@ class AiConnection:
     def model_for(self, task: TaskKey) -> str:
         """Modelo de ``task``: el configurado o el alias recomendado."""
         return self.values.get(f"model_{task}") or default_model(task)
+
+    def destination_for(self, task: TaskKey) -> Destination | None:
+        """Destino clasificado de ``task`` (``None`` = sin clasificar)."""
+        value = self.values.get(f"destination_{task}")
+        return value if value in DESTINATIONS else None
 
     def budget_for(self, task: TaskKey) -> int:
         """Presupuesto de documentos de ``task`` por construcción: el suyo o, si no tiene, el general."""
@@ -214,6 +235,8 @@ def ai_settings_for(connection: AiConnection) -> Any:
         key = values.get(f"virtual_key_{task}")
         budget = values.get(f"budget_{task}")
         long = task in LONG_TASKS
+        if task not in DOCUMENT_BUDGET_TASKS:
+            budget = None  # el de ``answer`` es de pasajes por turno: lo aplica la web, no la librería
         if model or key or budget or long:
             tasks[task] = TaskSettings(
                 model=model or default_model(task),
