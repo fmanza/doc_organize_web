@@ -10,7 +10,10 @@ Estado de partida (verificado en el repo, 2026-10-31): `pyproject.toml` 0.9.0 pe
 `ProjectRegistry(..., tenant_id=)`; cancelación solo cerrando el generador asíncrono.
 
 > **Nota (2026-11-13)**: todas las tareas L-0…L-19 están hechas; cada ID lleva ✅ con la versión que la publicó
-> (comprobada en el CHANGELOG de doc_organize). No hay tareas ni huecos abiertos (ver `DOC_ORGANIZE_GAPS.md`).
+> (comprobada en el CHANGELOG de doc_organize).
+>
+> **Nota (2026-12-05)**: abiertas L-20…L-27, las peticiones del chat documental (G53–G68), al final del documento;
+> L-20…L-22 bloquean la fase 13 de la web.
 
 ## Versión 0.10.0 — API pública para la web (sin romper nada)
 
@@ -121,6 +124,35 @@ Publicadas en **0.14.0** (2026-11-03), junto con L-8d…L-8f y L-10; la web las 
 | ID | Tarea | Detalle | Hueco |
 |---|---|---|---|
 | L-19 ✅ (1.3.0, 2026-11-07) | Excluir subcarpetas y patrones del escaneo | `ScanOptions.exclude_paths` (rutas absolutas, sin recorrer su subárbol) e `ignore_patterns` (`fnmatch` sobre el nombre, sin mayúsculas, sumados a `IGNORED_NAMES`); `DocumentScanner.scan_folders(..., exclude_paths=, ignore_patterns=)`; lo excluido no es error (ni `unreadable_*` ni avisos). Sin `force` lo ya convertido se conserva; con `force` cuenta como huérfano (se borran salida y caché), salvo lo ilegible. `ScanSummary.excluded_cached` desde la caché. Valores por defecto = 1.2.0. Release 1.3.0 con wheel y SHA-256. Plan: `.ai/sessions/2026-11-07-exclusiones/PLAN.md` | G41 |
+
+## Chat documental — peticiones de las fases 11 a 13 de la web (huecos G53–G68)
+
+Pedidas el 2026-12-05, con la web 3.9.0 sobre doc_organize 2.15.2 (verificado en el código: `AiTask` es
+`Literal["classify", "enrich", "taxonomy_design", "agent", "embed", "dedup"]` y no hay lectura de capacidades del
+modelo). Detalle y rodeos en [`DOC_ORGANIZE_GAPS.md`](DOC_ORGANIZE_GAPS.md); especificación en
+[`PROMPT_CHAT_DOCUMENTAL.md`](PROMPT_CHAT_DOCUMENTAL.md) y [ADR-019](../adr/ADR-019-chat-documental.md). Todo cambio
+del formato de conversión es **aditivo**: los JSON antiguos se siguen leyendo.
+
+**Prioridad 1 — bloquean la fase 13 (consulta con IA)**
+
+| ID | Tarea | Detalle | Hueco |
+|---|---|---|---|
+| L-20 | Tarea de IA `answer` | `AiTask` añade `answer`, con modelo, clave, `max_tokens`, timeout y alias recomendado propios (`doc-organize-answer`) en `AiSettings.tasks`, sin reutilizar `agent` (presupuesto y configuración separados) | G63 |
+| L-21 | Respuesta fundamentada | Modelos públicos `GroundedAnswer`/`Claim`/`Citation` (cita = id de pasaje + fragmento literal) y `validate_citations(answer, passages)` determinista: cada cita existe, su texto aparece en el pasaje (normalizado) y cada afirmación tiene al menos una cita. Sin llamada a la IA. Mientras no llegue, la web los implementa y migra después | G64 |
+| L-22 | Capacidades del modelo | `LlmClient.model_info(task)` sobre `/model/info` de LiteLLM: ventana de contexto, salida máxima, herramientas y salida estructurada; `None` en lo que el proxy no diga. Sin la clave en la URL (como L-3e) | G65 |
+
+**Prioridad 2 — retiran rodeos de la fase 12 (formato de conversión)**
+
+| ID | Tarea | Detalle | Hueco |
+|---|---|---|---|
+| L-23 | Bloque `conversion` versionado | En el JSON: `format_version`, fecha, versiones de doc_organize y Docling, opciones (OCR y motor, descripción de imágenes y modelo, modo de tablas), `confidence`, inventario de páginas (total, con texto nativo, con OCR, sin texto) y `markdown_sha256` del Markdown hermano. `count_pages(path)` público con el cerrojo de PDFium dentro de la librería | G53, G54, G67, G68 |
+| L-24 | Fragmentos con identidad | `id` estable (desde `self_ref`), `labels` de Docling, `page_numbers` y `captions` en el tipo público; las descripciones automáticas de imagen solo en `image_descriptions` (con el modelo) y marcadas en el Markdown, no dentro de `text` | G55, G57 |
+| L-25 | Tablas en Markdown | Serializar tablas con cabecera (`serializer_provider`), partir las enormes repitiendo la cabecera, nombre de hoja, e índice de la tabla en el Markdown en cada fragmento de tabla | G56, G68 |
+| L-26 | Referencias de imagen POSIX | Referencias del Markdown con `as_posix()` también en Windows | G59 |
+| L-27 | Pasajes públicos | `iter_passages(json) -> Passage` con lo de L-24/L-25 y el localizador del §8.1 del prompt (encabezados, página, tipo) | G62 |
+
+**Prioridad 3 — fase 15, sin petición todavía**: G58 (marcadores de página), G60 (`images_scale`), G61 (`DoclingDocument`
+sin pérdida) y G66 (`LlmClient.stream_text`). Se piden cuando la fase 15 los justifique con una medición.
 
 ## Lo que se queda en la librería y lo que se va
 
