@@ -34,21 +34,20 @@ rutas con `/` del contenedor, y el backend solo se despliega en Linux. Para ejec
 
 ### Línea base del chat documental
 
-`scripts/measure_chat_baseline.py` mide los artefactos de conversión y la búsqueda de un proyecto (fase 11 del chat,
-[ADR-019](../adr/ADR-019-chat-documental.md)). Solo escribe **cifras agregadas** (JSON y resumen Markdown), nunca
+`scripts/measure_chat_baseline.py` mide los artefactos de conversión y la búsqueda de un proyecto (fases 11 y 12 del
+chat, [ADR-019](../adr/ADR-019-chat-documental.md)). Solo escribe **cifras agregadas** (JSON y resumen Markdown), nunca
 texto, títulos ni rutas de los documentos, así que el informe se puede adjuntar a un PR:
 
 ```bash
 uv run --frozen python scripts/measure_chat_baseline.py --synthetic        # corpus sintético de los tests
-uv run --frozen python scripts/measure_chat_baseline.py --conversion /ruta/salidas/Conversión \
-  --search-db /ruta/estado/search.db --cache-db /ruta/estado/<carpeta>/cache.db \
-  --queries consultas.json --out ../build/logs/chat_baseline.json
 uv run --frozen python scripts/measure_chat_baseline.py --conversion "//nas.example.internal/salidas/Conversión" \
-  --build-index --out ../build/logs/chat_baseline.json                    # sin search.db: índice temporal local
+  --queries consultas.json --out ../build/logs/chat_baseline.json
 ```
 
-Con `--build-index` el script construye un `search.db` de esquema 2 en una carpeta temporal local (nunca junto a las
-salidas, que pueden estar en red) y mide además la latencia con términos del propio vocabulario, sin escribirlos.
+Con el motor por defecto (`--engine passages`, el de la fase 12) el script construye el índice de pasajes en una
+carpeta temporal local (nunca junto a las salidas, que pueden estar en red) y mide recall@k, MRR, latencia y tamaño.
+`--engine legacy` mide el `search.db` de la fase 11, con `--search-db` (y `--cache-db` por carpeta) o
+`--build-index` para construirlo también en una carpeta temporal; solo sirve para comparar con la línea base antigua.
 
 `consultas.json` es un `QuerySet` (`app/domain/search/evaluation.py`): `{"version": 1, "queries": [{"id", "question",
 "expected_sources": [".md relativos a Conversión/"], "answerable", "language", "split", "tags"}]}`. Guárdalo fuera

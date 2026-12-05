@@ -162,7 +162,7 @@ Sin ambos, la aplicación no arranca en producción. `secrets/` nunca se version
 
 | Volumen | Ruta | Contenido |
 |---|---|---|
-| `data` | `/data` | `config.db`, `projects/<id>/` (caché e historial de doc_organize por carpeta de origen y `search.db`, el índice de la búsqueda de texto completo) y `backups/`. Siempre en disco local, nunca NFS/CIFS |
+| `data` | `/data` | `config.db`, `projects/<id>/` (caché e historial de doc_organize por carpeta de origen y `passages/`, el índice de pasajes de la búsqueda y el chat) y `backups/`. Siempre en disco local, nunca NFS/CIFS |
 | `workspace` | `/workspace` | Una carpeta por ejecución (`runs/<id>/`: `run.json`, `logs/run.log`, ficheros resultado); se purga según `run_retention_days` |
 | `models` | `/models` | Modelos de Docling (ADR-011); solo lectura en `web` y en los workers, escritura en `models-init` (que no recibe secretos ni `config.db`) |
 
@@ -248,7 +248,7 @@ docker compose exec web python -m app.cli verify-backup /data/backups/20261102T0
 ```
 
 Cada copia lleva un `manifest.json` con el tamaño y el SHA-256 de cada base de datos; `--keep N` borra las más
-antiguas y deja `N`. El índice de búsqueda (`search.db`) no se copia: se regenera con «Actualizar la búsqueda». Las
+antiguas y deja `N`. El índice de pasajes (`passages/`) no se copia: se regenera con «Actualizar la búsqueda». Las
 copias quedan en el mismo volumen `data`: llévalas fuera del servidor (p. ej. un `cron` del host que copie
 `/var/lib/docker/volumes/<proyecto>_data/_data/backups`) y trátalas como datos sensibles, porque `config.db` contiene
 los *hashes* de las contraseñas y las sesiones.

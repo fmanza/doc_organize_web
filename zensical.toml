@@ -78,6 +78,7 @@ nav = [
       "plan/PROMPT_CHAT_DOCUMENTAL.md",
       "plan/AUDITORIA_CHAT_DOCUMENTAL.md",
       "plan/CHAT_DOCUMENTAL_EJECUCION.md",
+      "plan/PROMPT_DOC_ORGANIZE_CHAT.md",
     ] },
   ] },
 ]
