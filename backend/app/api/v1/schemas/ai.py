@@ -30,6 +30,13 @@ class AiFieldOut(BaseModel):
             "todas"
         ),
     )
+    stale: bool = Field(
+        default=False,
+        description=(
+            "destination_<tarea>: el destino se clasificó con otro modelo, otra URL u otra clave y ya no vale (la tarea "
+            "queda sin clasificar hasta que un admin lo confirme otra vez)"
+        ),
+    )
 
 
 class AiFamilyOut(BaseModel):

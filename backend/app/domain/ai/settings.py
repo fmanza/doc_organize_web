@@ -13,14 +13,22 @@ Los campos secretos se guardan cifrados con MultiFernet. Nunca se devuelven, ni 
 solo se muestra que están configurados y su ``hint``
 («…ab12» o, si miden 4 caracteres o menos, «***»). Un token que no se descifra (porque se retiró la clave con la que se
 cifró) cuenta como «sin valor» y se marca ``undecryptable``.
+
+**Destino clasificado** (ADR-020 §1): al guardar ``destination_<tarea>`` se guarda con él la **huella** del modelo que
+se clasificó (modelo efectivo, URL del proxy y clave de la tarea, resumidos con SHA-256; fila interna
+``destination_<tarea>_fp``, nunca visible). Si después cambia cualquiera de esos valores (en la BD o en las variables
+``DOC_ORGANIZE_*``), la huella deja de coincidir y la tarea vuelve a estar **sin clasificar** hasta que un admin
+confirme otra vez el destino.
 """
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 import re
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
 from typing import Final, Literal
 from urllib.parse import urlsplit
 
@@ -49,6 +57,7 @@ from app.integrations.doc_organize.ai import (
     FamilySpec,
     FieldSpec,
     TaskKey,
+    default_alias,
 )
 
 logger = logging.getLogger(__name__)
@@ -79,6 +88,7 @@ class FieldView:
     hint: str | None
     undecryptable: bool = False
     task: str | None = None
+    stale: bool = False
 
 
 @dataclass(frozen=True)
@@ -147,7 +157,50 @@ def _field_view(settings: Settings, spec: FieldSpec, row: AiSetting | None) -> t
 def _family_view(settings: Settings, spec: FamilySpec, rows: dict[tuple[str, str], AiSetting]) -> FamilyView:
     views = [_field_view(settings, field, rows.get((spec.key, field.name))) for field in spec.fields]
     configured = all(value for (view, value) in views if view.required)
-    return FamilyView(key=spec.key, configured=configured, fields=[view for view, _ in views])
+    values = {view.name: value for view, value in views if value}
+    fields = [
+        replace(view, stale=_is_stale(values, rows, spec.key, view.task))  # type: ignore[arg-type]
+        if view.name.startswith("destination_") and view.value
+        else view
+        for view, _ in views
+    ]
+    return FamilyView(key=spec.key, configured=configured, fields=fields)
+
+
+# --- huella del destino clasificado (ADR-020 §1) ----------------------------------------------------------------------
+
+#: Sufijo de la fila interna con la huella de ``destination_<tarea>``.
+FINGERPRINT_SUFFIX: Final = "_fp"
+
+
+def _fingerprint_field(task: str) -> str:
+    return f"destination_{task}{FINGERPRINT_SUFFIX}"
+
+
+def destination_fingerprint(values: Mapping[str, str], task: TaskKey) -> str:
+    """Huella del modelo de ``task`` tal como se usaría ahora: modelo efectivo (el configurado o el alias), URL del
+    proxy y clave de la tarea (la propia o la general). Solo 16 caracteres hexadecimales de SHA-256: no revela la clave.
+    """
+    model = values.get(f"model_{task}") or default_alias(task)
+    base_url = (values.get("base_url") or "").rstrip("/")
+    key = values.get(f"virtual_key_{task}") or values.get("virtual_key") or ""
+    return hashlib.sha256("\x1f".join((model, base_url, key)).encode("utf-8")).hexdigest()[:16]
+
+
+def _is_stale(values: Mapping[str, str], rows: dict[tuple[str, str], AiSetting], family: str, task: str) -> bool:
+    """Si el destino guardado de ``task`` se clasificó con otro modelo, otra URL u otra clave (o sin huella)."""
+    row = rows.get((family, _fingerprint_field(task)))
+    return row is None or row.value != destination_fingerprint(values, task)  # type: ignore[arg-type]
+
+
+def classified_destination(db: Session, settings: Settings, task: TaskKey) -> str | None:
+    """Destino de ``task`` **si sigue valiendo**: guardado y con la huella del modelo actual. ``None`` = sin clasificar
+    (nunca se clasificó o cambió el modelo, la URL o la clave desde entonces)."""
+    values = resolve(db, settings, "litellm")
+    destination = values.get(f"destination_{task}")
+    if destination not in DESTINATIONS:
+        return None
+    return None if _is_stale(values, _rows(db, "litellm"), "litellm", task) else destination
 
 
 def list_families(db: Session, settings: Settings) -> list[FamilyView]:
@@ -339,7 +392,13 @@ def update_family(
         if not field.secret:
             values[name] = [old, value]
     db.flush()
-    if changed or cleared:
+    classified, stale = _refresh_fingerprints(db, settings, spec, validated) if key == "litellm" else ([], [])
+    if changed or cleared or classified:
+        details: dict[str, object] = {"changed": changed, "cleared": cleared, "values": values}
+        if classified:
+            details["classified"] = classified
+        if stale:
+            details["stale_destinations"] = stale
         audit.record(
             db,
             action=AuditAction.AI_SETTINGS_UPDATE,
@@ -347,10 +406,41 @@ def update_family(
             actor_id=actor.id,
             target_type="ai_settings",
             target_id=key,
-            details={"changed": changed, "cleared": cleared, "values": values},
+            details=details,
         )
     db.commit()
     return _family_view(settings, spec, _rows(db, key))
+
+
+def _refresh_fingerprints(
+    db: Session, settings: Settings, spec: FamilySpec, validated: dict[str, str | None]
+) -> tuple[list[str], list[str]]:
+    """Guarda la huella de los destinos que el admin acaba de guardar (aunque repita el valor: así confirma el destino
+    del modelo actual) y borra la de los que quitó. Devuelve las tareas (re)clasificadas y las que quedan sin clasificar
+    porque este cambio alteró su modelo, su URL o su clave."""
+    rows = _rows(db, spec.key)
+    values = resolve(db, settings, spec.key)
+    classified: list[str] = []
+    stale: list[str] = []
+    for task in TASKS:
+        field = _fingerprint_field(task)
+        row = rows.get((spec.key, field))
+        if not values.get(f"destination_{task}"):
+            if row is not None:
+                db.delete(row)
+            continue
+        expected = destination_fingerprint(values, task)
+        if f"destination_{task}" in validated:
+            if row is None:
+                row = AiSetting(family=spec.key, field=field)
+                db.add(row)
+            if row.value != expected:
+                row.value, row.ciphertext = expected, None
+                classified.append(task)
+        elif row is None or row.value != expected:
+            stale.append(task)
+    db.flush()
+    return classified, stale
 
 
 @dataclass(frozen=True)

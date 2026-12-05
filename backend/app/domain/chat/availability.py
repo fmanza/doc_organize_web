@@ -66,7 +66,8 @@ def for_project(db: Session, settings: Settings, project: Project) -> AiAvailabi
     return evaluate(
         configured=configured,
         model=values.get(f"model_{TASK}") or default_alias(TASK),
-        destination=values.get(f"destination_{TASK}"),
+        # Solo si la huella coincide: con otro modelo, otra URL u otra clave, el destino ya no vale (ADR-020 §1).
+        destination=ai_settings.classified_destination(db, settings, TASK) if configured else None,
         external_allowed=bool(project.ai_external_allowed),
     )
 
