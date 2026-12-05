@@ -12,10 +12,9 @@ Estado de partida (verificado en el repo, 2026-10-31): `pyproject.toml` 0.9.0 pe
 > **Nota (2026-11-13)**: todas las tareas L-0…L-19 están hechas; cada ID lleva ✅ con la versión que la publicó
 > (comprobada en el CHANGELOG de doc_organize).
 >
-> **Nota (2026-12-05)**: abiertas L-20…L-27, las peticiones del chat documental (G53–G68), al final del documento;
-> L-20…L-22 bloquean la fase 13 de la web.
->
-> **Nota (2026-12-05)**: L-20…L-22 hechas en doc_organize 2.16.0 (G63–G65); la fase 13 ya no está bloqueada.
+> **Nota (2026-12-05)**: abiertas L-23…L-27, las peticiones del chat documental (G53–G69), al final del documento.
+> L-20…L-22 se hicieron en doc_organize 2.16.0 (G63–G65): la fase 13 ya no está bloqueada. Prompt de L-23…L-27:
+> [`PROMPT_DOC_ORGANIZE_FORMATO.md`](PROMPT_DOC_ORGANIZE_FORMATO.md).
 
 ## Versión 0.10.0 — API pública para la web (sin romper nada)
 
@@ -147,7 +146,7 @@ del formato de conversión es **aditivo**: los JSON antiguos se siguen leyendo.
 
 | ID | Tarea | Detalle | Hueco |
 |---|---|---|---|
-| L-23 | Bloque `conversion` versionado | En el JSON: `format_version`, fecha, versiones de doc_organize y Docling, opciones (OCR y motor, descripción de imágenes y modelo, modo de tablas), `confidence`, inventario de páginas (total, con texto nativo, con OCR, sin texto) y `markdown_sha256` del Markdown hermano. `count_pages(path)` público con el cerrojo de PDFium dentro de la librería | G53, G54, G67, G68 |
+| L-23 | Bloque `conversion` versionado | En el JSON: `format_version`, fecha, versiones de doc_organize y Docling, opciones (OCR y motor, descripción de imágenes y modelo, modo de tablas), `confidence`, inventario de páginas (total, con texto nativo, con OCR, sin texto) `markdown_sha256` del Markdown hermano y `document_title` (título del documento, no el del fichero). `count_pages(path)` público con el cerrojo de PDFium dentro de la librería | G53, G54, G67, G68, G69 |
 | L-24 | Fragmentos con identidad | `id` estable (desde `self_ref`), `labels` de Docling, `page_numbers` y `captions` en el tipo público; las descripciones automáticas de imagen solo en `image_descriptions` (con el modelo) y marcadas en el Markdown, no dentro de `text` | G55, G57 |
 | L-25 | Tablas en Markdown | Serializar tablas con cabecera (`serializer_provider`), partir las enormes repitiendo la cabecera, nombre de hoja, e índice de la tabla en el Markdown en cada fragmento de tabla | G56, G68 |
 | L-26 | Referencias de imagen POSIX | Referencias del Markdown con `as_posix()` también en Windows | G59 |
