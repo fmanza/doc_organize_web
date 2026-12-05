@@ -57,8 +57,8 @@ logger = logging.getLogger(__name__)
 OPERATION: Final = "chat_answer"
 SEQ_ATTEMPTS: Final = 3
 _DISABLED: Final[dict[str, str]] = {
-    "not_configured": "La IA de respuestas no está configurada: un administrador debe configurarla en IA › Modelos.",
-    "not_classified": "Un administrador debe clasificar el modelo de respuestas como local o externo (IA › Modelos).",
+    "not_configured": "La IA de respuestas no está configurada: un administrador debe configurarla en Administración › IA › Configuración.",
+    "not_classified": "Un administrador debe clasificar el modelo de respuestas como local o externo (Administración › IA › Configuración).",
     "external_not_allowed": "El modelo de respuestas es externo y este proyecto no admite modelos externos.",
     "local_only_folder": "El documento está en una carpeta «sin IA externa» y el modelo de respuestas es externo.",
 }

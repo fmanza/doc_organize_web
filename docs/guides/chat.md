@@ -120,23 +120,24 @@ red) o **externo**. La respuesta tarda unos segundos: el turno muestra si está 
 - El servidor comprueba que cada cita existe en un pasaje enviado en ese turno. Una afirmación sin cita válida se
   retira y la respuesta queda **parcial**, con el aviso. Esta comprobación asegura que las referencias son reales, no
   que la afirmación sea cierta: revisa las fuentes.
-- Si no hay pasajes relevantes, la respuesta es «sin evidencia» y no se llama al modelo. Si la pregunta es ambigua, el
-  modelo puede pedir una aclaración.
+- Si no hay pasajes relevantes, la respuesta queda «Sin evidencia en este ámbito» y no se llama al modelo. Si la
+  pregunta es ambigua, el modelo puede pedir una aclaración.
 - Una respuesta no es **completa** si el ámbito tiene documentos sin indexar o truncados, si la búsqueda se está
   actualizando o si se quitaron pasajes de carpetas «sin IA externa».
-- Cada respuesta muestra el modelo, su destino y el consumo (medido o estimado). **Copiar** y **Exportar** (Markdown o
-  JSON) incluyen la marca «Generado con IA».
+- Cada respuesta muestra el modelo, su destino y el consumo (medido o estimado). **Copiar**, **Exportar Markdown** y
+  **Exportar JSON** incluyen la marca «Generado con IA».
 
 ### Cuándo está disponible
 
 El modo IA aparece deshabilitado, con el motivo, hasta que:
 
-1. un administrador configura la tarea **Responder (chat)** en **Administración › IA** y clasifica su destino como
-   local o externo;
-2. si el destino es externo, un administrador activa **Admite modelos externos** en el proyecto.
+1. un administrador configura la tarea **Responder (chat)** en **Administración › IA › Configuración** y elige su
+   **Destino del modelo** (Local o Externo);
+2. si el destino es externo, un administrador activa **Admite modelos externos** en la tarjeta **Chat con IA** de la
+   página del proyecto.
 
-El propietario del proyecto puede marcar **Carpetas sin IA externa**: sus pasajes solo se envían a modelos locales.
-La decisión se describe en el [ADR-020](../adr/ADR-020-destino-de-la-ia.md).
+En esa misma tarjeta, el propietario del proyecto puede marcar **Carpetas sin IA externa**: sus pasajes solo se envían
+a modelos locales. La decisión se describe en el [ADR-020](../adr/ADR-020-destino-de-la-ia.md).
 
 ## La búsqueda del proyecto
 

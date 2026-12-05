@@ -177,9 +177,9 @@ def require_task(db: Session, settings: Settings, task: TaskKey) -> None:
     """
     if not configured_tasks(db, settings).get(task, False):
         detail = (
-            f"La tarea de IA «{task}» necesita su propio modelo: configúralo en IA › Modelos."
+            f"La tarea de IA «{task}» necesita su propio modelo: configúralo en Administración › IA › Configuración."
             if task in OWN_MODEL_TASKS
-            else "Configura los modelos de IA en IA › Modelos."
+            else "Configura los modelos de IA en Administración › IA › Configuración."
         )
         raise AiNotConfiguredError(detail)
 
