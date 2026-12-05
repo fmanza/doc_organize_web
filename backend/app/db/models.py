@@ -337,6 +337,11 @@ class Project(Base):
     context_semantic: Mapped[bool] = mapped_column(default=False, server_default=false())
     #: Similitud mínima de la sub-fase semántica (W6, migración ``0021``; ``semantic_threshold`` de la librería).
     context_semantic_threshold: Mapped[float] = mapped_column(Float, default=0.75, server_default="0.75")
+    #: Destino de la IA del chat (ADR-020, migración ``3004``): si el proyecto admite modelos clasificados ``external``
+    #: (solo lo cambia un admin de instancia; por defecto no) y las carpetas «sin IA externa» que marca el ``owner``
+    #: (rutas relativas a la ubicación de origen, validadas como las exclusiones de ADR-017).
+    ai_external_allowed: Mapped[bool] = mapped_column(default=False, server_default=false())
+    ai_local_only_folders: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
     status: Mapped[str] = mapped_column(String(16), default="active")
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), default=None)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
@@ -367,7 +372,8 @@ class ProjectMember(Base):
 
 
 RunStatus = Literal["queued", "running", "succeeded", "failed", "cancelled"]
-RunQueue = Literal["cpu", "gpu"]
+#: ``chat`` (fase 13, migración ``3004``): turnos del chat con IA en un ``worker-chat`` sin Docling.
+RunQueue = Literal["cpu", "gpu", "chat"]
 ACTIVE_RUN_STATUSES: tuple[RunStatus, ...] = ("queued", "running")
 FINISHED_RUN_STATUSES: tuple[RunStatus, ...] = ("succeeded", "failed", "cancelled")
 
@@ -382,7 +388,7 @@ class Run(Base):
     __tablename__ = "runs"
     __table_args__ = (
         CheckConstraint("status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled')", name="status"),
-        CheckConstraint("queue IN ('cpu', 'gpu')", name="queue"),
+        CheckConstraint("queue IN ('cpu', 'gpu', 'chat')", name="queue"),
         Index("ix_runs_claim", "status", "queue", "created_at"),
         Index("ix_runs_project_created", "project_id", "created_at"),
         Index(
@@ -857,20 +863,34 @@ class Conversation(Base):
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
 
+#: Operaciones de un turno: sin IA (fase 12) y con IA (fase 13, cola ``chat``).
+CHAT_AI_OPERATIONS: tuple[str, ...] = ("answer", "summarize", "compare")
+#: Estados de un turno con IA que aún no son finales (siguen a su run).
+CHAT_ACTIVE_TURN_STATUSES: tuple[str, ...] = ("queued", "running")
+
+
 class ChatTurn(Base):
     """Un turno de una conversación (fase 12): la petición, el resultado guardado y la generación del índice usada.
 
     Sin IA el turno es síncrono (ADR-019 §1.2); ``client_turn_id`` lo hace idempotente. ``request`` lleva el texto, el
     modo de búsqueda y el ámbito; ``result``, recuentos, resumen del ámbito y avisos (sin el texto de los documentos,
     salvo las citas de ``chat_turn_sources``).
+
+    Con IA (fase 13, migración ``3004``) el turno se encola: nace ``queued`` con ``result = {}`` y su ``run_id`` (cola
+    ``chat``), pasa a ``running`` y acaba ``completed``, ``partial``, ``error``, ``cancelled`` o ``interrupted``
+    (caída o reinicio del worker: nunca se presenta como final).
     """
 
     __tablename__ = "chat_turns"
     __table_args__ = (
         UniqueConstraint("conversation_id", "client_turn_id", name="uq_chat_turns_conversation_client"),
         UniqueConstraint("conversation_id", "seq", name="uq_chat_turns_conversation_seq"),
-        CheckConstraint("operation IN ('search', 'count', 'list')", name="operation"),
-        CheckConstraint("status IN ('completed', 'error')", name="status"),
+        CheckConstraint("operation IN ('search', 'count', 'list', 'answer', 'summarize', 'compare')", name="operation"),
+        CheckConstraint(
+            "status IN ('queued', 'running', 'completed', 'partial', 'error', 'cancelled', 'interrupted')",
+            name="status",
+        ),
+        Index("ix_chat_turns_run_id", "run_id"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -883,12 +903,17 @@ class ChatTurn(Base):
     result: Mapped[dict[str, Any]] = mapped_column(JSON)
     generation: Mapped[str | None] = mapped_column(String(64), default=None)
     status: Mapped[str] = mapped_column(String(16), default="completed")
+    #: Run del turno con IA (cola ``chat``); ``NULL`` sin IA o si se purgó el run.
+    run_id: Mapped[str | None] = mapped_column(ForeignKey("runs.id", ondelete="SET NULL"), default=None)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
 
 class ChatTurnSource(Base):
     """Fuente ``S<ordinal>`` de un turno de búsqueda con su localizador (§8.1): salida, clave del contexto, pasaje,
-    sección, páginas, tipo y cita literal (≤ 300 caracteres) con la huella del pasaje para revalidarla."""
+    sección, páginas, tipo y cita literal (≤ 300 caracteres) con la huella del pasaje para revalidarla.
+
+    En un turno con IA (fase 13) solo se guardan las fuentes citadas, con su ``source_id`` del turno (``S3``; ``A1``/
+    ``B2`` al comparar versiones) y la cita validada (D3); ``kind`` admite ``aggregate``."""
 
     __tablename__ = "chat_turn_sources"
     __table_args__ = (UniqueConstraint("turn_id", "ordinal", name="uq_chat_turn_sources_turn_ordinal"),)
@@ -908,3 +933,4 @@ class ChatTurnSource(Base):
     #: Fragmento con las coincidencias entre U+0002 y U+0003 (como en ``/search``).
     snippet: Mapped[str] = mapped_column(String(600))
     content_hash: Mapped[str] = mapped_column(String(64))
+    source_id: Mapped[str | None] = mapped_column(String(16), default=None)
