@@ -5,6 +5,13 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+### Changed
+
+- **backend**: doc_organize 2.16.0. Trae la API que la fase 13 del chat documental (consulta con IA) necesita: la tarea
+  `answer`, las respuestas fundamentadas con validación determinista de citas (`validate_citations`) y las
+  capacidades del modelo (`LlmClient.model_info`). Resuelve G63–G65 (L-20…L-22). Sin cambios visibles todavía: la
+  configuración y el uso de la tarea `answer` llegan con la fase 13.
+
 ## [3.9.0] - 2026-12-05
 
 Chat documental, fase 12: consulta sin IA ([ADR-019](docs/adr/ADR-019-chat-documental.md) §7, sesión

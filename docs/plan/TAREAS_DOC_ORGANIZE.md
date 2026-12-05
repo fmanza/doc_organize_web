@@ -14,6 +14,8 @@ Estado de partida (verificado en el repo, 2026-10-31): `pyproject.toml` 0.9.0 pe
 >
 > **Nota (2026-12-05)**: abiertas L-20…L-27, las peticiones del chat documental (G53–G68), al final del documento;
 > L-20…L-22 bloquean la fase 13 de la web.
+>
+> **Nota (2026-12-05)**: L-20…L-22 hechas en doc_organize 2.16.0 (G63–G65); la fase 13 ya no está bloqueada.
 
 ## Versión 0.10.0 — API pública para la web (sin romper nada)
 
@@ -137,9 +139,9 @@ del formato de conversión es **aditivo**: los JSON antiguos se siguen leyendo.
 
 | ID | Tarea | Detalle | Hueco |
 |---|---|---|---|
-| L-20 | Tarea de IA `answer` | `AiTask` añade `answer`, con modelo, clave, `max_tokens`, timeout y alias recomendado propios (`doc-organize-answer`) en `AiSettings.tasks`, sin reutilizar `agent` (presupuesto y configuración separados) | G63 |
-| L-21 | Respuesta fundamentada | Modelos públicos `GroundedAnswer`/`Claim`/`Citation` (cita = id de pasaje + fragmento literal) y `validate_citations(answer, passages)` determinista: cada cita existe, su texto aparece en el pasaje (normalizado) y cada afirmación tiene al menos una cita. Sin llamada a la IA. Mientras no llegue, la web los implementa y migra después | G64 |
-| L-22 | Capacidades del modelo | `LlmClient.model_info(task)` sobre `/model/info` de LiteLLM: ventana de contexto, salida máxima, herramientas y salida estructurada; `None` en lo que el proxy no diga. Sin la clave en la URL (como L-3e) | G65 |
+| L-20 ✅ (2.16.0, 2026-12-05) | Tarea de IA `answer` | `AiTask` añade `answer`, con modelo, clave, `max_tokens`, timeout y alias recomendado propios (`doc-organize-answer`) en `AiSettings.tasks`, sin reutilizar `agent` (presupuesto y configuración separados) | G63 |
+| L-21 ✅ (2.16.0, 2026-12-05) | Respuesta fundamentada | Modelos públicos `GroundedAnswer`/`Claim`/`Citation` (cita = id de pasaje + fragmento literal) y `validate_citations(answer, passages)` determinista: cada cita existe, su texto aparece en el pasaje (normalizado) y cada afirmación tiene al menos una cita. Sin llamada a la IA. Mientras no llegue, la web los implementa y migra después | G64 |
+| L-22 ✅ (2.16.0, 2026-12-05) | Capacidades del modelo | `LlmClient.model_info(task)` sobre `/model/info` de LiteLLM: ventana de contexto, salida máxima, herramientas y salida estructurada; `None` en lo que el proxy no diga. Sin la clave en la URL (como L-3e) | G65 |
 
 **Prioridad 2 — retiran rodeos de la fase 12 (formato de conversión)**
 
