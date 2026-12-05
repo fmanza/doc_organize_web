@@ -11,6 +11,7 @@ Imita lo que el cliente único (``LlmClient``) espera del proxy:
 - ``POST /embeddings``: vectores deterministas a partir del texto.
 - ``GET /key/info``: la información de la clave (modelos permitidos).
 - ``GET /model/info``: las capacidades de los modelos de ``model_info`` (404 si no se dan, como un proxy sin esa ruta).
+- ``POST /utils/token_counter``: tokens de los mensajes (≈ 3,5 caracteres por token; 404 con ``token_counter=False``).
 - Claves: solo acepta las de ``keys`` (401 con cualquier otra).
 
 Guarda cada petición (ruta, tarea, clave usada y cuerpo) en ``requests`` para comprobar qué salió. Solo datos sintéticos.
@@ -148,6 +149,8 @@ class FakeLiteLLM:
         model_info: Entradas de ``/model/info`` (``model_name`` + ``model_info``); ``None`` = 404.
         measured_usage: Si ``prompt_tokens`` sale del tamaño real de los mensajes (≈ 3,5 caracteres por token) en vez
             del fijo ``120``: lo que hace un modelo de verdad (los turnos del chat detectan truncados con él).
+        token_counter: Si el proxy tiene ``/utils/token_counter`` (si no, 404, como un LiteLLM antiguo).
+        count_offset: Tokens que el recuento suma a los de los mensajes (un tokenizador que cuenta más que el modelo).
     """
 
     keys: set[str]
@@ -158,6 +161,8 @@ class FakeLiteLLM:
     key_models: list[str] = field(default_factory=list)
     model_info: list[dict[str, Any]] | None = None
     measured_usage: bool = False
+    token_counter: bool = True
+    count_offset: int = 0
     requests: list[SentRequest] = field(default_factory=list)
     #: Último esquema pedido por tarea: con ``json_object`` el «modelo» sigue las instrucciones del prompt, que piden ese
     #: mismo JSON (lo que hace un modelo real tras la caída de ``json_schema``).
@@ -195,6 +200,18 @@ class FakeLiteLLM:
             if self.model_info is None:
                 return httpx.Response(404, json={"error": "not found"})
             return httpx.Response(200, json={"data": self.model_info})
+        if path.endswith("/utils/token_counter"):
+            if not self.token_counter:
+                return httpx.Response(404, json={"error": "not found"})
+            return httpx.Response(
+                200,
+                json={
+                    "total_tokens": _tokens(body.get("messages", [])) + self.count_offset,
+                    "request_model": body.get("model"),
+                    "tokenizer_type": "openai_tokenizer",
+                    "count_source": "local_estimate",
+                },
+            )
         if path.endswith("/embeddings"):
             inputs = body["input"] if isinstance(body["input"], list) else [body["input"]]
             data = [{"index": i, "embedding": embedding(text)} for i, text in enumerate(inputs)]
@@ -227,9 +244,14 @@ class FakeLiteLLM:
         if schema is not None:
             validate(content, schema)
         if self.measured_usage:
-            chars = sum(len(str(message.get("content") or "")) for message in body.get("messages", []))
-            return chat_response(content, usage=(int(chars / 3.5) + 4 * len(body.get("messages", [])), 60))
+            return chat_response(content, usage=(_tokens(body.get("messages", [])), 60))
         return chat_response(content)
+
+
+def _tokens(messages: list[dict[str, Any]]) -> int:
+    """Tokens de unos mensajes como los cuentan este proxy y su «modelo» (≈ 3,5 caracteres por token)."""
+    chars = sum(len(str(message.get("content") or "")) for message in messages)
+    return int(chars / 3.5) + 4 * len(messages)
 
 
 def classify_answer(choices: dict[str, list[str]], *, confidence: float = 0.9, evidence: str | None = None) -> Answer:

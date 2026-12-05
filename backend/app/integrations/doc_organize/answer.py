@@ -1,11 +1,12 @@
-"""Respuestas con citas de la tarea ``answer`` (doc_organize 2.16.0, L-21/L-22; chat documental, fase 13).
+"""Respuestas con citas de la tarea ``answer`` (doc_organize 2.16.0, L-21/L-22, y 3.0.0, G70; chat, fase 13).
 
 Único módulo que importa ``doc_organize.ai.grounding``. Traduce el contrato de la librería (``GroundedAnswer``,
-``validate_citations``, ``LlmClient.complete_json``, ``LlmClient.model_info``, ``redact_credentials``) a tipos propios
+``validate_citations``, ``LlmClient.complete_json``, ``LlmClient.model_info``, ``LlmClient.count_tokens``,
+``redact_credentials``) a tipos propios
 inmutables, para que el dominio y el worker no dependan de los modelos Pydantic de doc_organize. doc_organize se
 importa **dentro** de cada función (G15): la API nunca carga este módulo en caliente.
 
-Firmas verificadas en el wheel 2.16.0::
+Firmas verificadas en el wheel 3.0.0::
 
     grounded_answer_schema() -> dict
     validate_citations(answer: GroundedAnswer, passages: Sequence[SourcePassage]) -> CitationReport
@@ -13,6 +14,8 @@ Firmas verificadas en el wheel 2.16.0::
         -> LlmResult(value, model, response_format, usage: LlmUsage(prompt_tokens, completion_tokens), redacted,
                      cached, served_model)
     await LlmClient.model_info(task) -> ModelInfo(task, model, deployments, max_input_tokens, max_output_tokens, ...)
+    await LlmClient.count_tokens(task, messages, *, tools=None, schema=None, schema_name=None, call_endpoint=False)
+        -> TokenCount(task, model, total_tokens, model_used, tokenizer_type, count_source, redacted)
     redact_credentials(text) -> RedactionResult(text, findings)
 
 Los errores del servicio se traducen a ``AiServiceError`` (código sin URL ni clave), como en ``ai.py``.
@@ -127,11 +130,14 @@ class ModelWindow:
 
 #: Ventanas ya consultadas en este proceso: ``(base_url, modelo) -> ModelWindow`` (la consulta cuesta una petición).
 _WINDOWS: dict[tuple[str, str], ModelWindow] = {}
+#: Proxies que no saben contar tokens en este proceso (``/utils/token_counter`` falló): no se les vuelve a preguntar.
+_NO_COUNTER: set[tuple[str, str]] = set()
 
 
 def clear_window_cache() -> None:
-    """Olvida las ventanas consultadas (tests)."""
+    """Olvida las ventanas consultadas y los proxies sin recuento (tests)."""
     _WINDOWS.clear()
+    _NO_COUNTER.clear()
 
 
 def redact(text: str) -> str:
@@ -341,6 +347,44 @@ def model_window(connection: AiConnection, *, on_request: Callable[[], None] | N
         )
     _WINDOWS[key] = window
     return window
+
+
+def count_tokens(
+    connection: AiConnection,
+    messages: list[dict[str, str]],
+    *,
+    on_request: Callable[[], None] | None = None,
+) -> int | None:
+    """Tokens de entrada de la petición de ``answer`` con estos mensajes y el esquema de la respuesta, según
+    ``/utils/token_counter`` del proxy (``LlmClient.count_tokens``, doc_organize 3.0.0, G70). No llama al modelo ni es
+    facturable: sin reintentos y con un plazo corto, como ``model_window``. ``None`` si el proxy no sabe contar (ruta
+    ausente, error o timeout); entonces el proceso no vuelve a preguntarle y quien llama usa la estimación por
+    caracteres.
+    """
+    from doc_organize import AiError, LlmClient
+
+    key = (connection.values.get("base_url", ""), connection.model_for(TASK))
+    if key in _NO_COUNTER:
+        return None
+
+    async def _call() -> Any:
+        quick = replace(
+            connection,
+            timeout_s=min(connection.timeout_s, 10.0),
+            retries=0,
+            rate_limit_retries=0,
+            max_retry_wait_s=0.0,
+        )
+        async with LlmClient(ai_settings_for(quick), transport=_counted(connection, on_request)) as llm:
+            return await llm.count_tokens(TASK, messages, schema=answer_schema(), schema_name="grounded_answer")
+
+    try:
+        count = asyncio.run(_call())
+    except (AiError, ValueError) as exc:
+        logger.info("Sin recuento de tokens del proxy para answer", extra={"exc_type": type(exc).__name__})
+        _NO_COUNTER.add(key)
+        return None
+    return int(count.total_tokens)
 
 
 __all__ = [

@@ -378,6 +378,63 @@ def test_small_model_window_is_incompatible_without_calling(
     assert litellm.sent("answer") == [] and len(litellm.sent(path="/model/info")) == 1
 
 
+def test_counted_request_over_the_window_is_incompatible_without_calling(
+    user_client: TestClient, ready: str, db: Session, litellm: FakeLiteLLM
+) -> None:
+    litellm.model_info = [{"model_name": "doc-organize-answer", "model_info": {"max_input_tokens": 8000}}]
+    litellm.count_offset = 50_000  # el proxy cuenta más de lo que cabe, aunque la estimación por caracteres quepa
+    turn = _ask(user_client, ready, "turno-ia-0001", operation="answer", text="luz")
+
+    run = _execute(db, turn["run_id"])
+
+    assert run.error_code == "chat_model_incompatible"
+    assert litellm.sent("answer") == [] and len(litellm.sent(path="/utils/token_counter")) == 1
+
+
+def test_truncation_is_measured_against_the_proxy_count(
+    user_client: TestClient, ready: str, db: Session, litellm: FakeLiteLLM
+) -> None:
+    litellm.measured_usage = True  # el modelo informa lo que dice la estimación por caracteres...
+    litellm.count_offset = 50_000  # ...y el proxy cuenta mucho más: el modelo leyó menos de lo enviado
+    litellm.answers["answer"] = grounded()
+    turn = _ask(user_client, ready, "turno-ia-0001", operation="answer", text="luz")
+
+    run = _execute(db, turn["run_id"])
+
+    assert run.error_code == "chat_model_incompatible"
+    assert len(litellm.sent("answer")) == 1
+
+
+def test_proxy_without_token_counter_falls_back_to_the_estimate(
+    user_client: TestClient, ready: str, db: Session, litellm: FakeLiteLLM
+) -> None:
+    litellm.token_counter = False
+    litellm.measured_usage = True
+    attempts: list[int] = []
+
+    def _answer(body: dict[str, Any]) -> dict[str, Any]:
+        attempts.append(1)
+        if len(attempts) == 1:  # primera respuesta con una cita inventada: obliga al reintento (segunda llamada)
+            return {
+                "status": "complete",
+                "claims": [
+                    {"text": "Dato", "kind": "documented", "citations": [{"source_id": "S1", "quote": "no existe"}]}
+                ],
+                "gaps": [],
+                "clarification": None,
+            }
+        return grounded()(body)
+
+    litellm.answers["answer"] = _answer
+    turn = _ask(user_client, ready, "turno-ia-0001", operation="answer", text="luz")
+
+    run = _execute(db, turn["run_id"])
+
+    assert run.status == "succeeded", run.error_message
+    assert len(litellm.sent("answer")) == 2
+    assert len(litellm.sent(path="/utils/token_counter")) == 1  # tras el 404 no se vuelve a preguntar
+
+
 def test_cancelled_before_calling(
     user_client: TestClient, ready: str, db: Session, litellm: FakeLiteLLM, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -591,8 +648,9 @@ def test_counts_real_requests_and_run_log_has_no_proxy(
     log = (workspace.run_dir(migrated, run.id) / workspace.LOG_REL).read_text(encoding="utf-8")
 
     assert run.status == "succeeded", run.error_message
-    # El reintento de la librería tras el 429 cuenta en el presupuesto; /model/info (404 aquí) va aparte.
-    assert ai["usage"]["calls"] == 2 and ai["usage"]["info_requests"] == 1
+    # El reintento de la librería tras el 429 cuenta en el presupuesto; /model/info (404 aquí) y el recuento de tokens
+    # van aparte.
+    assert ai["usage"]["calls"] == 2 and ai["usage"]["info_requests"] == 2
     assert "reintento" in log
     assert BASE_URL not in log and "litellm.example" not in log and KEY not in log
 

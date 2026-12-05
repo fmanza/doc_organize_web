@@ -9,7 +9,10 @@ cerrar el run, ``end``:
    **sin llamar al modelo**. Con destino externo, los pasajes de las carpetas «sin IA externa» no salen (y se avisa).
 3. **Ventana**: la de ``/model/info`` (cacheada por proceso) o, si no la dice, el ajuste ``chat_ai_context_tokens``.
 4. **Generar** (``complete_json`` de la tarea ``answer``) con el prompt versionado; las fuentes van como datos.
-5. **Truncado**: ``prompt_tokens`` < 0,7 × estimado → ``chat_model_incompatible`` (sin respuesta, G70).
+5. **Recuento y truncado** (G70): antes de llamar, el proxy cuenta los tokens de la petición (``/utils/token_counter``,
+   no facturable, en ``info_requests``); si no caben en la ventana del modelo, ``chat_model_incompatible`` sin llamar.
+   Tras la llamada, ``prompt_tokens`` < 0,5 × recuento (o la estimación por caracteres si el proxy no sabe contar) →
+   ``chat_model_incompatible`` (sin respuesta).
 6. **Validar** (``validate_citations``) y, si se retiró una afirmación ``documented`` por no tener cita válida, **un**
    reintento; después, ``partial``. Sin bucles.
 7. **Componer** el texto visible en el servidor y guardar el turno (resultado, fuentes citadas con su cita, modelo,
@@ -23,7 +26,7 @@ Antes de cada llamada se atiende la cancelación (el turno queda ``cancelled``; 
 facturar lo ya enviado) y se **vuelve a autorizar** (autor con acceso, chat y modo IA disponibles, mismo destino). El
 presupuesto de llamadas cuenta las **peticiones HTTP reales** (reintentos y caída a ``json_object`` incluidos) y los
 reintentos de la librería se acotan a las llamadas y al tiempo que le quedan al turno; la consulta de la ventana
-(``/model/info``) se cuenta aparte (``info_requests``), sin reintentos. Ninguna transacción queda abierta durante una llamada al modelo. El resultado del **run** no
+(``/model/info``) y el recuento de tokens se cuentan aparte (``info_requests``), sin reintentos. Ninguna transacción queda abierta durante una llamada al modelo. El resultado del **run** no
 lleva texto (lo ven todos los miembros del proyecto): solo recuentos, modelo y uso. Los logs, tampoco.
 """
 
@@ -186,7 +189,16 @@ class _State:
             if soft:
                 raise _OutOfCalls()
             raise _TurnFailed("chat_turn_timeout" if remaining_time <= 0 else "chat_turn_budget")
-        estimated = compose.estimate_messages(messages)
+        counted = library.count_tokens(self.connection, messages, on_request=self._count_info)
+        expected = counted if counted is not None else compose.estimate_messages(messages)
+        if counted is not None:
+            window = library.model_window(self.connection, on_request=self._count_info)
+            if window.max_input_tokens and counted > window.max_input_tokens:
+                logger.warning(
+                    "La petición no cabe en la ventana del modelo de respuestas",
+                    extra={"run_id": self.ctx.run_id, "counted": counted, "max_input": window.max_input_tokens},
+                )
+                raise _TurnFailed(CHAT_MODEL_INCOMPATIBLE)
         before = self.calls
         try:
             generation = library.generate(
@@ -200,17 +212,22 @@ class _State:
         self.response_format = generation.response_format
         if generation.prompt_tokens is None:
             self.estimated = True
-            self.prompt_tokens += estimated
+            self.prompt_tokens += expected
         else:
             self.prompt_tokens += generation.prompt_tokens
         if generation.completion_tokens is None:
             self.estimated = True
         else:
             self.completion_tokens += generation.completion_tokens
-        if compose.is_truncated(generation.prompt_tokens, estimated):
+        if compose.is_truncated(generation.prompt_tokens, expected):
             logger.warning(
                 "Modelo de respuestas con la entrada truncada",
-                extra={"run_id": self.ctx.run_id, "prompt_tokens": generation.prompt_tokens, "estimated": estimated},
+                extra={
+                    "run_id": self.ctx.run_id,
+                    "prompt_tokens": generation.prompt_tokens,
+                    "expected": expected,
+                    "counted": counted is not None,
+                },
             )
             raise _TurnFailed(CHAT_MODEL_INCOMPATIBLE)
         return generation

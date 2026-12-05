@@ -119,6 +119,10 @@ porque acumulan las herramientas y sus resultados en la conversación. Se fija e
 `litellm_params` del modelo) o en Ollama (`PARAMETER num_ctx` del modelo, o `OLLAMA_CONTEXT_LENGTH` en el servidor).
 Más contexto ocupa más memoria de la GPU.
 
+El chat con IA lo detecta: antes de cada llamada pide al proxy el recuento de tokens de la petición
+(`/utils/token_counter`) y, si el modelo informa haber leído menos de la mitad, el turno termina con «modelo
+incompatible» en vez de dar una respuesta incompleta. Si el proxy no tiene esa ruta, usa una estimación por caracteres.
+
 ## Clasificar con IA
 
 En la página **Contexto**, marca «Clasificar con IA lo que las reglas dejen sin clasificar» antes de construir.

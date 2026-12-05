@@ -22,13 +22,15 @@ from app.integrations.doc_organize.answer import Answer, SourceKind, SourceText,
 
 PROMPT_VERSION: Final = "answer_v1"
 PROMPTS_DIR: Final = Path(__file__).parent / "prompts"
-#: Estimación conservadora de tokens por caracteres (G70: la librería no tiene contador de tokens).
+#: Estimación conservadora de tokens por caracteres: reparte los pasajes en el presupuesto (sin una petición por pasaje)
+#: y sustituye al recuento del proxy (``count_tokens``, doc_organize 3.0.0, G70) cuando este no sabe contar.
 CHARS_PER_TOKEN: Final = 3.5
-#: Si el proxy informa menos de esta fracción de los tokens estimados, el modelo truncó la entrada (Ollama con un
-#: ``num_ctx`` pequeño) y el turno termina como incompatibilidad, no como respuesta (§15). 0,5 y no 0,7: la estimación
-#: usa 3,5 caracteres por token y los tokenizadores de vocabulario grande dan 4,5-5 en español (cociente 0,7-0,78, al
-#: borde del falso positivo con 0,7); con 0,5 haría falta más de 7 caracteres por token, que no es plausible, mientras
-#: que un truncado real (``num_ctx`` de 2048 con 8000 tokens enviados) queda en 0,25 o menos.
+#: Si el proxy informa menos de esta fracción de los tokens contados (o estimados), el modelo truncó la entrada (Ollama
+#: con un ``num_ctx`` pequeño) y el turno termina como incompatibilidad, no como respuesta (§15). El recuento del proxy
+#: con un modelo de Ollama suele ser el tokenizador de OpenAI como aproximación, así que el margen sigue. 0,5 y no 0,7:
+#: la estimación usa 3,5 caracteres por token y los tokenizadores de vocabulario grande dan 4,5-5 en español (cociente
+#: 0,7-0,78, al borde del falso positivo con 0,7); con 0,5 haría falta más de 7 caracteres por token, que no es
+#: plausible, mientras que un truncado real (``num_ctx`` de 2048 con 8000 tokens enviados) queda en 0,25 o menos.
 TRUNCATION_RATIO: Final = 0.5
 #: Tokens que añade cada mensaje (rol y separadores), en la estimación.
 MESSAGE_OVERHEAD: Final = 4
@@ -82,7 +84,8 @@ def estimate_messages(messages: Sequence[dict[str, str]]) -> int:
 
 
 def is_truncated(prompt_tokens: int | None, estimated: int) -> bool:
-    """Si el modelo leyó claramente menos de lo enviado (``prompt_tokens`` < 0,5 × estimado). Sin dato, no se sabe.
+    """Si el modelo leyó claramente menos de lo enviado (``prompt_tokens`` < 0,5 × contado o estimado). Sin dato, no
+    se sabe.
 
     >>> is_truncated(400, 1000), is_truncated(700, 1000), is_truncated(None, 1000)
     (True, False, False)
