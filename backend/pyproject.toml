@@ -15,16 +15,14 @@ dependencies = [
     "sqlalchemy>=2.1",
     "alembic>=1.16",
     "pwdlib[argon2]>=0.3",  # Argon2id para contraseñas (ADR-003)
-    # doc_organize fijado por versión (ADR-006): wheel de la release v2.16.0 en GitHub (tarea answer, respuestas
-    # fundamentadas y capacidades del modelo para el chat: G63–G65),
+    # doc_organize fijado por versión (ADR-006): wheel de la release v2.17.0 en GitHub (formato de conversión 2 e
+    # iter_passages para el chat: G53–G57, G59, G62, G67–G69; antes 2.16.0: G63–G65),
     # hash en uv.lock. El extra export (openpyxl, L-7) es de la Fase 5 y site
     # (zensical, L-8) de la Fase 7. rapidocr ya viene en sus dependencias base.
-    "doc_organize[ai,context,export,site]==2.16.0",
+    "doc_organize[ai,context,export,site]==2.17.0",
     # Seguridad (Fase 4): 13.0.0 corrige 41 alertas (5 críticas) al leer JPEG, TIFF, FlashPix y PDF de usuarios.
     "pillow>=13.0.0",
     "cryptography>=50.0.2",  # MultiFernet para las credenciales IA de ai_settings (Fase 8, ADR-004)
-    # Páginas de los PDF originales para la cobertura del índice de pasajes (fase 12, G67); ya llegaba con docling.
-    "pypdfium2>=5.14",
 ]
 
 [dependency-groups]
@@ -49,11 +47,11 @@ cpu = [
 gpu = [
     "torch>=2.2.2,<3",
     "torchvision>=0.17,<1",
-    "doc_organize[ocr-gpu]==2.16.0",
+    "doc_organize[ocr-gpu]==2.17.0",
 ]
 # Audio y vídeo (Fase 10, imagen con `WITH_AV=true`): Whisper de docling[asr]; ffmpeg lo pone el Dockerfile.
 av = [
-    "doc_organize[av]==2.16.0",
+    "doc_organize[av]==2.17.0",
 ]
 
 [tool.uv]
@@ -66,8 +64,10 @@ exclude-newer = "2 weeks"
 # Exenciones permanentes (decisión del mantenedor, 2026-11-14): estos paquetes no esperan las 2 semanas. zensical y
 # zensical-ui porque doc_organize exige la versión de zensical que corrige el sitio de contexto (1.4.0: >=0.1.1);
 # soupsieve porque es un parche de seguridad que llega a la imagen con docling (GHSA-mmhr-3c5m-f64f). Sustituyen a las
-# excepciones con fecha de la 1.4.6/1.4.7, para no tener que retirarlas. Ver DEPENDENCIAS.md y ADR-001 §6.
-exclude-newer-package = { zensical = false, zensical-ui = false, soupsieve = false }
+# excepciones con fecha de la 1.4.6/1.4.7, para no tener que retirarlas. Desde 2026-12-05 (doc_organize 2.17.0) también
+# docling, docling-core, docling-slim y docling-parse: doc_organize fija su Docling mínimo por corrección y no debe
+# esperar 2 semanas para entrar. Ver DEPENDENCIAS.md y ADR-001 §6.
+exclude-newer-package = { zensical = false, zensical-ui = false, soupsieve = false, docling = false, docling-core = false, docling-slim = false, docling-parse = false }
 
 # docling exige torch y torchvision; los de PyPI para Linux arrastran las librerías CUDA (varios GB). Cada variante
 # los toma de su índice de PyTorch (grupos `cpu` y `gpu`).
@@ -82,7 +82,7 @@ url = "https://download.pytorch.org/whl/cu130"
 explicit = true
 
 [tool.uv.sources]
-doc_organize = { url = "https://github.com/fmanza/doc_organize/releases/download/v2.16.0/doc_organize-2.16.0-py3-none-any.whl" }
+doc_organize = { url = "https://github.com/fmanza/doc_organize/releases/download/v2.17.0/doc_organize-2.17.0-py3-none-any.whl" }
 torch = [{ index = "pytorch-cpu", group = "cpu" }, { index = "pytorch-cu130", group = "gpu" }]
 torchvision = [{ index = "pytorch-cpu", group = "cpu" }, { index = "pytorch-cu130", group = "gpu" }]
 
