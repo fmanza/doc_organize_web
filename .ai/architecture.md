@@ -17,13 +17,15 @@ Resumen operativo:
 | 5 | `backend/app/main.py` | api, core |
 
 Subpaquetes de `domain/`: `identity` (F1, tenants y roles en F9), `locations` (F2), `settings` (F2, IA en F8),
-`projects` (F3/F4), `runs` (F3), `cache` (F5), `duplicates` (F6), `context` (F7), `ai` (F8).
+`projects` (F3/F4), `runs` (F3), `cache` (F5), `duplicates` (F6), `context` (F7), `ai` (F8), `search` (F11: arnés de
+evaluación y el `search.db` antiguo, solo para medir), `passages` (F12: índice de pasajes por generación) y `chat`
+(F12: conversaciones, turnos sin IA, ámbito y revalidación).
 
 ## Zonas de datos (ADR-005)
 
 | Zona | Dónde | Qué |
 |---|---|---|
-| Estado | volumen local `data` (`DOW_DATA_DIR`) | `config.db` (app) y `projects/<id>/cache.db` (doc_organize); SQLite **nunca** en red |
+| Estado | volumen local `data` (`DOW_DATA_DIR`) | `config.db` (app), `projects/<id>/cache.db` (doc_organize) y `projects/<id>/passages/g<ns>.db` (índice del chat y de `/search`, F12); SQLite **nunca** en red |
 | Artefactos | volumen `workspace` (`DOW_WORKSPACE_DIR`) | carpeta por ejecución: `run.json`, `logs/run.log`, `outputs/` |
 | Salidas | ubicación destino `rw` (local o red) | Markdown, JSON, imágenes, duplicados, sitio de contexto |
 | Origen | ubicación origen (`ro` o `rw`) | documentos a procesar; solo lectura salvo duplicados en `rw` con confirmación |

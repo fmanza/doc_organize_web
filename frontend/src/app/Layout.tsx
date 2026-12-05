@@ -41,6 +41,7 @@ const PROJECT_SECTIONS = [
   'scan',
   'documents',
   'context',
+  'chat',
 ] as const satisfies readonly NavIconKey[];
 
 /** Ancho del menú lateral desplegado y contraído a una barra de iconos. */

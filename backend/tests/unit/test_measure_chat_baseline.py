@@ -112,7 +112,9 @@ def test_script_builds_a_local_index_for_a_given_conversion_folder(tmp_path: Pat
     write_corpus(conversion)
     out = tmp_path / "real.json"
 
-    assert _script().main(["--conversion", str(conversion), "--build-index", "--out", str(out)]) == 0
+    assert (
+        _script().main(["--conversion", str(conversion), "--build-index", "--engine", "legacy", "--out", str(out)]) == 0
+    )
 
     report = json.loads(out.read_text(encoding="utf-8"))
     assert report["corpus"] == "proporcionado"
@@ -125,7 +127,7 @@ def test_script_builds_a_local_index_for_a_given_conversion_folder(tmp_path: Pat
 def test_script_reports_only_aggregates(tmp_path: Path) -> None:
     out = tmp_path / "base.json"
 
-    assert _script().main(["--synthetic", "--out", str(out)]) == 0
+    assert _script().main(["--synthetic", "--engine", "legacy", "--out", str(out)]) == 0
 
     raw = out.read_text(encoding="utf-8") + out.with_suffix(".md").read_text(encoding="utf-8")
     report = json.loads(out.read_text(encoding="utf-8"))
@@ -145,5 +147,22 @@ def test_script_reports_only_aggregates(tmp_path: Path) -> None:
     assert report["trigram"]["measured"] is True
     assert report["search"]["latency_probe"]["measured"] is True
     # Privacidad: ni texto, ni títulos, ni rutas, ni preguntas del corpus.
+    for secret in (WATERMARK, DESCRIPTION, "Licencias", "corpus/", "presupuesto", "PR-SEG-004", "adjuntos", "nas."):
+        assert secret not in raw
+
+
+def test_script_measures_the_passage_index_with_only_aggregates(tmp_path: Path) -> None:
+    """Fase 12: el motor por omisión es el índice de pasajes del chat, construido fuera de ``Conversión/``."""
+    out = tmp_path / "pasajes.json"
+
+    assert _script().main(["--synthetic", "--out", str(out)]) == 0
+
+    raw = out.read_text(encoding="utf-8") + out.with_suffix(".md").read_text(encoding="utf-8")
+    passages = json.loads(out.read_text(encoding="utf-8"))["passages"]
+    assert passages["engine"] == "passages" and passages["documents"] == 9
+    assert passages["not_indexed"] == {"no_json": 1}  # el Markdown sin JSON no se indexa (D2)
+    assert passages["bytes_per_document"] > 0
+    assert passages["evaluation"]["recall"]["@10"] == 1.0
+    assert passages["evaluation_dev"]["queries"] >= 1
     for secret in (WATERMARK, DESCRIPTION, "Licencias", "corpus/", "presupuesto", "PR-SEG-004", "adjuntos", "nas."):
         assert secret not in raw

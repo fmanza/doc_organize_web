@@ -362,6 +362,14 @@
       "ai_max_documents_per_run": {
         "label": "Documentos con IA por ejecución",
         "hint": "Tope de documentos que una construcción del contexto puede enviar a la IA, por tarea (clasificar y describir cuentan cada uno el suyo). Una funcionalidad con máximo propio en «Modelos por funcionalidad» usa el menor."
+      },
+      "chat_enabled": {
+        "label": "Chat documental",
+        "hint": "Si está activado, los miembros de cada proyecto pueden buscar, contar y listar documentos desde el chat. Sin IA no se envía nada fuera."
+      },
+      "chat_retention_days": {
+        "label": "Retención de conversaciones (días)",
+        "hint": "Las conversaciones sin actividad durante este plazo se borran. 0 = no se borran nunca."
       }
     },
     "aiMoved": "Los tiempos, reintentos y límites de la IA están ahora en",
@@ -369,10 +377,13 @@
     "sections": {
       "security": "Sesión e inicio de sesión",
       "locations": "Ubicaciones",
-      "storage": "Retención y cuotas"
+      "storage": "Retención y cuotas",
+      "chat": "Chat documental"
     },
     "usedIn": "Se usa en:",
-    "usedInLabel": "Funcionalidades que usan {{label}}"
+    "usedInLabel": "Funcionalidades que usan {{label}}",
+    "enabled": "Activado",
+    "disabled": "Desactivado"
   },
   "capabilities": {
     "title": "Capacidades de la instancia",
@@ -1100,13 +1111,17 @@
       "json": "JSON",
       "downloadMarkdown": "Descargar Markdown",
       "downloadJson": "Descargar JSON",
-      "missing": "Esta salida ya no existe: puede que se vaciara el histórico o se moviera el proyecto. Vuelve a escanear."
+      "missing": "Esta salida ya no existe: puede que se vaciara el histórico o se moviera el proyecto. Vuelve a escanear.",
+      "generatedImage": "Descripción automática de imagen",
+      "quoteFound": "La cita de la fuente está resaltada.",
+      "quoteMissing": "No se ha encontrado la cita exacta en el documento (pasa a menudo en tablas).",
+      "quoteMissingSection": "No se ha encontrado la cita exacta (pasa a menudo en tablas): se muestra su sección sin resaltar."
     },
     "contentSearch": {
       "title": "Buscar en el contenido",
       "back": "Documentos",
       "words": "Buscar",
-      "hint": "Busca documentos convertidos que contengan todas las palabras (sin distinguir mayúsculas ni tildes).",
+      "hint": "Busca documentos convertidos con alguna de las palabras; los que tienen más aparecen antes (sin distinguir mayúsculas ni tildes).",
       "prompt": "Escribe una o varias palabras.",
       "noIndex": "La búsqueda aún no está preparada o es de una versión anterior: se prepara al terminar un escaneo, o con «Actualizar la búsqueda».",
       "building": "La búsqueda se está preparando, o su última actualización no terminó. Vuelve a intentarlo en un rato o usa «Actualizar la búsqueda».",
@@ -1117,7 +1132,8 @@
       "reindex": "Actualizar la búsqueda",
       "total_one": "{{formatted}} documento.",
       "total_other": "{{formatted}} documentos.",
-      "indexedAt": "Búsqueda actualizada el {{date}}."
+      "indexedAt": "Búsqueda actualizada el {{date}}.",
+      "chat": "Para buscar por frase o código, contar o listar documentos, usa el chat."
     },
     "status": "Estado",
     "allStatuses": "Todos los estados",
@@ -2156,5 +2172,174 @@
       "warning": "Aviso",
       "error": "Error"
     }
+  },
+  "chat": {
+    "title": "Chat",
+    "noAi": "Modo «Buscar sin IA»: ninguna consulta invoca un modelo. Los documentos pueden contener texto obtenido antes por OCR o descripciones automáticas de imágenes.",
+    "conversations": {
+      "title": "Conversaciones",
+      "new": "Nueva conversación",
+      "search": "Buscar conversaciones",
+      "empty": "Aún no tienes conversaciones en este proyecto.",
+      "noMatches": "Ninguna conversación coincide.",
+      "choose": "Elige una conversación o crea una nueva. Tus conversaciones son privadas: nadie más del proyecto las ve.",
+      "missing": "Esta conversación ya no existe.",
+      "actions": "Acciones de «{{title}}»",
+      "rename": "Renombrar",
+      "name": "Nombre",
+      "delete": "Eliminar conversación",
+      "deleteConfirm": "Se eliminará «{{title}}» con todos sus resultados. No se puede deshacer."
+    },
+    "composer": {
+      "title": "Nueva consulta",
+      "operation": "Operación",
+      "text": "Qué buscar",
+      "textHint": "Palabras, una frase entre comillas o un código (p. ej. ISO-27001).",
+      "mode": "Tipo de búsqueda",
+      "includeHidden": "Incluir índices y texto repetido (marcas de agua, cabeceras)",
+      "groupBy": "Contar por",
+      "listFilter": "Qué listar"
+    },
+    "operation": {
+      "search": "Buscar",
+      "count": "Contar",
+      "list": "Listar"
+    },
+    "mode": {
+      "auto": "Automática",
+      "words": "Palabras",
+      "phrase": "Frase exacta",
+      "code": "Código o referencia"
+    },
+    "groupBy": {
+      "domain": "Dominio",
+      "material_type": "Tipo de material",
+      "folder": "Carpeta",
+      "classification": "Estado de clasificación",
+      "version": "Versión"
+    },
+    "listFilter": {
+      "all": "Todos los documentos",
+      "domain": "Documentos de un dominio",
+      "material_type": "Documentos de un tipo",
+      "unclassified": "Documentos sin clasificar"
+    },
+    "scope": {
+      "title": "Ámbito",
+      "corpus": "Documentos",
+      "context": "Contexto organizado",
+      "all": "Todos los convertidos",
+      "allHint": "Incluye los documentos convertidos que no están en el contexto organizado.",
+      "versions": "Versiones",
+      "current": "Vigentes",
+      "historical": "Vigentes e históricas",
+      "folders": "Carpetas",
+      "domains": "Dominios",
+      "materialTypes": "Tipos de material",
+      "axes": "Etiquetas",
+      "any": "Todos",
+      "filters_one": "{{count}} filtro",
+      "filters_other": "{{count}} filtros",
+      "changed": "El ámbito cambió respecto a la consulta anterior",
+      "noContext": "Este proyecto aún no tiene contexto organizado: para buscar, elige «Todos los convertidos». Los recuentos y listados necesitan el contexto."
+    },
+    "index": {
+      "missing": "La búsqueda de este proyecto aún no está preparada.",
+      "update": "Prepararla en «Buscar en el contenido»",
+      "updating": "La búsqueda se está actualizando: los resultados pueden no incluir los últimos cambios."
+    },
+    "status": {
+      "running": "Consultando…",
+      "error": "La consulta no se ha podido completar.",
+      "done": "Consulta completada."
+    },
+    "turn": {
+      "label": "Consulta {{seq}}",
+      "empty": "Haz la primera consulta con el formulario de abajo.",
+      "restricted": "Este resultado dependía de documentos que ya no puedes ver (exclusión o permisos). Vuelve a lanzar la consulta.",
+      "error": "Esta consulta no se completó."
+    },
+    "search": {
+      "none": "Sin coincidencias en este ámbito.",
+      "noneMeaning": "Esto no significa que no exista en la organización: puede estar en documentos fuera del ámbito, sin convertir o con otras palabras.",
+      "suggestions": "Puedes probar a:",
+      "total_one": "{{documents}} documento con coincidencias ({{passages}} pasajes).",
+      "total_other": "{{documents}} documentos con coincidencias ({{passages}} pasajes).",
+      "shown": "Se muestran los {{shown}} pasajes más relevantes.",
+      "indexedAt": "Búsqueda actualizada el {{date}}."
+    },
+    "suggestions": {
+      "use_words": "Buscar por palabras en lugar de la frase exacta",
+      "fewer_words": "Usar menos palabras",
+      "remove_filters": "Quitar filtros del ámbito",
+      "all_versions": "Incluir las versiones históricas",
+      "all_converted": "Buscar en «Todos los convertidos»"
+    },
+    "sources": {
+      "title": "Fuentes",
+      "label": "Fuente {{label}}",
+      "pages_one": "página {{pages}}",
+      "pages_other": "páginas {{pages}}",
+      "changed": "El documento cambió desde esta consulta",
+      "unavailable": "Ya no disponible",
+      "kind": {
+        "table": "Tabla",
+        "generated": "Descripción automática de imagen",
+        "index": "Índice",
+        "repeated": "Texto repetido"
+      }
+    },
+    "count": {
+      "total_one": "Total exacto: {{formatted}} documento.",
+      "total_other": "Total exacto: {{formatted}} documentos.",
+      "documents": "Documentos",
+      "noValue": "Sin valor",
+      "moreGroups": "Se muestran {{shown}} de {{total}} grupos.",
+      "state": {
+        "classified": "Clasificados",
+        "below_threshold": "Bajo el umbral",
+        "unclassified": "Sin clasificar",
+        "current": "Vigente",
+        "superseded": "Sustituida",
+        "no_group": "Sin versiones"
+      }
+    },
+    "list": {
+      "total_one": "{{formatted}} documento en total.",
+      "total_other": "{{formatted}} documentos en total.",
+      "page": "Página {{page}} de {{pages}}.",
+      "title": "Título",
+      "path": "Ruta",
+      "material": "Tipo",
+      "version": "Versión"
+    },
+    "coverage": {
+      "partial": "Cobertura parcial",
+      "excluded_one": "{{formatted}} documento excluido del proyecto no se ha consultado.",
+      "excluded_other": "{{formatted}} documentos excluidos del proyecto no se han consultado.",
+      "superseded_hidden_one": "{{formatted}} versión sustituida queda fuera (elige «Vigentes e históricas» para incluirla).",
+      "superseded_hidden_other": "{{formatted}} versiones sustituidas quedan fuera (elige «Vigentes e históricas» para incluirlas).",
+      "truncated_one": "{{formatted}} documento es tan largo que solo se buscó en su comienzo.",
+      "truncated_other": "{{formatted}} documentos son tan largos que solo se buscó en su comienzo.",
+      "unknown_coverage": "En algunos documentos no se sabe si la conversión recogió todas las páginas.",
+      "updating": "La búsqueda se está actualizando.",
+      "notIndexed": {
+        "empty_one": "{{formatted}} documento convertido sin texto.",
+        "empty_other": "{{formatted}} documentos convertidos sin texto.",
+        "visual_one": "{{formatted}} documento solo con imágenes.",
+        "visual_other": "{{formatted}} documentos solo con imágenes.",
+        "unreadable_one": "{{formatted}} documento con una conversión ilegible.",
+        "unreadable_other": "{{formatted}} documentos con una conversión ilegible.",
+        "no_json_one": "{{formatted}} documento sin el JSON de la conversión (vuelve a escanear).",
+        "no_json_other": "{{formatted}} documentos sin el JSON de la conversión (vuelve a escanear).",
+        "conversion_error_one": "{{formatted}} documento cuya conversión falló.",
+        "conversion_error_other": "{{formatted}} documentos cuya conversión falló.",
+        "too_large_one": "{{formatted}} documento demasiado grande para la búsqueda.",
+        "too_large_other": "{{formatted}} documentos demasiado grandes para la búsqueda.",
+        "not_converted_one": "{{formatted}} documento del contexto aún sin convertir.",
+        "not_converted_other": "{{formatted}} documentos del contexto aún sin convertir."
+      }
+    },
+    "disabled": "El chat está desactivado en esta instalación. Un administrador puede activarlo en Ajustes."
   }
 }

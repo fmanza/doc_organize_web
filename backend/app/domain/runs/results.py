@@ -193,10 +193,17 @@ class ExportAiBundleResult(RunResult):
 
 
 class SearchIndexResult(RunResult):
+    """``indexed``: documentos con pasajes. Desde la 3.9.0 (índice de pasajes): ``passages``, ``not_indexed``
+    (salidas sin JSON, ilegibles o vacías y errores de conversión), ``unknown_coverage`` y ``truncated``."""
+
     indexed: int | None = None
     added: int | None = None
     updated: int | None = None
     removed: int | None = None
+    passages: int | None = None
+    not_indexed: int | None = None
+    unknown_coverage: int | None = None
+    truncated: int | None = None
 
 
 # --- duplicados ------------------------------------------------------------------------------------------------------

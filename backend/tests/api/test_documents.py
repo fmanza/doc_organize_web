@@ -1,5 +1,5 @@
 """Documentos, visor de salidas y búsqueda (Fase 5) en la API, con cachés reales de doc_organize (``CacheManager``)
-y un índice FTS5 real. Las exportaciones como runs: lanzar (roles y parámetros); el trabajo, en
+y un índice de pasajes real (3.9.0). Las exportaciones como runs: lanzar (roles y parámetros); el trabajo, en
 ``tests/jobs/test_export_operation.py``."""
 
 from __future__ import annotations
@@ -7,11 +7,9 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-import sqlite3
 import sys
 import time
 from collections.abc import Callable
-from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -21,9 +19,11 @@ from fastapi.testclient import TestClient
 from app.core.config import Settings
 from app.db.models import Location, User
 from app.domain.documents import service as documents
+from app.domain.passages import build as passage_build
+from app.domain.passages import store as passages
 from app.domain.projects.service import state_dir
 from app.domain.scan.state import CONVERSION_DIR, folder_cache
-from app.domain.search.index import reindex, search_db
+from app.integrations.doc_organize.conversion_json import read_conversion_json
 from tests.conftest import login_as, project_payload
 
 
@@ -402,18 +402,42 @@ def test_output_does_not_follow_links_outside(
 # --- búsqueda ----------------------------------------------------------------------------------------------------
 
 
+def _write_output(root: Path, rel: str, text: str, source_path: str | None = "", *, sections: int = 1) -> None:
+    """Salida con su JSON de conversión (sin JSON no se indexa, 3.9.0). ``source_path=""``: ``<nombre>.pdf``; ``None``:
+    sin JSON. El cuerpo tras el título va en ``sections`` fragmentos con secciones distintas."""
+    markdown = root / rel
+    markdown.parent.mkdir(parents=True, exist_ok=True)
+    markdown.write_text(text, encoding="utf-8")
+    if source_path is None:
+        return
+    title, _, body = text.partition("\n\n")
+    words = body.split(" ")
+    size = max(1, -(-len(words) // sections))
+    chunks = [
+        {"text": " ".join(words[i : i + size]), "headings": [f"Sección {i}"], "page_numbers": [1]}
+        for i in range(0, len(words), size)
+    ]
+    payload = {"source_path": source_path or f"{markdown.stem}.pdf", "title": title.lstrip("# "), "chunks": chunks}
+    markdown.with_suffix(".json").write_text(json.dumps(payload), encoding="utf-8")
+
+
+def _index(migrated: Settings, project: dict[str, object]) -> Path:
+    state = state_dir(migrated, int(project["id"]))  # type: ignore[call-overload]
+    passages.update(state, conversion(migrated), folders=["2024", "2025"], read_json=read_conversion_json)
+    return state
+
+
 def test_search_finds_words_in_the_converted_markdown(
     user_client: TestClient, project: dict[str, object], migrated: Settings
 ) -> None:
     root = conversion(migrated)
-    (root / "2024").mkdir()
-    (root / "2025").mkdir()
-    (root / "2024" / "factura.md").write_text("# Factura de enero\n\nImporte de la luz: 120 euros.", encoding="utf-8")
-    (root / "2025" / "acta.md").write_text("# Acta\n\nReunión sobre la luz del portal.", encoding="utf-8")
+    _write_output(root, "2024/factura.md", "# Factura de enero\n\nImporte de la luz: 120 euros.")
+    _write_output(root, "2025/acta.md", "# Acta\n\nReunión sobre la luz del portal.")
+    _write_output(root, "2025/sin_json.md", "# Sin JSON\n\nluz", source_path=None)
     base = f"/api/v1/projects/{project['id']}/search"
 
     before = user_client.get(base, params={"q": "luz"}).json()
-    reindex(search_db(state_dir(migrated, int(project["id"]))), root)  # type: ignore[arg-type]
+    _index(migrated, project)
     both = user_client.get(base, params={"q": "luz"}).json()
     accents = user_client.get(base, params={"q": "reunion"}).json()
     in_2024 = user_client.get(base, params={"q": "luz", "folder": "2024"}).json()
@@ -423,21 +447,12 @@ def test_search_finds_words_in_the_converted_markdown(
     assert both["total"] == 2 and both["indexed_at"] is not None and both["index_status"] == "ready"
     assert both["items"][0]["truncated"] is False
     assert {h["output_path"] for h in both["items"]} == {"2024/factura.md", "2025/acta.md"}
-    assert "\u0002luz\u0003" in both["items"][0]["snippet"]
+    assert "luz" in both["items"][0]["snippet"]
     assert [h["title"] for h in accents["items"]] == ["Acta"]
     assert [h["output_path"] for h in in_2024["items"]] == ["2024/factura.md"]
     assert syntax.status_code == 200
     assert user_client.get(base, params={"q": "luz", "folder": "otra"}).json()["code"] == "folder_not_saved"
     assert user_client.get(base, params={"q": ""}).status_code == 422
-
-
-def _write_output(root: Path, rel: str, text: str, source_path: str | None = None) -> None:
-    markdown = root / rel
-    markdown.parent.mkdir(parents=True, exist_ok=True)
-    markdown.write_text(text, encoding="utf-8")
-    if source_path is not None:
-        payload = {"source_path": source_path, "title": markdown.stem, "chunks": []}
-        markdown.with_suffix(".json").write_text(json.dumps(payload), encoding="utf-8")
 
 
 def test_search_applies_the_effective_exclusion(
@@ -451,7 +466,7 @@ def test_search_applies_the_effective_exclusion(
     _write_output(root, "2025/acta.md", "# Acta\n\nluz", source_path="acta.docx")
     source = Path(project_locations["source"].container_path)
     (source / "2024" / "privado").mkdir(parents=True, exist_ok=True)
-    reindex(search_db(state_dir(migrated, int(project["id"]))), root)  # type: ignore[arg-type]
+    _index(migrated, project)
     base = f"/api/v1/projects/{project['id']}"
 
     before = user_client.get(f"{base}/search", params={"q": "luz"}).json()
@@ -470,30 +485,25 @@ def test_search_applies_the_effective_exclusion(
 def test_search_tells_missing_building_and_truncated_apart(
     user_client: TestClient, project: dict[str, object], migrated: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from app.domain.search import index as search_index
-
     root = conversion(migrated)
-    _write_output(root, "2024/largo.md", "# Largo\n\nluz " + "x" * 50)
+    _write_output(root, "2024/largo.md", "# Largo\n\nluz " + "x" * 50, sections=2)
     _write_output(root, "2024/corto.md", "# Corto\n\nluz")
-    db_path = search_db(state_dir(migrated, int(project["id"])))  # type: ignore[arg-type]
     base = f"/api/v1/projects/{project['id']}/search"
-    monkeypatch.setattr(search_index, "MAX_INDEXED_CHARS", 20)
+    monkeypatch.setattr(passage_build, "MAX_DOCUMENT_CHARS", 20)
 
-    reindex(db_path, root)
+    state = _index(migrated, project)
     ready = user_client.get(base, params={"q": "luz"}).json()
-    with closing(sqlite3.connect(db_path)) as conn:
-        conn.execute("UPDATE meta SET value = '0' WHERE key = 'complete'")
-        conn.commit()
+    pointer = passages.passages_dir(state) / passages.POINTER
+    pointer.unlink()
+    (passages.passages_dir(state) / passages.BUILDING_MARK).write_text("g1.db", encoding="utf-8")
     building = user_client.get(base, params={"q": "luz"}).json()
-    with closing(sqlite3.connect(db_path)) as conn:
-        conn.execute("PRAGMA user_version=1")
-        conn.commit()
-    old_schema = user_client.get(base, params={"q": "luz"}).json()
+    (passages.passages_dir(state) / passages.BUILDING_MARK).unlink()
+    missing = user_client.get(base, params={"q": "luz"}).json()
 
     assert ready["index_status"] == "ready" and ready["truncated_total"] == 1
     assert {h["output_path"]: h["truncated"] for h in ready["items"]} == {"2024/largo.md": True, "2024/corto.md": False}
     assert building["index_status"] == "building" and building["items"] == []
-    assert old_schema["index_status"] == "missing" and old_schema["items"] == []
+    assert missing["index_status"] == "missing" and missing["items"] == []
 
 
 def test_search_of_another_project_is_404(
@@ -527,5 +537,5 @@ def test_any_member_exports_but_only_editors_reindex(
     assert bad_kind.status_code == 422
     assert reindex_reader.status_code == 403
     assert reindex_owner.status_code == 202
-    # Reindexar escribe search.db: no coincide con un escaneo (que también reindexa al terminar).
+    # Reindexar escribe el índice de pasajes: no coincide con un escaneo (que también reindexa al terminar).
     assert user_client.post(runs, json={"operation": "scan"}).json()["code"] == "write_locked"

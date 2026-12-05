@@ -5,13 +5,57 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.9.0] - 2026-12-05
+
+Chat documental, fase 12: consulta sin IA ([ADR-019](docs/adr/ADR-019-chat-documental.md) §7, sesión
+`.ai/sessions/2026-12-04-chat-fase12/`). doc_organize sigue en 2.15.2. Migración `3003` de `config.db`
+(conversaciones). La búsqueda pasa al índice de pasajes: se rehace en el siguiente escaneo o con «Actualizar la
+búsqueda», y hasta entonces dice que no está preparada.
+
 ### Added
 
+- **frontend**: **Chat** en el menú del proyecto, en modo «Buscar sin IA»: conversaciones privadas (crear, buscar,
+  renombrar y eliminar con confirmación) con consultas de búsqueda (palabras, frase exacta o código), recuento exacto
+  por dominio, tipo, carpeta, estado de clasificación o versión y listado paginado. El ámbito se ve siempre (contexto
+  organizado o todos los convertidos, vigentes o históricas, carpetas, dominios, tipos y etiquetas) y se avisa cuando
+  cambia entre consultas. Cada búsqueda muestra sus fuentes `S1…` con el fragmento resaltado, la cobertura parcial con
+  sus motivos y, sin coincidencias, reformulaciones, sin presentarlo nunca como «no existe». Ninguna consulta invoca un
+  modelo. Guía: [Chat](docs/guides/chat.md).
+- **frontend**: el visor abre una fuente en su sección, resalta la cita (o dice que no la encuentra) y marca las
+  descripciones automáticas de imágenes, que no son contenido del documento.
+- **backend**: índice de pasajes por generación (`/data/projects/<id>/passages/`) con secciones, páginas y tipos
+  (`text`, `table`, `generated`, `index`, `repeated`), texto repetido e índices ocultos salvo petición, tablas asociadas
+  al Markdown por orden y contenido, y cobertura de páginas de los PDF (cuenta las páginas del original).
+- **backend**: API de conversaciones y turnos (`/projects/{id}/conversations…`), opciones del ámbito
+  (`/projects/{id}/chat/scope`), imagen del visor normalizada (`/projects/{id}/outputs/image`, referencias con `\`) y
+  anotaciones del documento (`/projects/{id}/outputs/annotations`). Los turnos son idempotentes (`client_turn_id`) y se
+  revalidan al leerlos con los permisos y exclusiones del momento.
+- **backend**: ajustes administrables `chat_enabled` (activado) y `chat_retention_days` (0 = sin purga), en la sección
+  «Chat documental» de Ajustes; el primer ajuste booleano se edita con un interruptor.
+- **backend**: `scripts/measure_chat_baseline.py --engine passages` (por omisión) mide el índice de pasajes; `--engine
+  legacy` conserva la medición de la fase 11.
+- **backend**: prueba de integración (fuera del CI) del escaneo real al índice de pasajes con cobertura de páginas.
 - **backend**: el arnés de evaluación de la recuperación acepta `superseded_sources`, las versiones anteriores de cada
   fuente esperada. No cuentan como acierto, y el informe dice en cuántas consultas una de ellas sale por delante de la
   versión vigente.
 - **docs**: fase 11 del chat documental cerrada. Una persona revisó las etiquetas de las consultas, y el ADR-019 §5
   recoge los criterios y la nueva medición: recall@10 0,60 y p95 0,13 s.
+- **docs**: guía del chat, ADR-019 §7 (decisiones, contratos cerrados y medición de cierre) y huecos G67–G68.
+
+### Changed
+
+- **backend**: «Buscar en el contenido» usa el índice de pasajes con el mismo contrato: las palabras son opcionales y
+  ordenan por relevancia (antes había que tener todas), las palabras vacías no cuentan, y frases y códigos son
+  obligatorios. Con las 46 consultas etiquetadas, recall@10 pasa de 0,60 a 0,89 (preguntas naturales, de 0,18 a 0,82)
+  y el p95 queda en 0,12 s. El título de cada resultado es el primer encabezado del Markdown, como antes.
+- **backend**: el Markdown convertido sin su JSON (versiones muy antiguas de doc_organize) ya no se indexa (motivo
+  `no_json`); reconviértelo para encontrarlo.
+- **backend**: `pypdfium2` pasa a dependencia de ejecución (recuento de páginas).
+
+### Fixed
+
+- **frontend**: el visor muestra las imágenes cuyas referencias se escribieron con `\` (salidas generadas en Windows,
+  G59).
 
 ## [3.8.0] - 2026-12-04
 

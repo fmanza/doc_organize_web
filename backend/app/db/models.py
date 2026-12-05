@@ -836,3 +836,75 @@ class AiUsageRecord(Base):
     prompt_tokens: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     completion_tokens: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     tokens_estimated: Mapped[bool] = mapped_column(default=False, server_default=false())
+
+
+class Conversation(Base):
+    """Conversación del chat documental (fase 12, migración ``3003``): **privada** de ``owner_id`` dentro de un proyecto.
+
+    Nadie más la ve, tampoco el owner del proyecto ni un admin (ADR-019 §1.7). El borrado de proyecto es lógico, así
+    que ``project_delete`` y ``history_clear`` borran sus conversaciones de forma explícita.
+    """
+
+    __tablename__ = "conversations"
+    __table_args__ = (Index("ix_conversations_project_owner_updated", "project_id", "owner_id", "updated_at"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    title: Mapped[str] = mapped_column(String(200))
+    status: Mapped[str] = mapped_column(String(16), default="active", server_default="active")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+
+
+class ChatTurn(Base):
+    """Un turno de una conversación (fase 12): la petición, el resultado guardado y la generación del índice usada.
+
+    Sin IA el turno es síncrono (ADR-019 §1.2); ``client_turn_id`` lo hace idempotente. ``request`` lleva el texto, el
+    modo de búsqueda y el ámbito; ``result``, recuentos, resumen del ámbito y avisos (sin el texto de los documentos,
+    salvo las citas de ``chat_turn_sources``).
+    """
+
+    __tablename__ = "chat_turns"
+    __table_args__ = (
+        UniqueConstraint("conversation_id", "client_turn_id", name="uq_chat_turns_conversation_client"),
+        UniqueConstraint("conversation_id", "seq", name="uq_chat_turns_conversation_seq"),
+        CheckConstraint("operation IN ('search', 'count', 'list')", name="operation"),
+        CheckConstraint("status IN ('completed', 'error')", name="status"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"))
+    seq: Mapped[int] = mapped_column(Integer)
+    client_turn_id: Mapped[str] = mapped_column(String(64))
+    mode: Mapped[str] = mapped_column(String(16), default="search")
+    operation: Mapped[str] = mapped_column(String(16))
+    request: Mapped[dict[str, Any]] = mapped_column(JSON)
+    result: Mapped[dict[str, Any]] = mapped_column(JSON)
+    generation: Mapped[str | None] = mapped_column(String(64), default=None)
+    status: Mapped[str] = mapped_column(String(16), default="completed")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+
+
+class ChatTurnSource(Base):
+    """Fuente ``S<ordinal>`` de un turno de búsqueda con su localizador (§8.1): salida, clave del contexto, pasaje,
+    sección, páginas, tipo y cita literal (≤ 300 caracteres) con la huella del pasaje para revalidarla."""
+
+    __tablename__ = "chat_turn_sources"
+    __table_args__ = (UniqueConstraint("turn_id", "ordinal", name="uq_chat_turn_sources_turn_ordinal"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    turn_id: Mapped[int] = mapped_column(ForeignKey("chat_turns.id", ondelete="CASCADE"))
+    ordinal: Mapped[int] = mapped_column(Integer)
+    output: Mapped[str] = mapped_column(String(4096))
+    source: Mapped[str | None] = mapped_column(String(4096), default=None)
+    context_key: Mapped[str | None] = mapped_column(String(4096), default=None)
+    title: Mapped[str] = mapped_column(String(1024))
+    passage_id: Mapped[str] = mapped_column(String(64))
+    section: Mapped[str] = mapped_column(String(1024))
+    page_numbers: Mapped[list[int]] = mapped_column(JSON, default=list)
+    kind: Mapped[str] = mapped_column(String(16))
+    quote: Mapped[str] = mapped_column(String(300))
+    #: Fragmento con las coincidencias entre U+0002 y U+0003 (como en ``/search``).
+    snippet: Mapped[str] = mapped_column(String(600))
+    content_hash: Mapped[str] = mapped_column(String(64))

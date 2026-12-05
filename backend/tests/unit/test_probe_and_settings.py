@@ -96,6 +96,8 @@ def test_settings_null_restores_default(db: Session, admin: User) -> None:
     [
         ({"password_min_length": 7}, InvalidSettingError),
         ({"login_max_attempts": True}, InvalidSettingError),
+        ({"chat_enabled": 1}, InvalidSettingError),
+        ({"chat_retention_days": -1}, InvalidSettingError),
         ({"app_secret_key": "x"}, UnknownSettingError),
     ],
 )
@@ -129,3 +131,13 @@ def test_list_settings_carries_the_section(db: Session) -> None:
     assert views["location_min_free_gb"] == "locations"
     assert views["user_quota_mb"] == "storage"
     assert views["ai_retries"] == "ai"
+    assert views["chat_enabled"] == views["chat_retention_days"] == "chat"
+
+
+def test_boolean_settings_are_saved_and_applied(db: Session, admin: User) -> None:
+    """Fase 12: ``chat_enabled`` es el primer ajuste booleano (sin metadatos de rango)."""
+    update_settings(db, {"chat_enabled": False}, settings=Settings(), actor=admin, ctx=CLI_CONTEXT)  # type: ignore[call-arg]
+
+    assert effective_settings(db, Settings()).chat_enabled is False  # type: ignore[call-arg]
+    view = next(v for v in list_settings(db, Settings()) if v.key == "chat_enabled")  # type: ignore[call-arg]
+    assert (view.value, view.default, view.source) == (False, True, "db")

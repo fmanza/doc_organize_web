@@ -25,6 +25,7 @@ que ``search`` mire la ruta **relativa** a ella, no la del contenedor.
 from __future__ import annotations
 
 import asyncio
+import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -170,6 +171,33 @@ def documents_page(
         return asyncio.run(_page())
     except CacheNotFoundError:
         return []
+
+
+#: Errores de conversión que se leen por carpeta para el resumen de cobertura del chat (fase 12); más allá, se cuentan
+#: los leídos.
+MAX_FAILED_CONVERSIONS: Final = 100_000
+_FAILED_PAGE: Final = 1_000
+
+
+def failed_conversions(cache_db: Path, *, root: Path) -> list[str]:
+    """Rutas relativas a ``root`` (con ``/`` y en NFC) de las entradas con ``conversion_status = error`` y que no están
+    borradas: documentos de origen sin salida, que el chat cuenta como no indexados (§5)."""
+    found: list[str] = []
+    offset = 0
+    while len(found) < MAX_FAILED_CONVERSIONS:
+        page = documents_page(cache_db, root=root, limit=_FAILED_PAGE, offset=offset, conversion_status="error")
+        for entry in page:
+            if entry.status == "deleted":
+                continue
+            try:
+                relative = Path(entry.path).relative_to(root).as_posix()
+            except ValueError:
+                continue
+            found.append(unicodedata.normalize("NFC", relative))
+        if len(page) < _FAILED_PAGE:
+            break
+        offset += _FAILED_PAGE
+    return found[:MAX_FAILED_CONVERSIONS]
 
 
 def mime_types(

@@ -320,6 +320,14 @@ class OutputExclusion:
             return False  # fuera de las carpetas del proyecto: ya lo filtra la carpeta
         prefix = f"{folder}/" if folder else ""
         inside = _nfc(source_path) if source_path else output[len(prefix) :].removesuffix(".md")
+        return self.excludes_source(folder, inside)
+
+    def excludes_source(self, folder: str, source_path: str) -> bool:
+        """Si el original ``source_path`` (relativo a la carpeta de origen ``folder``) queda excluido: documentos del
+        contexto (``folder`` + ``path``) en el chat (fase 12)."""
+        folder = _nfc(folder)
+        prefix = f"{folder}/" if folder else ""
+        inside = _nfc(source_path)
         full = prefix + inside
         if any(full == ex or full.startswith(ex + "/") for ex in self._excluded):
             return True

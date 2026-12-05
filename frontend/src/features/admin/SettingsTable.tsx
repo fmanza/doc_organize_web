@@ -1,4 +1,4 @@
-import { Badge, Button, Group, NumberInput, Table, Text } from '@mantine/core';
+import { Badge, Button, Group, NumberInput, Switch, Table, Text } from '@mantine/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -8,9 +8,12 @@ import { type SettingOut, useUpdateSettings } from './useSettings';
 function SettingRow({ setting, usedIn }: { setting: SettingOut; usedIn?: readonly string[] | undefined }) {
   const { t } = useTranslation();
   const update = useUpdateSettings();
-  const [value, setValue] = useState<string | number>(setting.value);
+  const [value, setValue] = useState<string | number | boolean>(setting.value);
   const label = t(`settings.keys.${setting.key}.label`);
-  const dirty = Number(value) !== setting.value;
+  // Interruptores (3.9.0, `chat_enabled`): el valor es booleano y se guarda tal cual.
+  const boolean = typeof setting.default === 'boolean';
+  const parsed = boolean ? Boolean(value) : Number(value);
+  const dirty = parsed !== setting.value;
 
   return (
     <Table.Tr>
@@ -34,14 +37,23 @@ function SettingRow({ setting, usedIn }: { setting: SettingOut; usedIn?: readonl
         {update.isError && <ErrorAlert error={update.error} mt="xs" />}
       </Table.Td>
       <Table.Td>
-        <NumberInput
-          aria-label={label}
-          value={value}
-          onChange={setValue}
-          allowDecimal={false}
-          min={0}
-          w={130}
-        />
+        {boolean ? (
+          <Switch
+            aria-label={label}
+            checked={Boolean(value)}
+            onChange={(event) => setValue(event.currentTarget.checked)}
+            label={t(value ? 'settings.enabled' : 'settings.disabled')}
+          />
+        ) : (
+          <NumberInput
+            aria-label={label}
+            value={typeof value === 'boolean' ? Number(value) : value}
+            onChange={setValue}
+            allowDecimal={false}
+            min={0}
+            w={130}
+          />
+        )}
       </Table.Td>
       <Table.Td>
         <Badge variant="light" color={setting.source === 'db' ? 'blue' : 'gray'}>
@@ -49,7 +61,12 @@ function SettingRow({ setting, usedIn }: { setting: SettingOut; usedIn?: readonl
         </Badge>
         {setting.source === 'db' && (
           <Text size="xs" c="dimmed">
-            {t('settings.defaultIs', { value: setting.default })}
+            {t('settings.defaultIs', {
+              value:
+                typeof setting.default === 'boolean'
+                  ? t(setting.default ? 'settings.enabled' : 'settings.disabled')
+                  : setting.default,
+            })}
           </Text>
         )}
       </Table.Td>
@@ -59,7 +76,7 @@ function SettingRow({ setting, usedIn }: { setting: SettingOut; usedIn?: readonl
             size="xs"
             disabled={!dirty || value === ''}
             loading={update.isPending}
-            onClick={() => update.mutate({ [setting.key]: Number(value) })}
+            onClick={() => update.mutate({ [setting.key]: parsed })}
             aria-label={t('settings.saveLabel', { label })}
           >
             {t('common.save')}

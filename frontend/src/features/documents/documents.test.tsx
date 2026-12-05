@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { callsTo, session, stubApi, USER } from '../../test/api';
 import { PROJECT, runOut } from '../../test/fixtures';
 import { renderRoute } from '../../test/render';
-import { joinRelative, renderMarkdown } from './renderMarkdown';
+import { joinRelative, renderMarkdown, renderViewer } from './renderMarkdown';
 import { snippetParts } from './useDocuments';
 
 const PROJECT_ROUTES = { 'GET /api/v1/projects/7': { body: PROJECT } };
@@ -49,6 +49,18 @@ describe('renderMarkdown', () => {
       '/visor?path=img/factura/p1.png',
     ]);
     expect(doc.body.textContent).toContain('externa');
+  });
+
+  it('no repite ids de título y compara por punto de código', () => {
+    const view = renderViewer('# Título\n\n# Título\n\n# Título 2\n\nhola 😀 adiós', () => null, {
+      section: 'A › Título 2',
+      quote: '😁 adiós',
+    });
+    const doc = new DOMParser().parseFromString(`<div>${view.html}</div>`, 'text/html');
+    const ids = Array.from(doc.querySelectorAll('h1')).map((h) => h.id);
+    expect(new Set(ids).size).toBe(3);
+    expect(view.target).toBe(ids[2]);
+    expect(view.quote).toBe('missing');
   });
 
   it('resuelve rutas relativas sin salir de Conversión/', () => {
@@ -267,8 +279,56 @@ describe('DocumentViewerPage', () => {
     expect(document.querySelector('script:not([src])')).toBeNull();
     expect(screen.getByRole('img', { name: 'página' })).toHaveAttribute(
       'src',
-      `/api/v1/projects/7/outputs?path=${encodeURIComponent('2024/img/factura/p1.png')}`,
+      `/api/v1/projects/7/outputs/image?md=${encodeURIComponent('2024/factura.md')}&ref=${encodeURIComponent('img/factura/p1.png')}`,
     );
+  });
+
+  it('abre la fuente en su sección, resalta la cita y marca las descripciones automáticas', async () => {
+    stubWithOutput(
+      {
+        ...session(USER),
+        ...PROJECT_ROUTES,
+        'GET /api/v1/projects/7/outputs/annotations': {
+          body: { image_descriptions: ['Foto de un contador de luz.'], sections: ['Importes'] },
+        },
+      },
+      '# Factura\n\nTexto inicial.\n\n## Importes\n\nEl **importe** de la LUZ   asciende a 40 €.\n\nFoto de un contador de luz.',
+    );
+    const scrolled: string[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.id);
+    };
+
+    renderRoute(
+      `/projects/7/documents/view?path=${encodeURIComponent('2024/factura.md')}` +
+        `&section=${encodeURIComponent('Factura › Importes')}&quote=${encodeURIComponent('importe de la luz asciende')}`,
+    );
+
+    expect(await screen.findByText('La cita de la fuente está resaltada.')).toBeInTheDocument();
+    const marks = Array.from(document.querySelectorAll('mark'));
+    expect(marks.map((mark) => mark.textContent).join('')).toBe('importe de la LUZ   asciende');
+    expect(marks[0]).toHaveAttribute('id', 'dow-quote');
+    expect(screen.getByRole('heading', { name: 'Importes' })).toHaveAttribute('id', 'sec-importes');
+    await waitFor(() => expect(scrolled).toContain('dow-quote'));
+    expect(await screen.findByText(/Descripción automática de imagen/)).toBeInTheDocument();
+    expect(document.querySelector('[data-generated="image-description"]')?.textContent).toContain(
+      'Foto de un contador de luz.',
+    );
+  });
+
+  it('si no encuentra la cita, abre la sección y lo dice', async () => {
+    stubWithOutput(
+      { ...session(USER), ...PROJECT_ROUTES },
+      '# Factura\n\n## Tabla\n\n| a | b |\n|---|---|\n| 1 | 2 |',
+    );
+
+    renderRoute(
+      `/projects/7/documents/view?path=${encodeURIComponent('2024/factura.md')}` +
+        `&section=Tabla&quote=${encodeURIComponent('fila 1, a = 1.')}`,
+    );
+
+    expect(await screen.findByText(/se muestra su sección sin resaltar/)).toBeInTheDocument();
+    expect(document.querySelector('mark')).toBeNull();
   });
 });
 

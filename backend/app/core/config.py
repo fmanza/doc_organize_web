@@ -47,6 +47,9 @@ class Settings(BaseSettings):
         timeout_grace_seconds: Plazo para la parada ordenada al vencer el timeout: doc_organize solo para entre
             documentos y un PDF grande con OCR tarda minutos (si no para, se pierde la caché en curso, G16).
         run_retention_days: Días que se conservan las carpetas del workspace de los runs terminados.
+        chat_enabled: Chat documental disponible para los miembros de los proyectos (fase 12; sin IA no envía
+            nada fuera).
+        chat_retention_days: Días sin actividad tras los que se borra una conversación del chat (0 = nunca).
         user_quota_mb: Espacio máximo de artefactos por usuario en el workspace (0 = sin límite).
         context_site_timeout_seconds: Tiempo máximo de ``zensical build`` al construir el contexto (Fase 7); si se
             pasa, el contexto queda sin sitio y con un aviso.
@@ -105,6 +108,8 @@ class Settings(BaseSettings):
     cancel_grace_seconds: int = Field(default=30, ge=5, le=600)
     timeout_grace_seconds: int = Field(default=600, ge=5, le=3600)
     run_retention_days: int = Field(default=30, ge=1, le=3650)
+    chat_enabled: bool = True
+    chat_retention_days: int = Field(default=0, ge=0, le=3650)
     user_quota_mb: int = Field(default=0, ge=0, le=10_000_000)
     context_site_timeout_seconds: int = Field(default=600, ge=10, le=24 * 3600)
     ai_timeout_seconds: int = Field(default=120, ge=5, le=300)

@@ -98,6 +98,10 @@ export const routes: RouteObject[] = [
             path: 'projects/:projectId/search',
             ...page(async () => (await import('../features/documents/ContentSearchPage')).ContentSearchPage),
           },
+          {
+            path: 'projects/:projectId/chat',
+            ...page(async () => (await import('../features/chat/ChatPage')).ChatPage),
+          },
           { path: 'runs', ...page(async () => (await import('../features/runs/RunsPage')).RunsPage) },
           {
             path: 'runs/:runId',

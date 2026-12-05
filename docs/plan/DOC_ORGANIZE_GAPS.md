@@ -3,9 +3,9 @@
 Contrato: **no se parchea doc_organize desde la web**; cada hueco tiene un rodeo en
 `backend/app/integrations/doc_organize/` hasta que la librería lo resuelva (tareas `L-*` de `TAREAS_DOC_ORGANIZE.md`).
 
-**Estado (2026-12-04)**: la web 3.8.0 consume **doc_organize 2.15.2**, la última release publicada. Quedan abiertos
-**G47 y G49** y los **G53–G66 del chat documental** (fase 11, [ADR-019](../adr/ADR-019-chat-documental.md); ninguno
-bloquea la fase 11); G50 se descartó tras medirlo. La 3.0 retira los últimos rodeos de huecos ya resueltos
+**Estado (2026-12-05)**: la web 3.9.0 consume **doc_organize 2.15.2**, la última release publicada. Quedan abiertos
+**G47 y G49** y los **G53–G68 del chat documental** (fases 11 y 12, [ADR-019](../adr/ADR-019-chat-documental.md);
+ninguno bloquea la fase 12, que usa los rodeos de G53–G57, G59, G62, G67 y G68); G50 se descartó tras medirlo. La 3.0 retira los últimos rodeos de huecos ya resueltos
 (G23 y G30). El historial de versiones fijadas desde la 0.9.3 está en la columna «Resuelto en» de la tabla
 «Resueltos» y en el `CHANGELOG.md`.
 
@@ -14,9 +14,9 @@ bloquea la fase 11); G50 se descartó tras medirlo. La 3.0 retira los últimos r
 | G47 | `CacheManager` (2.5.0) no borra entradas por ruta (solo `clear()` y `save_entries()`) ni filtra `load_cache_page`/`count_entries` por una lista de exclusiones (`EntryFilter`) | Lo que se excluye (web 2.7, [ADR-017](../adr/ADR-017-exclusion-efectiva.md)) sigue en la caché hasta un «forzar reconversión»: ocupa espacio, aparece en el listado de documentos y no se puede contar sin leer toda la caché | Filtro en memoria en el worker (duplicados, contexto, exportaciones) y aviso sin recuento en el listado de documentos | Borrar de la caché las entradas que cubre un `EntryFilter` (o una lista de rutas) y aceptar exclusiones en `load_cache_page`/`count_entries` | — |
 | G49 | Los ejes que organizan (dominio y tipo) puntúan con `score_catalog`: subcadenas en todo el texto («acta» en «contacta») y aciertos ÷ términos, así que cada palabra clave añadida **baja** la nota. Los que etiquetan usan `AxisRuleScorer` (palabras completas en el título y 6000 caracteres, términos compartidos descartados, confianza por términos distintos), donde cada palabra clave **suma** | Dos criterios opuestos para el mismo campo `keywords`: los borradores de IA y los manifiestos con listas de sinónimos apenas cubren; el tipo de material, que suele estar en el nombre o el comienzo, se decide por menciones en cualquier parte del texto | La guía [Taxonomías](../guides/taxonomias.md#cómo-puntúan-las-reglas) explica los dos criterios y cómo escribir palabras clave para cada uno | Opción por eje (o `schema: 3`) para puntuar los ejes que organizan como `AxisRuleScorer`, con más peso al nombre del fichero y al comienzo del texto; `score_catalog` como comportamiento por defecto. **Medido en doc_organize 2.10.0** (ablaciones `terms` y `terms_title` del benchmark, contra una referencia etiquetada a mano): el tipo mejora (exactitud 0,20 → 0,54) pero no supera a la clase mayoritaria (0,55) y el dominio no mejora con significación; no pasa la puerta de la 2.7.0 y la librería no lo publica | — |
 
-### Chat documental (fase 11, 2026-12-04)
+### Chat documental (fases 11 y 12, 2026-12-04)
 
-Pedidos en la fase 11 ([PROMPT_CHAT_DOCUMENTAL.md](PROMPT_CHAT_DOCUMENTAL.md) §2.4, medidos en §2.5–§2.6). Toda
+Pedidos en la fase 11 (G67 y G68, en la fase 12) ([PROMPT_CHAT_DOCUMENTAL.md](PROMPT_CHAT_DOCUMENTAL.md) §2.4, medidos en §2.5–§2.6). Toda
 ampliación del formato de conversión es **aditiva**: reglas, clasificación y sitio siguen funcionando con JSON nuevos y
 antiguos. «Fase» es la del chat que lo necesita.
 
@@ -36,6 +36,8 @@ antiguos. «Fase» es la del chat que lo necesita.
 | G64 | Sin modelos de respuesta fundamentada | 13 | Implementarlos en la web y migrarlos después | `GroundedAnswer`/`Claim`/`Citation` y `validate_citations(answer, passages)` deterministas |
 | G65 | Sin lectura de capacidades del modelo | 13 | Leer `/model/info` de LiteLLM en la capa de integración | Ventana, herramientas y salida estructurada del modelo |
 | G66 | `LlmClient` sin streaming | 15 | No hace falta hasta la fase 15 | `LlmClient.stream_text(task, messages)` con uso final y cancelación |
+| G67 | El cerrojo de PDFium (`docling.utils.locks.pypdfium2_lock`) es interno de Docling y doc_organize no expone un contador de páginas: pypdfium2 no es seguro entre hilos y el worker lo usa junto a la conversión | 12 | `integrations/doc_organize/pages.py` importa el cerrojo dentro de la función y cuenta las páginas con pypdfium2; si falla, «cobertura desconocida» (fase 12) | `count_pages(path)` público (o el inventario de G53), con el cerrojo dentro de la librería |
+| G68 | El JSON no relaciona sus tablas en tripletas con las tablas del Markdown (no hay orden ni identificador común; el Markdown tiene tablas que no salen como tripletas) ni guarda la huella del Markdown hermano | 12 | Asociación por orden y contenido con umbrales medidos (ADR-019 §7); si es ambigua, «tabla sin estructura». La correspondencia `.md`↔`.json` se comprueba por fecha y tamaño de los dos ficheros | Índice de la tabla en el Markdown dentro de cada fragmento de tabla (o tablas en Markdown, G56) y `markdown_sha256` en el bloque `conversion` (G54) |
 
 ## Resueltos
 

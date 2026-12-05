@@ -7,7 +7,12 @@ import { SettingsTable } from './SettingsTable';
 import { type SettingOut, useAdminSettings } from './useSettings';
 
 /** Secciones de «Ajustes», en orden; los de IA están en «IA › Parámetros». El backend decide la de cada clave. */
-const SECTIONS = ['security', 'locations', 'storage'] as const satisfies readonly SettingOut['group'][];
+const SECTIONS = [
+  'security',
+  'locations',
+  'storage',
+  'chat',
+] as const satisfies readonly SettingOut['group'][];
 
 /** Ajustes administrables de la instancia (ADR-012), por secciones. */
 export function SettingsPage() {

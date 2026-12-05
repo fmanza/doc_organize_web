@@ -5,6 +5,7 @@ igual al ZIP, cuota, cancelación sin fichero parcial e índice de búsqueda al 
 from __future__ import annotations
 
 import json
+import unicodedata
 import zipfile
 from collections.abc import Callable, Iterator
 from dataclasses import replace
@@ -20,10 +21,10 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import Settings
 from app.db.models import Artifact, Location, Project, User
 from app.db.session import get_engine
+from app.domain.passages.query import search_passages
 from app.domain.projects.service import state_dir
 from app.domain.runs.operations import ExportXlsxParams, ExportZipParams, SearchIndexParams
 from app.domain.scan.state import CONVERSION_DIR, folder_cache
-from app.domain.search.index import search, search_db
 from app.integrations import doc_organize as library
 from app.jobs import queue
 from app.jobs.context import JobCancelled, JobContext, JobFailed
@@ -219,19 +220,53 @@ def test_xlsx_exports_without_container_paths(
         assert result["rows"] == 1 and "«Origen»/2024/roto.pdf" in cells
 
 
+def _conversion_json(markdown: Path, source: str, text: str, pages: list[int]) -> None:
+    payload = {"source_path": source, "title": markdown.stem, "chunks": [{"text": text, "page_numbers": pages}]}
+    markdown.with_suffix(".json").write_text(json.dumps(payload), encoding="utf-8")
+
+
 def test_search_index_is_incremental(ctx: JobContext, project: Project, migrated: Settings) -> None:
+    """Índice de pasajes (3.9.0): solo salidas con JSON; errores de conversión de la caché y páginas del PDF original
+    (2 páginas, el JSON solo ve la 1: cobertura desconocida)."""
+    import pypdfium2
+
+    conversion = Path(project.destination_location.container_path) / "Proyecto A" / CONVERSION_DIR
+    source = Path(project.source_location.container_path)
+    _conversion_json(conversion / "2024" / "factura.md", "factura.pdf", "Importe de la luz.", [1])
+    _conversion_json(conversion / "2025" / "acta.md", "acta.txt", "Sin luz.", [])
+    pdf = pypdfium2.PdfDocument.new()
+    for _ in range(2):
+        pdf.new_page(200, 200)
+    pdf.save(source / "2024" / "factura.pdf")
+    pdf.close()
+
     first = search_index.run(ctx, SearchIndexParams(), project).stored()
     second = search_index.run(ctx, SearchIndexParams(), project).stored()
-    conversion = Path(project.destination_location.container_path) / "Proyecto A" / CONVERSION_DIR
     (conversion / "2025" / "acta.md").unlink()
     third = search_index.run(ctx, SearchIndexParams(), project).stored()
 
-    assert (first["added"], first["indexed"]) == (2, 2)
+    assert (first["added"], first["indexed"], first["passages"]) == (2, 2, 2)
+    assert (first["not_indexed"], first["unknown_coverage"]) == (1, 1)  # roto.pdf con error de conversión
     assert (second["added"], second["updated"], second["removed"]) == (0, 0, 0)
     assert (third["removed"], third["indexed"]) == (1, 1)
-    result = search(search_db(state_dir(migrated, project.id)), "luz", limit=10, offset=0)
+    result = search_passages(state_dir(migrated, project.id), "luz", limit=10, offset=0)
     assert result.status == "ready"
-    assert result.total == 1 and result.hits[0].output_path == "2024/factura.md"
+    assert result.total == 1 and result.hits[0].output == "2024/factura.md"
+
+
+def test_original_in_stays_inside_the_folder(tmp_path: Path) -> None:
+    folder = tmp_path / "origen"
+    (folder / "sub").mkdir(parents=True)
+    (folder / "sub" / "doc.pdf").write_bytes(b"%PDF")
+    (tmp_path / "fuera.pdf").write_bytes(b"%PDF")
+    nfd = unicodedata.normalize("NFD", "Política.pdf")
+    (folder / nfd).write_bytes(b"%PDF")
+
+    assert search_index.original_in(folder, "sub/doc.pdf") == (folder / "sub" / "doc.pdf").resolve()
+    assert search_index.original_in(folder, "../fuera.pdf") is None
+    assert search_index.original_in(folder, "/etc/passwd") is None
+    assert search_index.original_in(folder, "sub") is None
+    assert search_index.original_in(folder, "Política.pdf") is not None
 
 
 @pytest.mark.posix_paths

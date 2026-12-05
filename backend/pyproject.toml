@@ -1,6 +1,6 @@
 [project]
 name = "doc_organize_web"
-version = "3.8.0"
+version = "3.9.0"
 description = "Aplicación web multiusuario sobre doc_organize: ubicaciones, proyectos y ejecuciones agrupadas."
 readme = "../README.md"
 requires-python = ">=3.12,<3.13"
@@ -23,6 +23,8 @@ dependencies = [
     # Seguridad (Fase 4): 13.0.0 corrige 41 alertas (5 críticas) al leer JPEG, TIFF, FlashPix y PDF de usuarios.
     "pillow>=13.0.0",
     "cryptography>=50.0.2",  # MultiFernet para las credenciales IA de ai_settings (Fase 8, ADR-004)
+    # Páginas de los PDF originales para la cobertura del índice de pasajes (fase 12, G67); ya llegaba con docling.
+    "pypdfium2>=5.14",
 ]
 
 [dependency-groups]
@@ -33,8 +35,6 @@ dev = [
     "ruff>=0.12",
     "mypy>=1.17",
     "httpx2>=2.16",
-    # Prueba de integración del §2.6 del chat (PDF nativo, escaneado y mixto): ya llegaba con doc_organize.
-    "pypdfium2>=5.14",
 ]
 docs = [
     "zensical>=0.1.1",  # sitio de documentación (zensical.toml en la raíz)
@@ -113,7 +113,7 @@ packages = ["app"]
 
 [[tool.mypy.overrides]]
 # doc_organize solo se toca desde la capa anticorrupción; docling y sus dependencias no se siguen.
-module = ["docling.*", "doc_organize.*"]
+module = ["docling.*", "doc_organize.*", "pypdfium2.*"]
 follow_imports = "skip"
 ignore_missing_imports = true
 

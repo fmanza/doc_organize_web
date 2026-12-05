@@ -175,3 +175,25 @@ export function snippetParts(snippet: string): { text: string; match: boolean }[
   }
   return parts;
 }
+
+/** URL de una imagen referenciada desde un Markdown de `Conversión/`: la API normaliza la referencia (G59). */
+export function outputImageUrl(projectId: number, markdown: string, reference: string): string {
+  return `/api/v1/projects/${projectId}/outputs/image?md=${encodeURIComponent(markdown)}&ref=${encodeURIComponent(reference)}`;
+}
+
+export type OutputAnnotations = components['schemas']['OutputAnnotations'];
+
+/** Descripciones automáticas de imágenes y secciones del JSON del documento (para marcarlas en el visor). */
+export function useOutputAnnotations(projectId: number, path: string | null) {
+  return useQuery({
+    queryKey: ['projects', projectId, 'outputs', 'annotations', path],
+    enabled: path !== null,
+    queryFn: async () =>
+      unwrap(
+        await api.GET('/api/v1/projects/{project_id}/outputs/annotations', {
+          params: { path: { project_id: projectId }, query: { path: path ?? '' } },
+        }),
+      ),
+    retry: false,
+  });
+}

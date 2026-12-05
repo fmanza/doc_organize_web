@@ -1,8 +1,8 @@
 # ADR-019 — Chat documental
 
-- **Estado**: Aceptado en las decisiones del §1; **Propuesto** en los contratos del §4 (se cierran en el PLAN de las
-  fases 12 y 13) y en lo que depende de las decisiones de negocio del §6
-- **Fecha**: 2026-12-04 (web 3.8.0, fase 11)
+- **Estado**: Aceptado en las decisiones del §1 y en los contratos de la fase 12 (§7, web 3.9.0); **Propuesto** en los
+  contratos de las fases 13 y 14 del §4 y en lo que depende de las decisiones de negocio del §6
+- **Fecha**: 2026-12-04 (web 3.8.0, fase 11); fase 12 cerrada el 2026-12-05 (web 3.9.0)
 - **Especificación**: [PROMPT_CHAT_DOCUMENTAL.md](../plan/PROMPT_CHAT_DOCUMENTAL.md) v1.5; justificación en
   [AUDITORIA_CHAT_DOCUMENTAL.md](../plan/AUDITORIA_CHAT_DOCUMENTAL.md)
 - **Relacionados**: ADR-002 (jobs), ADR-005 (zonas de datos), ADR-008 (SSE), ADR-012 (ajustes), ADR-013 (tenants),
@@ -205,6 +205,82 @@ están en el estado local de la aplicación, no en la carpeta de salidas.
 | Ámbito «todos los convertidos» | Solo como ámbito explícito, nunca como respaldo silencioso |
 | Documentos con licencia | Carpetas «sin IA externa» del `owner`; hasta decidirlo, ningún proyecto admite destinos externos |
 
+### 7. Fase 12 (web 3.9.0): «Buscar sin IA», implementado y medido
+
+Decisiones del PLAN de la fase (`.ai/sessions/2026-12-04-chat-fase12/PLAN.md`), aprobadas el 2026-12-04:
+
+| # | Decisión |
+|---|---|
+| D1 | `chat_enabled` (ajuste administrable, ADR-012) activado por omisión: el modo sin IA no envía nada fuera |
+| D2 | El Markdown sin JSON **no se indexa** (motivo `no_json`): sin fragmentos no hay sección, páginas ni tipo |
+| D3 | `chat_retention_days` = 0 (no se purga) con la purga diaria ya implementada en el worker |
+| D4 | Ámbito por omisión: contexto organizado y versiones vigentes; «Todos los convertidos» solo si se elige |
+| D5 | Umbrales de cierre: Recall@10 en `dev` ≥ 0,70, preguntas naturales ≥ 0,50 y p95 ≤ 1 s |
+
+**Contratos cerrados** (los del §4 de la fase 12, con estos ajustes):
+
+- **Índice de pasajes**: `/data/projects/<id>/passages/g<ns>.db` con puntero `current` (`os.replace`) y marca
+  `building`; FTS5 `passages(title, section, body)` con `unicode61 remove_diacritics 2` y pesos BM25 (3; 1,5; 1), y
+  una tabla `titles` *trigram* solo con título y salida normalizados como código (`code_key`). Las palabras son
+  opcionales (`OR` sin palabras vacías, prefijo desde 4 letras); frases y códigos son obligatorios y los códigos casan
+  también en títulos y rutas. La visibilidad (carpeta, exclusión efectiva, contexto y versiones) se aplica en la
+  consulta con una función SQLite, y el mismo filtro da el resumen de cobertura por motivo.
+- **Tablas** (adaptación de la regla del §8.1): en el corpus real el Markdown tiene más tablas que el JSON en 142 de 171
+  documentos con tripletas, y los valores de celda no se pueden recortar con fiabilidad. La asociación tripletas ↔
+  tabla del Markdown exige el **orden** y que las palabras casen en los dos sentidos (≥ 90 % del fragmento en la tabla
+  y ≥ 60 % de la tabla en el fragmento); si es ambigua, el fragmento queda como «tabla sin estructura».
+- **Cobertura de PDF** (rodeo de G53): el worker cuenta las páginas del original con pypdfium2 bajo el cerrojo de
+  Docling (G67) y las compara con `page_numbers`; sin original o sin coincidencia, «cobertura desconocida».
+- **Entidades**: `conversations`, `chat_turns` y `chat_turn_sources` (migración 3003) como en el §4, sin `run_id` ni
+  asistente hasta las fases 13 y 14. Turnos síncronos e idempotentes por `client_turn_id`; las conversaciones son
+  privadas (404 para cualquier otro usuario, también el propietario del proyecto); cada turno guarda su ámbito y la
+  huella de la exclusión, y al leerse se revalida: fuente excluida o fuera del proyecto → turno `restricted`; pasaje
+  con otra huella → fuente `changed`; documento ausente → `unavailable`; recuento o listado con otra exclusión →
+  `restricted`.
+- **API**: la del §4 sin IA, más `GET …/turns/{tid}/items` (otra página de un listado), `GET /projects/{id}/chat/scope`
+  (opciones del ámbito y estado del índice), `GET /projects/{id}/outputs/image` (imagen normalizada, G59) y
+  `GET /projects/{id}/outputs/annotations` (descripciones de imagen para el visor). Códigos: `chat_disabled`,
+  `chat_scope_empty`, `chat_index_unavailable`, `conversation_not_found`, `turn_not_found`, `chat_text_required` y
+  `search_too_broad`. `/search` mantiene su contrato y usa el índice de pasajes.
+- **Garantía sin IA**: las pruebas de la API comprueban que el cliente de modelos simulado no recibe ninguna petición.
+
+**Medición de cierre** (2026-12-05, repetida tras corregir el título de cada documento (primer encabezado del
+Markdown, como en la 3.8.0; antes de la corrección: `held_out` 0,933 y 1 de 5 versiones por delante); `measure_chat_baseline.py --engine passages`, mismas 46 consultas revisadas del
+§5, sin ajustar nada a las `held_out`; índice temporal local construido desde la carpeta de red):
+
+| Medida | Fase 11 (`search.db`) | Fase 12 (pasajes) | Umbral D5 |
+|---|---|---|---|
+| Recall@10 `dev` / `held_out` / todas | — / — / 0,60 | **0,886 / 0,911 / 0,892** | `dev` ≥ 0,70 |
+| Recall@1 / @5 (todas) · MRR | 0,39 / 0,60 · 0,60 | 0,56 / 0,79 · 0,78 | — |
+| Preguntas naturales (recall@10) | 0,18 | **0,82** | ≥ 0,50 |
+| Códigos · palabras clave (recall@10) | 0,92 · 0,86 | 0,92 · 0,95 | — |
+| Tablas de hoja · PPTX · NFD (recall@10) | 0 · 0 · 0 | 1,0 · 1,0 · 1,0 | — |
+| Latencia de la evaluación (p50 · p95) | 0,08 s · 0,13 s | 0,04 s · **0,12 s** | p95 ≤ 1 s |
+| Índice | 31,6 MB (≈ 148 kB/doc) | 53,4 MB, 20 038 pasajes (≈ 251 kB/doc; ≈ 25 GB a 100 000) | — |
+| Construcción desde la red | 21 s | 33 s | — |
+| Truncados · cobertura desconocida · no indexados | 2 · — · 0 | 2 · 107 · 0 | — |
+| Versión anterior por delante de la vigente | 2 de 5 | 2 de 5 (sin filtro de versiones) | — |
+| Consultas sin respuesta con resultados | 1 de 4 | 4 de 4 | — |
+
+Lecturas:
+
+1. Los tres umbrales se cumplen con margen. Las preguntas naturales pasan de 0,18 a 0,82 al no exigir todas las
+   palabras y ordenar por BM25 sobre pasajes.
+2. **Las consultas sin respuesta siempre traen algo**: con palabras opcionales, alguna casa en algún pasaje. Es lo
+   esperado sin IA, y por eso la interfaz presenta resultados (no respuestas) y nunca equipara «sin coincidencias» con
+   «no existe». La abstención es trabajo de la fase 13, con la validación de citas.
+3. La versión anterior por delante se mide sin ámbito; en el chat el ámbito por omisión (vigentes) oculta las versiones
+   que el contexto marca como sustituidas.
+4. La cobertura desconocida (107 de 213) son los PDF cuyo original no se lee desde la carpeta de salidas en la medición;
+   en el worker, con el original accesible por el resolvedor, solo quedan los que no coinciden.
+5. El índice ocupa ≈ 1,7 veces el de la fase 11: a 100 000 documentos, ≈ 25 GB en el volumen `data` (zona local de
+   ADR-005). Hay que tenerlo en cuenta al dimensionar ese volumen, y volver a medirlo en la fase 15 si se añaden
+   vectores.
+
+Deuda que queda: `app/domain/search/index.py` (el `search.db` de la fase 11) solo lo usan ya el script de medición
+(`--engine legacy`) y sus pruebas; se retira cuando deje de hacer falta comparar, y los `search.db` antiguos del volumen
+`data` se pueden borrar.
+
 ## Alternativas descartadas
 
 - **Producto externo de chat o RAG** (servidor aparte con su propia autenticación): duplica permisos, tenants,
@@ -225,3 +301,6 @@ están en el estado local de la aplicación, no en la carpeta de salidas.
 - Los huecos G53–G66 se piden en el repositorio de doc_organize con su propio flujo; la web usa los rodeos indicados.
 - La fase 12 parte de un arnés y un corpus sintético ya probados; la línea base real queda como condición de cierre
   pendiente de la fase 11.
+- La 3.9.0 rehace la búsqueda sobre el índice de pasajes en el siguiente escaneo o con «Actualizar la búsqueda»; hasta
+  entonces `/search` y el chat dicen que no está preparada. Los documentos sin JSON dejan de aparecer en `/search` (D2).
+- Los huecos nuevos de la fase 12 (G67 y G68) están en `DOC_ORGANIZE_GAPS.md`.

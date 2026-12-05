@@ -1,13 +1,25 @@
-import { Alert, Anchor, Center, Code, Group, Loader, Stack, Tabs, Title, Typography } from '@mantine/core';
-import { useMemo, useState } from 'react';
+import {
+  Alert,
+  Anchor,
+  Center,
+  Code,
+  Group,
+  Loader,
+  Stack,
+  Tabs,
+  Text,
+  Title,
+  Typography,
+} from '@mantine/core';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useSearchParams } from 'react-router';
 
 import { ApiError } from '../../api/client';
 import { BackLink } from '../../components/BackLink';
 import { ErrorAlert } from '../../components/ErrorAlert';
-import { joinRelative, renderMarkdown } from './renderMarkdown';
-import { outputUrl, useOutputText } from './useDocuments';
+import { renderViewer } from './renderMarkdown';
+import { outputImageUrl, outputUrl, useOutputAnnotations, useOutputText } from './useDocuments';
 
 function OutputError({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -29,28 +41,42 @@ function Loading() {
 /**
  * Visor de un documento convertido: su Markdown (saneado, con sus imágenes) y su JSON. Las salidas se piden a la API,
  * que solo sirve ficheros de `Conversión/` del proyecto con tipo fijo.
+ *
+ * Desde una fuente del chat llega con `section` y `quote`: se desplaza a la sección y resalta la cita; si no la
+ * encuentra (p. ej. en tablas), lo dice. Las descripciones automáticas de imágenes del JSON se marcan como tales.
  */
 export function DocumentViewerPage() {
   const { t } = useTranslation();
   const projectId = Number(useParams().projectId);
   const [params] = useSearchParams();
   const path = params.get('path') ?? '';
+  const section = params.get('section');
+  const quote = params.get('quote');
   const hasJson = /\.md$/i.test(path);
   const jsonPath = path.replace(/\.md$/i, '.json');
   const [tab, setTab] = useState<string | null>('markdown');
   const markdown = useOutputText(projectId, path || null);
   const json = useOutputText(projectId, tab === 'json' && hasJson ? jsonPath : null);
+  const annotations = useOutputAnnotations(projectId, hasJson ? path : null);
+  const generatedLabel = t('documents.viewer.generatedImage');
 
-  const html = useMemo(
+  const view = useMemo(
     () =>
       markdown.data === undefined
-        ? ''
-        : renderMarkdown(markdown.data, (relative) => {
-            const target = joinRelative(path, relative);
-            return target === null ? null : outputUrl(projectId, target);
+        ? null
+        : renderViewer(markdown.data, (relative) => outputImageUrl(projectId, path, relative), {
+            section,
+            quote,
+            imageDescriptions: annotations.data?.image_descriptions ?? [],
+            generatedLabel,
           }),
-    [markdown.data, path, projectId],
+    [markdown.data, path, projectId, section, quote, annotations.data, generatedLabel],
   );
+  const target = view?.target ?? null;
+  useEffect(() => {
+    // Desplazamiento (no foco): el foco no se mueve solo.
+    if (target) document.getElementById(target)?.scrollIntoView?.({ block: 'center' });
+  }, [target]);
   const prettyJson = useMemo(() => {
     if (json.data === undefined) return '';
     try {
@@ -98,10 +124,25 @@ export function DocumentViewerPage() {
           ) : markdown.isError ? (
             <OutputError error={markdown.error} />
           ) : (
-            <Typography>
-              {/* HTML ya saneado por DOMPurify en renderMarkdown */}
-              <div style={{ overflowWrap: 'anywhere' }} dangerouslySetInnerHTML={{ __html: html }} />
-            </Typography>
+            <Stack gap="sm">
+              {view?.quote === 'missing' && (
+                <Alert color="yellow">
+                  {section ? t('documents.viewer.quoteMissingSection') : t('documents.viewer.quoteMissing')}
+                </Alert>
+              )}
+              {view?.quote === 'found' && (
+                <Text size="sm" c="dimmed">
+                  {t('documents.viewer.quoteFound')}
+                </Text>
+              )}
+              <Typography>
+                {/* HTML ya saneado por DOMPurify en renderViewer */}
+                <div
+                  style={{ overflowWrap: 'anywhere' }}
+                  dangerouslySetInnerHTML={{ __html: view?.html ?? '' }}
+                />
+              </Typography>
+            </Stack>
           )}
         </Tabs.Panel>
         <Tabs.Panel value="json" pt="md">
