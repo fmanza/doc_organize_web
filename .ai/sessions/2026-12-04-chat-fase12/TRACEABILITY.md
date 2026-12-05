@@ -59,7 +59,7 @@ lecturas en ADR-019 §5 (etiquetas revisadas); doc_organize 2.15.2; huecos nuevo
 | Frontend | `frontend/src/features/chat/`, `frontend/src/features/documents/renderMarkdown.ts` | completado |
 | Medición | `backend/scripts/measure_chat_baseline.py --engine passages` (informe en `build/private/`, fuera del repo) | completado |
 | Integración | `backend/tests/integration/test_passages_real.py` | 2/2 con Docling real |
-| E2E | `frontend/e2e/chat.spec.ts` | escrito; ver «Pendientes» |
+| E2E | `frontend/e2e/chat.spec.ts` | 31/31 de la batería con la imagen 3.9.0 |
 | Docs | `docs/guides/chat.md`, ADR-019 §7, DOC_ORGANIZE_GAPS G67–G68, ROADMAP, CHANGELOG | completado |
 
 ## Directrices para Futuras IAs
@@ -93,8 +93,8 @@ lecturas en ADR-019 §5 (etiquetas revisadas); doc_organize 2.15.2; huecos nuevo
 ## Veredicto final
 Veredicto: GO
 Pendientes al cierre:
-- E2E `chat.spec.ts` y comprobación de la imagen 3.9.0 con `docker compose` (`/api/health`): se ejecutan al publicar;
-  ver el resultado en el mensaje de cierre.
+- E2E y la imagen 3.9.0: hechos en el stack aislado (`/api/health` 3.9.0, migración 3003; Playwright 31/31,
+  incluido `chat.spec.ts`). Falta actualizar el stack local del usuario (8080, aún 3.8.0) al publicar.
 - Deuda LOW del AUDIT_CODE backend sin corregir: generación borrada entre leer el puntero y abrirla (500 improbable,
   no reproducido) y marca `building` huérfana tras un SIGKILL (dirección segura: cobertura parcial); `/outputs/image`
   y `/outputs/annotations` sin exclusión efectiva, igual que `/outputs` desde antes.
