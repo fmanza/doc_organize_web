@@ -17,8 +17,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
-    "gen:api": "openapi-typescript ../openapi/openapi.json -o src/api/schema.d.ts",
-    "safe": "node scripts/npm-safe.mjs"
+    "gen:api": "openapi-typescript ../openapi/openapi.json -o src/api/schema.d.ts"
   },
   "dependencies": {
     "@mantine/core": "9.8.1",

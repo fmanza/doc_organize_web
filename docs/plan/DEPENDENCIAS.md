@@ -1,13 +1,13 @@
 # Librerías y dependencias
 
-Política (≈ util_bbdd_web): `uv.lock` con `exclude-newer` (≥ 2 semanas, excepciones justificadas en
-`pyproject.toml`), npm con versiones exactas e instalación `--before=<fecha>`, imágenes base con versión exacta.
-La regla de ≥ 2 semanas estuvo suspendida del 2026-11-01 a la Fase 10, que la reactiva (2026-11-05):
-`exclude-newer = "2 weeks"`, `npm run safe` (`--before`) y `cooldown` de 14 días en Dependabot. Grupo nuevo `av`
+Política: `uv.lock` y `package-lock.json` con versiones exactas y hash, imágenes base con versión exacta. **Sin plazo
+mínimo desde la publicación** desde el 2026-12-05 (ADR-001 §6): se retiran `exclude-newer`, sus exenciones, `npm run
+safe` (`--before`) y el `cooldown` de Dependabot. La regla de ≥ 2 semanas estuvo suspendida del 2026-11-01 a la Fase 10
+y vigente del 2026-11-05 al 2026-12-05; lo de abajo sobre exenciones y excepciones es histórico. Grupo `av`
 (`doc_organize[av]`: Whisper y sus dependencias), solo en la imagen con `WITH_AV=true`.
 Las versiones concretas se fijan en la Fase 0 a partir de las de util_bbdd_web 1.10.1 para no divergir.
 
-**Exenciones permanentes (desde 2026-11-14, decisión del mantenedor)**: `zensical`, `zensical-ui` y `soupsieve`
+**Exenciones permanentes (2026-11-14 a 2026-12-05, histórico)**: `zensical`, `zensical-ui` y `soupsieve`
 están exentos de la regla de 2 semanas (`exclude-newer-package = { … = false }`): reciben cualquier versión nueva sin
 espera, y el resto de dependencias sigue con la regla. Sustituyen a las excepciones con fecha tope de abajo, que
 había que retirar el 2026-11-19 y el 2026-11-24. Riesgo aceptado: una versión comprometida recién publicada de esos

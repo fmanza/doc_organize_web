@@ -11,6 +11,17 @@ ROADMAP (`0.<fase+1>.0`).
   `answer`, las respuestas fundamentadas con validación determinista de citas (`validate_citations`) y las
   capacidades del modelo (`LlmClient.model_info`). Resuelve G63–G65 (L-20…L-22). Sin cambios visibles todavía: la
   configuración y el uso de la tarea `answer` llegan con la fase 13.
+- **backend**: doc_organize 3.0.0 (docling 2.156.0). El chat con IA cuenta los tokens de cada petición con el proxy
+  (`LlmClient.count_tokens`, `/utils/token_counter`) antes de llamar al modelo: si no cabe en su ventana, el turno
+  termina como modelo incompatible sin gastar la llamada, y el truncado se detecta frente a ese recuento. Si el proxy
+  no sabe contar, sigue la estimación por caracteres. Resuelve G70. La 3.0.0 retira GitHub Copilot de la librería,
+  que la web no usaba.
+
+### Removed
+
+- **deps**: la regla de versiones publicadas hace al menos 2 semanas ([ADR-001](docs/adr/ADR-001-stack-y-proyecto-aparte.md)
+  §6, decisión del mantenedor): sin `exclude-newer` ni sus exenciones en `backend/pyproject.toml`, sin `npm run safe`
+  (`--before`) y sin `cooldown` en Dependabot. Siguen los lockfiles con hash, las versiones exactas y el CI en cada PR.
 
 ## [3.9.0] - 2026-12-05
 

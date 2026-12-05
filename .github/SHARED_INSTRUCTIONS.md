@@ -164,9 +164,8 @@ Las salidas largas de validación (`.txt`, informes) van a `build/logs/`.
 
 ### Dependencias
 
-- **Solo versiones publicadas hace ≥ 2 semanas** (ADR-001 §6; reactivada en la Fase 10, 2026-11-05):
-  `exclude-newer = "2 weeks"` en uv, `npm run safe -- install --save-exact …` (añade `--before`) y *cooldown* de 14
-  días en Dependabot. doc_organize, por la URL de su release, queda fuera.
+- **Sin plazo mínimo desde la publicación** (ADR-001 §6; la regla de 2 semanas se retiró el 2026-12-05): versiones
+  exactas, lockfiles con hash, cada subida por PR con el CI en verde.
 - Python: `uv.lock` con versiones y hashes fijados. doc_organize como wheel de su release en GitHub con hash (ADR-006).
 - npm: `package-lock.json`, versiones exactas.
 - Imágenes base con versión exacta en `docker/Dockerfile`.
