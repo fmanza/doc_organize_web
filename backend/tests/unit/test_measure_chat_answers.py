@@ -1,0 +1,77 @@
+"""Medición de las respuestas con IA (``scripts/measure_chat_answers.py``) con el corpus sintético y LiteLLM falso."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tests.fake_litellm import FakeLiteLLM
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+
+import measure_chat_answers as script  # noqa: E402
+
+KEY = "sk-measure"
+
+
+def _cite_first(body: dict[str, Any]) -> dict[str, Any]:
+    """Cita literalmente el principio de la primera fuente del mensaje (o se abstiene si no hay)."""
+    content = "\n".join(str(m.get("content", "")) for m in body["messages"])
+    marker = 'id="S1"'
+    if marker not in content:
+        return {"status": "no_evidence", "claims": [], "gaps": ["nada"], "clarification": None}
+    text = content.split(marker, 1)[1].split(">", 1)[1].strip()
+    quote = " ".join(text.split()[:6])
+    return {
+        "status": "complete",
+        "claims": [{"text": "Dato", "kind": "documented", "citations": [{"source_id": "S1", "quote": quote}]}],
+        "gaps": [],
+        "clarification": None,
+    }
+
+
+@pytest.fixture
+def litellm(monkeypatch: pytest.MonkeyPatch) -> FakeLiteLLM:
+    monkeypatch.setenv("DOC_ORGANIZE_LITELLM_BASE_URL", "https://litellm.example.internal")
+    monkeypatch.setenv("DOC_ORGANIZE_LITELLM_VIRTUAL_KEY", KEY)
+    return FakeLiteLLM(keys={KEY}, measured_usage=True, answers={"answer": _cite_first}).install(monkeypatch)
+
+
+def test_synthetic_measurement_writes_only_aggregates(litellm: FakeLiteLLM, tmp_path: Path) -> None:
+    out = tmp_path / "answers.json"
+    assert script.main(["--synthetic", "--out", str(out)]) == 0
+    report = json.loads(out.read_text(encoding="utf-8"))
+    overall = report["result"]["all"]
+    assert overall["queries"] > 0
+    assert overall["invalid_citations_published"] == 0
+    assert overall["claims"] > 0
+    assert 0 < overall["usage"]["calls"] <= len(litellm.requests)
+    assert overall["thresholds"]["invalid_citations_published"] is True
+    assert set(overall["thresholds"]) == {
+        "invalid_citations_published",
+        "abstention_unanswerable",
+        "expected_cited_recall",
+        "removed_or_downgraded",
+    }
+    text = out.read_text(encoding="utf-8") + out.with_suffix(".md").read_text(encoding="utf-8")
+    assert KEY not in text
+    assert "litellm.example.internal" not in text
+
+
+def test_published_invalid_counts_missing_and_unquoted_citations() -> None:
+    source = type("S", (), {"kind": "text", "text": "La luz del faro se enciende al anochecer."})()
+    good = type("C", (), {"citations": [("S1", "se enciende al anochecer")]})()
+    bad = type("C", (), {"citations": [("S1", "no está"), ("S9", "x")]})()
+    assert script._published_invalid([good], {"S1": source}) == 0
+    assert script._published_invalid([bad], {"S1": source}) == 2
+
+
+def test_missing_connection_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("DOC_ORGANIZE_LITELLM_BASE_URL", raising=False)
+    monkeypatch.delenv("DOC_ORGANIZE_LITELLM_VIRTUAL_KEY", raising=False)
+    with pytest.raises(SystemExit):
+        script.connection_from_env("external")
