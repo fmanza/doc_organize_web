@@ -111,3 +111,13 @@ def quote_of(snippet: str, *, limit: int = 300) -> str:
     plain = snippet.replace(MARK_START, "").replace(MARK_END, "")
     plain = plain.removeprefix("…").removesuffix("…").strip()
     return plain[:limit]
+
+
+def markdown_title(markdown: str, *, max_lines: int = 200, limit: int = 300) -> str | None:
+    """Primer título (``#``) del Markdown, en NFC; ``None`` si no hay. El ``title`` del JSON de doc_organize es el
+    nombre del fichero, así que el título que se muestra sale de aquí (como en la búsqueda de la 3.8.0)."""
+    for line in markdown.splitlines()[:max_lines]:
+        stripped = line.strip()
+        if stripped.startswith("#"):
+            return nfc(stripped.lstrip("#").strip()[:limit]) or None
+    return None

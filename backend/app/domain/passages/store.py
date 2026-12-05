@@ -24,7 +24,7 @@ from typing import Final
 
 from app.domain.passages.build import BUILD_VERSION, build_document
 from app.domain.passages.model import ConversionRecord, Coverage
-from app.domain.passages.text import code_key, nfc
+from app.domain.passages.text import code_key, markdown_title, nfc
 
 PASSAGES_DIR: Final = "passages"
 POINTER: Final = "current"
@@ -227,7 +227,7 @@ def _index_document(
             row.update(
                 source=record.source_path,
                 context_key=context_key(folder, record.source_path),
-                title=record.title or title,
+                title=markdown_title(markdown_text) or record.title or title,
                 sha256=record.sha256,
                 format_version=record.format_version,
                 converter_version=record.converter_version,

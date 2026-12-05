@@ -20,7 +20,7 @@ test('chat: buscar sin IA y abrir una fuente en el visor', async ({ page }) => {
   await page.goto(`/projects/${id}`);
   await page
     .getByRole('navigation', { name: 'Navegación principal' })
-    .getByRole('link', { name: 'Chat' })
+    .getByRole('link', { name: 'Chat', exact: true })
     .click();
   await page.getByRole('button', { name: 'Nueva conversación' }).click();
   await expect(page.getByText('Haz la primera consulta con el formulario de abajo.')).toBeVisible();

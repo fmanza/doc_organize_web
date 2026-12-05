@@ -46,8 +46,8 @@ búsqueda», y hasta entonces dice que no está preparada.
 
 - **backend**: «Buscar en el contenido» usa el índice de pasajes con el mismo contrato: las palabras son opcionales y
   ordenan por relevancia (antes había que tener todas), las palabras vacías no cuentan, y frases y códigos son
-  obligatorios. Con las 46 consultas etiquetadas, recall@10 pasa de 0,60 a 0,90 (preguntas naturales, de 0,18 a 0,82)
-  y el p95 queda en 0,11 s.
+  obligatorios. Con las 46 consultas etiquetadas, recall@10 pasa de 0,60 a 0,89 (preguntas naturales, de 0,18 a 0,82)
+  y el p95 queda en 0,12 s. El título de cada resultado es el primer encabezado del Markdown, como antes.
 - **backend**: el Markdown convertido sin su JSON (versiones muy antiguas de doc_organize) ya no se indexa (motivo
   `no_json`); reconviértelo para encontrarlo.
 - **backend**: `pypdfium2` pasa a dependencia de ejecución (recuento de páginas).

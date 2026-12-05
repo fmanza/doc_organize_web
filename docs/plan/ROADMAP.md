@@ -283,7 +283,7 @@ Especificación: [PROMPT_CHAT_DOCUMENTAL.md](PROMPT_CHAT_DOCUMENTAL.md) (v1.5, �
 > revalidación, y visor con sección, cita y descripciones automáticas marcadas. Puertas 1, 2 y 4 cubiertas por las
 > pruebas de la API; casos de artefactos con JSON sintéticos en el CI y con Docling real en
 > `tests/integration/test_passages_real.py`. Medición de cierre con las 46 consultas revisadas: recall@10 `dev` 0,886
-> y `held_out` 0,933 (antes 0,60), preguntas naturales 0,82 (antes 0,18), p95 0,11 s (ADR-019 §7).
+> y `held_out` 0,911 (antes 0,60), preguntas naturales 0,82 (antes 0,18), p95 0,12 s (ADR-019 §7).
 
 - WB-12.1 Índice de pasajes (`app/domain/passages/`) con las reglas del §8.1, cobertura de páginas de PDF y `/search`
   sobre él.

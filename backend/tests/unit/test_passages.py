@@ -29,7 +29,16 @@ from app.domain.passages.store import (
     passages_dir,
     update,
 )
-from app.domain.passages.text import MARK_END, MARK_START, code_key, fold, highlight, nfc, quote_of
+from app.domain.passages.text import (
+    MARK_END,
+    MARK_START,
+    code_key,
+    fold,
+    highlight,
+    markdown_title,
+    nfc,
+    quote_of,
+)
 from app.domain.search.evaluation import evaluate
 from app.integrations.doc_organize.conversion_json import (
     ConversionReadError,
@@ -337,8 +346,15 @@ def test_hidden_kinds_need_to_be_asked_for(indexed: Path) -> None:
 
 def test_nfd_names_and_queries_match(indexed: Path) -> None:
     result = search_passages(indexed, "longitud minima", limit=5, offset=0)
-    assert result.hits[0].output.endswith(".md")
-    assert result.hits[0].title == nfc(NFD_NAME)  # NFC en todas partes (§8.1)
+    # La salida queda como está en disco (el visor la abre así); el título, que es el primer encabezado, en NFC (§8.1).
+    assert nfc(result.hits[0].output) == f"corpus/{nfc(NFD_NAME)}.md"
+    assert result.hits[0].title == nfc("Contraseñas")
+
+
+def test_the_title_is_the_first_markdown_heading() -> None:
+    """El ``title`` del JSON de doc_organize es el nombre del fichero; el visible es el primer encabezado."""
+    assert markdown_title("Texto\n\n## Nota sintética\n\n# Otro") == "Nota sintética"
+    assert markdown_title("sin títulos") is None
 
 
 def test_visibility_is_applied_inside_the_query(indexed: Path) -> None:

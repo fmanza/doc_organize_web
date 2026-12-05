@@ -244,21 +244,22 @@ Decisiones del PLAN de la fase (`.ai/sessions/2026-12-04-chat-fase12/PLAN.md`), 
   `search_too_broad`. `/search` mantiene su contrato y usa el índice de pasajes.
 - **Garantía sin IA**: las pruebas de la API comprueban que el cliente de modelos simulado no recibe ninguna petición.
 
-**Medición de cierre** (2026-12-05, `measure_chat_baseline.py --engine passages`, mismas 46 consultas revisadas del
+**Medición de cierre** (2026-12-05, repetida tras corregir el título de cada documento (primer encabezado del
+Markdown, como en la 3.8.0; antes de la corrección: `held_out` 0,933 y 1 de 5 versiones por delante); `measure_chat_baseline.py --engine passages`, mismas 46 consultas revisadas del
 §5, sin ajustar nada a las `held_out`; índice temporal local construido desde la carpeta de red):
 
 | Medida | Fase 11 (`search.db`) | Fase 12 (pasajes) | Umbral D5 |
 |---|---|---|---|
-| Recall@10 `dev` / `held_out` / todas | — / — / 0,60 | **0,886 / 0,933 / 0,896** | `dev` ≥ 0,70 |
-| Recall@1 / @5 (todas) · MRR | 0,39 / 0,60 · 0,60 | 0,57 / 0,83 · 0,79 | — |
+| Recall@10 `dev` / `held_out` / todas | — / — / 0,60 | **0,886 / 0,911 / 0,892** | `dev` ≥ 0,70 |
+| Recall@1 / @5 (todas) · MRR | 0,39 / 0,60 · 0,60 | 0,56 / 0,79 · 0,78 | — |
 | Preguntas naturales (recall@10) | 0,18 | **0,82** | ≥ 0,50 |
 | Códigos · palabras clave (recall@10) | 0,92 · 0,86 | 0,92 · 0,95 | — |
 | Tablas de hoja · PPTX · NFD (recall@10) | 0 · 0 · 0 | 1,0 · 1,0 · 1,0 | — |
-| Latencia de la evaluación (p50 · p95) | 0,08 s · 0,13 s | 0,04 s · **0,11 s** | p95 ≤ 1 s |
+| Latencia de la evaluación (p50 · p95) | 0,08 s · 0,13 s | 0,04 s · **0,12 s** | p95 ≤ 1 s |
 | Índice | 31,6 MB (≈ 148 kB/doc) | 53,4 MB, 20 038 pasajes (≈ 251 kB/doc; ≈ 25 GB a 100 000) | — |
-| Construcción desde la red | 21 s | 32 s | — |
+| Construcción desde la red | 21 s | 33 s | — |
 | Truncados · cobertura desconocida · no indexados | 2 · — · 0 | 2 · 107 · 0 | — |
-| Versión anterior por delante de la vigente | 2 de 5 | 1 de 5 (sin filtro de versiones) | — |
+| Versión anterior por delante de la vigente | 2 de 5 | 2 de 5 (sin filtro de versiones) | — |
 | Consultas sin respuesta con resultados | 1 de 4 | 4 de 4 | — |
 
 Lecturas:
