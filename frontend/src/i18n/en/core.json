@@ -294,7 +294,11 @@
       "chat_index_unavailable": "Search not ready",
       "conversation_not_found": "Conversation not found",
       "turn_not_found": "Query not found",
-      "chat_text_required": "Search text missing"
+      "chat_text_required": "Search text missing",
+      "chat_ai_disabled": "AI chat is not available",
+      "chat_turn_active": "An answer is already in progress",
+      "chat_ai_busy": "Too many AI answers at once",
+      "chat_document_not_found": "Document not found in the scope"
     },
     "http": {
       "400": "Invalid request",

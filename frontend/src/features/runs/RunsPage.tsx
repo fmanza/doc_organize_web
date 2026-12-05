@@ -37,6 +37,7 @@ const OPERATION_FILTER: Record<Operation, true> = {
   taxonomy_check: true,
   context_review_agent: true,
   context_audit: true,
+  chat_answer: true,
 };
 const OPERATIONS = Object.keys(OPERATION_FILTER) as Operation[];
 const RUN_SORT: readonly RunSort[] = [

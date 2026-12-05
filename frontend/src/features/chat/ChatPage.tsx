@@ -13,25 +13,33 @@ import {
   Title,
   VisuallyHidden,
 } from '@mantine/core';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { type TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams, useSearchParams } from 'react-router';
 
-import { isApiError } from '../../api/client';
+import { ApiError, isApiError, type Problem } from '../../api/client';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { formatDateTime } from '../../components/format';
+import { problemTitle } from '../../components/problem';
 import { useProject } from '../projects/useProjects';
+import { useCancelRun, useRunEvents } from '../runs/useRuns';
+import { aiState, aiStateLabel } from './aiExport';
+import { AiTurnResult } from './AiTurnResult';
 import { ConversationList } from './ConversationList';
 import { TurnComposer } from './TurnComposer';
 import { TurnResult } from './TurnResult';
 import {
   type ChatScope,
   DEFAULT_SCOPE,
+  isAiActive,
+  isAiOperation,
   newClientTurnId,
   type Turn,
   TURN_PAGE,
   type TurnCreate,
+  turnsKey,
   useConversation,
   useConversations,
   useCreateTurn,
@@ -53,28 +61,90 @@ function scopeSummary(t: TFunction, scope: Partial<ChatScope>) {
   ].join(' · ');
 }
 
+/** Nombre corto de un documento (la ruta sin carpetas). */
+function fileName(path: string | null | undefined): string {
+  return (path ?? '').split('/').pop() ?? '';
+}
+
 function TurnHeader({ turn }: { turn: Turn }) {
   const { t } = useTranslation();
   const request = turn.request as Partial<TurnCreate> & { scope?: Partial<ChatScope> };
   const what =
-    turn.operation === 'search'
+    turn.operation === 'search' || turn.operation === 'answer'
       ? `«${request.text ?? ''}»`
-      : turn.operation === 'count'
-        ? t(`chat.groupBy.${request.group_by ?? 'domain'}`)
-        : [t(`chat.listFilter.${request.list_filter ?? 'all'}`), request.list_value]
-            .filter(Boolean)
-            .join(': ');
+      : turn.operation === 'summarize'
+        ? fileName(request.output)
+        : turn.operation === 'compare'
+          ? (request.outputs ?? []).map(fileName).join(' ↔ ')
+          : turn.operation === 'count'
+            ? t(`chat.groupBy.${request.group_by ?? 'domain'}`)
+            : [t(`chat.listFilter.${request.list_filter ?? 'all'}`), request.list_value]
+                .filter(Boolean)
+                .join(': ');
   return (
     <Group justify="space-between" gap="xs" wrap="wrap">
       <Group gap="xs">
         <Badge variant="light">{t(`chat.operation.${turn.operation}`)}</Badge>
-        <Text fw={600}>{what}</Text>
+        <Text fw={600} style={{ wordBreak: 'break-word' }}>
+          {what}
+        </Text>
       </Group>
       <Text size="xs" c="dimmed">
         {scopeSummary(t, request.scope ?? {})} · {formatDateTime(turn.created_at)}
       </Text>
     </Group>
   );
+}
+
+/** Error al enviar un turno: los del modo IA con su explicación y la acción disponible (§10). */
+function TurnError({ error }: { error: unknown }) {
+  const { t } = useTranslation();
+  if (error instanceof ApiError) {
+    const { code } = error.problem;
+    const title = problemTitle(error.problem, t);
+    if (code === 'chat_ai_disabled') {
+      const reason = (error.problem as Problem & { reason?: string }).reason;
+      return (
+        <Alert color="orange" role="alert" title={title}>
+          {reason === 'not_classified'
+            ? t('chat.ai.reason.not_classified')
+            : reason === 'external_not_allowed'
+              ? t('chat.ai.reason.external_not_allowed')
+              : reason === 'local_only_folder'
+                ? t('chat.ai.reason.local_only_folder')
+                : t('chat.ai.reason.not_configured')}
+        </Alert>
+      );
+    }
+    if (code === 'chat_turn_active' || code === 'chat_ai_busy' || code === 'chat_document_not_found') {
+      return (
+        <Alert color="yellow" role="alert" title={title}>
+          {code === 'chat_turn_active'
+            ? t('chat.ai.errors.chat_turn_active')
+            : code === 'chat_ai_busy'
+              ? t('chat.ai.errors.chat_ai_busy')
+              : t('chat.ai.errors.chat_document_not_found')}
+        </Alert>
+      );
+    }
+  }
+  return <ErrorAlert error={error} />;
+}
+
+/** Cuerpo de un turno ya guardado a partir de su petición (para reintentar con un `client_turn_id` nuevo). */
+function retryBody(turn: Turn): Omit<TurnCreate, 'client_turn_id'> {
+  const request = turn.request as Partial<TurnCreate>;
+  return {
+    operation: turn.operation,
+    scope: request.scope ?? DEFAULT_SCOPE,
+    text: request.text || null,
+    output: request.output ?? null,
+    outputs: request.outputs ?? null,
+    search_mode: 'auto',
+    include_hidden: false,
+    group_by: 'domain',
+    list_filter: 'all',
+  };
 }
 
 function Conversation({ projectId, conversationId }: { projectId: number; conversationId: number }) {
@@ -92,6 +162,14 @@ function Conversation({ projectId, conversationId }: { projectId: number; conver
   // Turno enviado sin respuesta: un reintento con el mismo cuerpo reutiliza su id (el servidor no lo repite).
   const [pending, setPending] = useState<{ id: string; body: string } | null>(null);
   const [done, setDone] = useState(false);
+  const queryClient = useQueryClient();
+  // Turno con IA en curso (como mucho uno por conversación): su progreso llega por el SSE de su run.
+  const activeAi = turns.data?.items.find(isAiActive);
+  const { progress } = useRunEvents(activeAi?.run_id ?? '', Boolean(activeAi?.run_id), true);
+  const cancel = useCancelRun();
+  // Turno con IA cuyos cambios de estado se anuncian: el último enviado o el que está en curso al abrir.
+  const [watchedId, setWatchedId] = useState<number | null>(null);
+  const watched = turns.data?.items.find((item) => item.id === (watchedId ?? activeAi?.id));
 
   if (conversation.isError) {
     return isApiError(conversation.error, 404) ? (
@@ -106,25 +184,52 @@ function Conversation({ projectId, conversationId }: { projectId: number; conver
     ? t('chat.status.running')
     : create.isError
       ? t('chat.status.error')
-      : done
-        ? t('chat.status.done')
-        : '';
+      : watched
+        ? t('chat.ai.announce', {
+            state: aiStateLabel(
+              t,
+              aiState(watched, watched.id === activeAi?.id ? (progress?.phase ?? null) : null),
+            ),
+          })
+        : done
+          ? t('chat.status.done')
+          : '';
 
-  const submit = (body: Omit<TurnCreate, 'client_turn_id'>) => {
-    const key = JSON.stringify(body);
-    const clientTurnId = pending?.body === key ? pending.id : newClientTurnId();
-    setPending({ id: clientTurnId, body: key });
+  const send = (body: Omit<TurnCreate, 'client_turn_id'>, clientTurnId: string) => {
     setDone(false);
     create.mutate(
       { ...body, client_turn_id: clientTurnId },
       {
-        onSuccess: () => {
+        onSuccess: (created) => {
           setPending(null);
-          setDone(true);
+          if (isAiOperation(created.operation)) {
+            setWatchedId(created.id);
+          } else {
+            setWatchedId(null);
+            setDone(true);
+          }
           setPage(Math.max(1, Math.ceil((total + 1) / TURN_PAGE)));
         },
       },
     );
+  };
+  const submit = (body: Omit<TurnCreate, 'client_turn_id'>) => {
+    const key = JSON.stringify(body);
+    const clientTurnId = pending?.body === key ? pending.id : newClientTurnId();
+    setPending({ id: clientTurnId, body: key });
+    send(body, clientTurnId);
+  };
+  // Reintentar es otra petición: siempre con un id nuevo.
+  const retry = (turn: Turn) => {
+    setPending(null);
+    send(retryBody(turn), newClientTurnId());
+  };
+  const stop = (turn: Turn) => {
+    if (!turn.run_id) return;
+    setWatchedId(turn.id);
+    cancel.mutate(turn.run_id, {
+      onSettled: () => void queryClient.invalidateQueries({ queryKey: turnsKey(projectId, conversationId) }),
+    });
   };
 
   return (
@@ -151,6 +256,7 @@ function Conversation({ projectId, conversationId }: { projectId: number; conver
           key={turn.id}
           component="article"
           aria-label={t('chat.turn.label', { seq: turn.seq })}
+          aria-busy={isAiActive(turn) || undefined}
         >
           <Stack gap="xs">
             {turn.scope_changed && (
@@ -159,7 +265,19 @@ function Conversation({ projectId, conversationId }: { projectId: number; conver
               </Badge>
             )}
             <TurnHeader turn={turn} />
-            <TurnResult projectId={projectId} conversationId={conversationId} turn={turn} />
+            {turn.mode === 'ai' ? (
+              <AiTurnResult
+                projectId={projectId}
+                turn={turn}
+                progress={turn.id === activeAi?.id ? progress : null}
+                stopping={cancel.isPending && cancel.variables === turn.run_id}
+                onStop={stop}
+                onRetry={retry}
+                retrying={create.isPending}
+              />
+            ) : (
+              <TurnResult projectId={projectId} conversationId={conversationId} turn={turn} />
+            )}
           </Stack>
         </Card>
       ))}
@@ -171,9 +289,11 @@ function Conversation({ projectId, conversationId }: { projectId: number; conver
           </Group>
         </Card>
       )}
-      {create.isError && <ErrorAlert error={create.error} />}
+      {create.isError && <TurnError error={create.error} />}
+      {cancel.isError && <ErrorAlert error={cancel.error} />}
       <Card withBorder>
         <TurnComposer
+          projectId={projectId}
           options={options.data}
           scope={scope}
           onScopeChange={setScope}
@@ -181,16 +301,13 @@ function Conversation({ projectId, conversationId }: { projectId: number; conver
           onSubmit={submit}
         />
       </Card>
-      <Text size="xs" c="dimmed">
-        {t('chat.noAi')}
-      </Text>
     </Stack>
   );
 }
 
 /**
- * Chat documental, modo «Buscar sin IA» (fase 12): conversaciones privadas con búsquedas, recuentos y listados sobre
- * el contexto organizado del proyecto. No invoca ningún modelo.
+ * Chat documental: conversaciones privadas con búsquedas, recuentos y listados sobre el contexto organizado del
+ * proyecto (modo «Buscar sin IA», fase 12) y respuestas con IA citadas (fase 13), que se encolan como runs.
  */
 export function ChatPage() {
   const { t } = useTranslation();

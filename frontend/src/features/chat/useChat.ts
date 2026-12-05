@@ -13,11 +13,30 @@ export type ListItem = components['schemas']['ListItemOut'];
 export type Operation = TurnCreate['operation'];
 export type SearchMode = TurnCreate['search_mode'];
 export type GroupBy = TurnCreate['group_by'];
+export type AiTurn = components['schemas']['AiTurnOut'];
+export type AiClaim = components['schemas']['AiClaimOut'];
+export type ChatAi = components['schemas']['ChatAiOut'];
+export type AiOperation = Extract<Operation, 'answer' | 'summarize' | 'compare'>;
+export type SearchOperation = Exclude<Operation, AiOperation>;
 export type ListFilter = TurnCreate['list_filter'];
 
 export const CONVERSATION_PAGE = 20;
 export const TURN_PAGE = 50;
 export const LIST_PAGE = 50;
+/** Respaldo del SSE: cada cuánto se vuelve a pedir el historial mientras una respuesta con IA está en curso. */
+export const AI_POLL_MS = 5_000;
+/** Longitud máxima de una pregunta con IA (`TurnCreate.text`). */
+export const QUESTION_MAX = 2000;
+export const AI_OPERATIONS: readonly AiOperation[] = ['answer', 'summarize', 'compare'];
+
+export function isAiOperation(operation: Operation): operation is AiOperation {
+  return (AI_OPERATIONS as readonly Operation[]).includes(operation);
+}
+
+/** Turno con IA aún sin respuesta final (sigue a su run). */
+export function isAiActive(turn: Pick<Turn, 'mode' | 'state'>): boolean {
+  return turn.mode === 'ai' && (turn.state === 'queued' || turn.state === 'running');
+}
 
 /** Ámbito inicial (§5): el contexto organizado y las versiones vigentes; «todos los convertidos» es explícito. */
 export const DEFAULT_SCOPE: ChatScope = {
@@ -71,7 +90,7 @@ export interface ListResult {
 }
 
 const conversationsKey = (projectId: number) => ['projects', projectId, 'conversations'] as const;
-const turnsKey = (projectId: number, conversationId: number) =>
+export const turnsKey = (projectId: number, conversationId: number) =>
   [...conversationsKey(projectId), conversationId, 'turns'] as const;
 
 /** Conversaciones propias del usuario en el proyecto (privadas: ni el propietario del proyecto ve las de otros). */
@@ -161,10 +180,15 @@ export function useTurns(projectId: number, conversationId: number | null, page:
         }),
       ),
     placeholderData: keepPreviousData,
+    // El SSE del run refresca el historial al terminar; esto es el respaldo si la conexión no llega.
+    refetchInterval: (query) => (query.state.data?.items.some(isAiActive) ? AI_POLL_MS : false),
   });
 }
 
-/** Ejecuta un turno sin IA (buscar, contar o listar). Repetir el mismo `client_turn_id` no repite el turno. */
+/**
+ * Ejecuta un turno. Sin IA (buscar, contar o listar) responde con el resultado; con IA (responder, resumir o comparar)
+ * responde 202 con el turno en cola y su `run_id`. Repetir el mismo `client_turn_id` no repite el turno.
+ */
 export function useCreateTurn(projectId: number, conversationId: number) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -211,6 +235,27 @@ export function useScopeOptions(projectId: number) {
           params: { path: { project_id: projectId } },
         }),
       ),
+  });
+}
+
+/**
+ * Documentos convertidos del proyecto para elegir qué resumir o comparar (búsqueda por ruta en el servidor, una página
+ * corta: nunca la colección entera).
+ */
+export function useDocumentChoices(projectId: number, search: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['projects', projectId, 'documents', 'chat-choices', search],
+    enabled,
+    queryFn: async () =>
+      unwrap(
+        await api.GET('/api/v1/projects/{project_id}/documents', {
+          params: {
+            path: { project_id: projectId },
+            query: { search: search || null, conversion_status: 'success', limit: 20, offset: 0 },
+          },
+        }),
+      ),
+    placeholderData: keepPreviousData,
   });
 }
 
