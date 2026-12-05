@@ -342,3 +342,178 @@ def passage_hashes(project_state: Path, outputs: list[str]) -> dict[str, dict[st
             for output, passage, digest in rows:
                 found[output][passage] = digest
     return {output: passages for output, passages in found.items() if passages}
+
+
+# --- recuperación para la IA (fase 13) -------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class RetrievedPassage:
+    """Pasaje con su **texto completo** (no solo el fragmento) y su localizador, para enviarlo al modelo (§9)."""
+
+    output: str
+    title: str
+    folder: str
+    source: str | None
+    context_key: str | None
+    passage_id: str
+    ordinal: int
+    kind: str
+    section: str
+    page_numbers: list[int]
+    text: str
+    content_hash: str
+    score: float
+
+
+@dataclass(frozen=True)
+class RetrievalResult:
+    """Pasajes recuperados (los más relevantes primero) con el resumen del ámbito."""
+
+    passages: list[RetrievedPassage]
+    status: IndexStatus
+    generation: str | None
+    summary: ScopeSummary | None
+
+
+_PASSAGE_COLUMNS: Final = (
+    "d.output, d.title, d.folder, d.source, d.context_key, r.passage_id, r.ordinal, r.kind, r.section, r.pages, "
+    "r.body, r.content_hash"
+)
+
+
+def _retrieved(row: tuple[object, ...], score: float) -> RetrievedPassage:
+    return RetrievedPassage(
+        output=str(row[0]),
+        title=str(row[1]),
+        folder=str(row[2]),
+        source=row[3] if isinstance(row[3], str) else None,
+        context_key=row[4] if isinstance(row[4], str) else None,
+        passage_id=str(row[5]),
+        ordinal=int(row[6]),  # type: ignore[call-overload]
+        kind=str(row[7]),
+        section=str(row[8]),
+        page_numbers=list(json.loads(str(row[9]))),
+        text=str(row[10]),
+        content_hash=str(row[11]),
+        score=score,
+    )
+
+
+def retrieve_passages(
+    project_state: Path,
+    text: str,
+    *,
+    visible: VisibleFn | None,
+    limit: int,
+    per_document: int = 3,
+    include_hidden: bool = False,
+    expected_keys: set[str] | None = None,
+) -> RetrievalResult:
+    """Los ``limit`` pasajes más relevantes para ``text`` con su texto completo, como mucho ``per_document`` de cada
+    documento. Mismo BM25, misma compilación de la consulta y misma visibilidad (dentro de la consulta) que
+    ``search_passages``; ``index`` y ``repeated`` no salen salvo ``include_hidden``.
+
+    Raises:
+        SearchTooBroadError: la consulta pasa de ``QUERY_SECONDS``.
+    """
+    status, path = _status(project_state)
+    if path is None:
+        return RetrievalResult([], status, None, None)
+    compiled = compile_query(text, "auto")
+    updating = is_building(project_state)
+    deadline = time.monotonic() + QUERY_SECONDS
+    with closing(_open(path, visible)) as conn:
+        generation, _ = _meta(conn)
+        summary = scope_summary(conn, visible=visible, updating=updating, expected_keys=expected_keys)
+        if compiled.match is None and not compiled.codes:
+            return RetrievalResult([], status, generation, summary)
+        conn.set_progress_handler(lambda: int(time.monotonic() > deadline), 10_000)
+        hidden = "" if include_hidden else f"AND r.kind NOT IN ({', '.join(repr(k) for k in sorted(HIDDEN_KINDS))})"
+        selects: list[str] = []
+        params: list[object] = []
+        if compiled.match is not None:
+            selects.append(
+                "SELECT r.doc_id AS doc_id, r.rowid AS rid, bm25(passages, ?, ?, ?) AS score "  # noqa: S608 - fijo
+                f"FROM passages JOIN passage_rows r ON r.rowid = passages.rowid WHERE passages MATCH ? {hidden}"
+            )
+            params += [*WEIGHTS, compiled.match]
+        for code in compiled.codes:
+            selects.append(
+                "SELECT r.doc_id AS doc_id, r.rowid AS rid, -1000000.0 AS score FROM titles t "  # noqa: S608 - fijo
+                "JOIN passage_rows r ON r.doc_id = t.doc_id WHERE t.text LIKE ? ESCAPE '\\' " + hidden
+            )
+            key = code_key(code)
+            params.append("% " + key.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + " %")
+        query = (
+            f"WITH hits AS MATERIALIZED ({' UNION ALL '.join(selects)}), "  # noqa: S608 - fragmentos fijos
+            "best AS (SELECT doc_id, rid, min(score) AS score FROM hits GROUP BY doc_id, rid), "
+            "ranked AS (SELECT doc_id, rid, score, row_number() OVER (PARTITION BY doc_id ORDER BY score) AS rn "
+            "FROM best) "
+            f"SELECT {_PASSAGE_COLUMNS}, k.score FROM ranked k JOIN documents d ON d.doc_id = k.doc_id "
+            "JOIN passage_rows r ON r.rowid = k.rid WHERE k.rn <= ? AND d.reason IS NULL "
+            "AND dow_visible(d.output, d.source, d.context_key) ORDER BY k.score, d.output, r.ordinal LIMIT ?"
+        )
+        try:
+            rows = conn.execute(query, [*params, per_document, limit]).fetchall()
+        except sqlite3.OperationalError as exc:
+            if "interrupted" in str(exc):
+                raise SearchTooBroadError("Concreta más la pregunta: añade palabras menos comunes.") from None
+            raise
+    return RetrievalResult([_retrieved(row[:12], float(row[12])) for row in rows], status, generation, summary)
+
+
+@dataclass(frozen=True)
+class DocumentPassages:
+    """Pasajes de un documento en orden (resumir y comparar versiones), con la generación del índice."""
+
+    output: str
+    title: str
+    source: str | None
+    context_key: str | None
+    passages: list[RetrievedPassage]
+    generation: str | None
+    truncated: bool
+    coverage: str
+
+
+def passage_text(
+    project_state: Path,
+    output: str,
+    passage_ids: list[str] | None = None,
+    *,
+    include_hidden: bool = False,
+) -> DocumentPassages | None:
+    """Pasajes de la salida ``output`` en la generación publicada, en orden, con su texto completo (todos o solo los de
+    ``passage_ids``). ``None`` si no hay índice o la salida no está indexada. **No comprueba la visibilidad**: quien
+    llama lo hace antes con la función del ámbito."""
+    path = current_generation(project_state)
+    if path is None:
+        return None
+    with closing(_open(path, None)) as conn:
+        generation, _ = _meta(conn)
+        doc = conn.execute(
+            "SELECT doc_id, title, source, context_key, truncated, coverage FROM documents "
+            "WHERE output = ? AND reason IS NULL",
+            (output,),
+        ).fetchone()
+        if doc is None:
+            return None
+        hidden = "" if include_hidden else f"AND r.kind NOT IN ({', '.join(repr(k) for k in sorted(HIDDEN_KINDS))})"
+        rows = conn.execute(
+            f"SELECT {_PASSAGE_COLUMNS} FROM passage_rows r JOIN documents d ON d.doc_id = r.doc_id "  # noqa: S608
+            f"WHERE r.doc_id = ? {hidden} ORDER BY r.ordinal",
+            (doc[0],),
+        ).fetchall()
+    wanted = set(passage_ids) if passage_ids is not None else None
+    passages = [_retrieved(row, 0.0) for row in rows if wanted is None or row[5] in wanted]
+    return DocumentPassages(
+        output=output,
+        title=str(doc[1]),
+        source=doc[2],
+        context_key=doc[3],
+        passages=passages,
+        generation=generation,
+        truncated=bool(doc[4]),
+        coverage=str(doc[5]),
+    )
