@@ -5,7 +5,9 @@ import { type AiFamily, type AiField, useUpdateAiFamily } from './useAi';
 /** Valores del formulario de una familia, lo que cambia respecto a lo guardado, guardar y borrar. */
 export function useFamilyForm(family: AiFamily, encryption: boolean) {
   const update = useUpdateAiFamily();
-  const initial = (field: AiField) => (field.secret || field.source !== 'db' ? '' : (field.value ?? ''));
+  // Un destino caducado (otro modelo, URL o clave) ya no vale: el formulario lo muestra sin clasificar hasta guardarlo.
+  const initial = (field: AiField) =>
+    field.secret || field.source !== 'db' || field.stale ? '' : (field.value ?? '');
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(family.fields.map((field) => [field.name, initial(field)])),
   );

@@ -45,6 +45,7 @@ function DestinationInput({ field, form }: { field: AiField; form: FamilyForm })
     <NativeSelect
       label={t('ai.settings.destination.label')}
       description={t('ai.settings.destination.help')}
+      error={field.stale ? t('ai.settings.destination.staleHelp') : undefined}
       value={form.values[field.name] ?? ''}
       onChange={(event) => form.setValue(field.name, event.currentTarget.value)}
       data={[

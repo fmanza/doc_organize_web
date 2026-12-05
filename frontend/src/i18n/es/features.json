@@ -1888,7 +1888,9 @@
         "help": "Local: el servicio corre en la propia red. Externo: los datos salen de la organización.",
         "local": "Local",
         "external": "Externo",
-        "unclassified": "Sin clasificar"
+        "unclassified": "Sin clasificar",
+        "stale": "Sin clasificar (revisar)",
+        "staleHelp": "Revisar destino: se clasificó con otro modelo, otra URL u otra clave y ya no vale. Elígelo de nuevo y guárdalo."
       }
     },
     "families": {
@@ -2474,7 +2476,11 @@
         "unknown_coverage": "en algunos documentos no se sabe si la conversión recogió todas las páginas",
         "updating": "la búsqueda se está actualizando",
         "excluded": "hay documentos excluidos del proyecto",
-        "superseded_hidden": "las versiones sustituidas quedan fuera"
+        "superseded_hidden": "las versiones sustituidas quedan fuera",
+        "passages_not_sent": "no se enviaron todos los pasajes del documento",
+        "summary_budget": "el presupuesto de llamadas no alcanzó para todo el documento",
+        "context_budget": "algunos pasajes no cupieron en el contexto del modelo",
+        "local_only_removed": "no se enviaron los pasajes de carpetas «sin IA externa»"
       },
       "sections": "Secciones resumidas: {{summarized}} de {{total}}.",
       "groups_one": "Resumido en {{count}} parte.",
@@ -2506,7 +2512,8 @@
       "errors": {
         "chat_turn_active": "Ya hay una respuesta en curso en esta conversación: espera a que termine o detenla.",
         "chat_ai_busy": "Tienes demasiadas respuestas con IA en curso: espera a que termine alguna.",
-        "chat_document_not_found": "Ese documento no está en el ámbito o aún no se puede consultar: revisa el ámbito o elige otro."
+        "chat_document_not_found": "Ese documento no está en el ámbito o aún no se puede consultar: revisa el ámbito o elige otro.",
+        "chat_turn_conflict": "Esta consulta coincide con otra ya enviada en el otro modo. Vuelve a enviarla: saldrá como una consulta nueva."
       },
       "errorCode": {
         "chat_model_incompatible": "El modelo configurado no admite un contexto tan grande y la respuesta se descartó. Un administrador puede elegir otro modelo o reducir los tokens de contexto.",
@@ -2515,7 +2522,8 @@
         "ai_connection": "No se ha podido conectar con el servicio de IA. Inténtalo más tarde.",
         "ai_error": "El servicio de IA no ha podido responder. Inténtalo más tarde."
       },
-      "fileName": "respuesta-ia-{{id}}"
+      "fileName": "respuesta-ia-{{id}}",
+      "passages": "Pasajes enviados: {{sent}} de {{total}}."
     }
   }
 }

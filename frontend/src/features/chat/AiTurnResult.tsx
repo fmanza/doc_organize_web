@@ -250,6 +250,14 @@ function AnswerBody({ projectId, turn, ai }: { projectId: number; turn: Turn; ai
           {ai.groups ? ` ${t('chat.ai.groups', { count: ai.groups })}` : ''}
         </Text>
       )}
+      {ai.passages && (
+        <Text size="sm">
+          {t('chat.ai.passages', {
+            sent: formatCount(ai.passages.sent),
+            total: formatCount(ai.passages.total),
+          })}
+        </Text>
+      )}
       <DiffView ai={ai} />
       {warnings.length > 0 && (
         <Alert role="note" color="yellow" title={t('chat.ai.warningsTitle')}>

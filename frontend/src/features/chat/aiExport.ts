@@ -171,6 +171,9 @@ export function aiTurnMarkdown(turn: Turn, t: TFunction): string {
   }
   lines.push(`## ${t('chat.ai.export.answer')}`, '');
   if (ai.status) lines.push(`${t(`chat.ai.status.${ai.status}`)}.`, '');
+  if (ai.passages) {
+    lines.push(t('chat.ai.passages', { sent: ai.passages.sent, total: ai.passages.total }), '');
+  }
   for (const claim of ai.claims ?? []) {
     const refs = claim.citations.map((citation) => `[${citation.source_id}]`).join(' ');
     const marks = claimMarks(claim, t).map((mark) => ` _(${mark})_`);
@@ -239,6 +242,7 @@ export function aiTurnJson(turn: Turn, t: TFunction): string {
       usage: ai.usage ?? null,
       validation: ai.validation ?? null,
       sections: ai.sections ?? null,
+      passages: ai.passages ?? null,
       diff: ai.diff ?? null,
       sources: turn.sources.map((source) => ({
         source_id: sourceLabel(source),

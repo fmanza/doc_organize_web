@@ -27,8 +27,15 @@ import {
 import { type AiFamily, type AiField, type AiTask, type AiTestResult, useTestAiFamily } from './useAi';
 import { useFamilyForm } from './useFamilyForm';
 
-function DestinationBadge({ value }: { value: string | null }) {
+function DestinationBadge({ value, stale }: { value: string | null; stale: boolean }) {
   const { t } = useTranslation();
+  if (stale && !value) {
+    return (
+      <Badge variant="filled" autoContrast color="orange.3">
+        {t('ai.settings.destination.stale')}
+      </Badge>
+    );
+  }
   if (value === null) {
     return (
       <Text size="sm" c="dimmed">
@@ -97,8 +104,9 @@ export function ModelsPanel({
     return (form.values[field.name] ?? '').trim() || field.value || t('ai.settings.table.generalBudget');
   };
   /** Destino escrito o guardado (ADR-020); `null` si la tarea no tiene el campo. */
+  const destinationField = (task: AiTask) => byTask.get(task)?.find(isDestinationField);
   const destinationOf = (task: AiTask): string | null => {
-    const field = byTask.get(task)?.find(isDestinationField);
+    const field = destinationField(task);
     return field ? (form.values[field.name] ?? '') : null;
   };
   const hasDestinations = tasks.some((task) => destinationOf(task) !== null);
@@ -239,7 +247,10 @@ export function ModelsPanel({
                     <Table.Td>{budgetOf(task)}</Table.Td>
                     {hasDestinations && (
                       <Table.Td>
-                        <DestinationBadge value={destinationOf(task)} />
+                        <DestinationBadge
+                          value={destinationOf(task)}
+                          stale={destinationField(task)?.stale === true}
+                        />
                       </Table.Td>
                     )}
                     <Table.Td>

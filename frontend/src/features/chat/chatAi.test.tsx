@@ -522,6 +522,7 @@ describe('ChatPage: responder con IA (fase 13)', () => {
     [409, 'chat_turn_active', undefined, /Ya hay una respuesta en curso en esta conversación/],
     [429, 'chat_ai_busy', undefined, /Tienes demasiadas respuestas con IA en curso/],
     [403, 'chat_ai_disabled', 'local_only_folder', /carpeta «sin IA externa»/],
+    [409, 'chat_turn_conflict', undefined, /coincide con otra ya enviada en el otro modo/],
   ])('explica el error %i %s al enviar', async (status, code, reason, message) => {
     stubApi(
       routes({
@@ -569,7 +570,9 @@ describe('ChatPage: responder con IA (fase 13)', () => {
                 ai: {
                   ...ANSWER,
                   status: 'complete',
-                  warnings: [],
+                  warnings: ['coverage:passages_not_sent', 'summary_budget', 'context_budget'],
+                  budget_dropped: 2,
+                  passages: { sent: 3, total: 5 },
                   validation: { removed: 1, downgraded: 0, retried: false },
                   other_version_removed: 1,
                   claims: [
@@ -611,6 +614,16 @@ describe('ChatPage: responder con IA (fase 13)', () => {
     expect(
       within(compare).getByText(/1 afirmación se retiró por apoyarse solo en la otra versión/),
     ).toBeInTheDocument();
+    expect(within(compare).getByText('Pasajes enviados: 3 de 5.')).toBeInTheDocument();
+    expect(
+      within(compare).getByText('Cobertura parcial: no se enviaron todos los pasajes del documento.'),
+    ).toBeInTheDocument();
+    expect(
+      within(compare).getByText('El presupuesto de llamadas no alcanzó para todo el documento.'),
+    ).toBeInTheDocument();
+    expect(
+      within(compare).getByText('2 pasajes relevantes no cupieron en el contexto del modelo.'),
+    ).toBeInTheDocument();
     const b1 = within(compare).getByRole('link', { name: 'B1: abrir «Contrato de servicio» en la cita' });
     expect(new URL(b1.getAttribute('href') ?? '', 'http://x').searchParams.get('path')).toBe('2024/b.md');
 
@@ -632,5 +645,47 @@ describe('ChatPage: responder con IA (fase 13)', () => {
       output: '2024/contrato.md',
       text: null,
     });
+  });
+
+  it('un 422 al comparar dice que hacen falta dos documentos distintos', async () => {
+    stubApi(
+      routes({
+        [`GET ${BASE}/documents`]: {
+          body: {
+            items: [
+              { folder: '2024', path: 'contrato.pdf', output_path: '2024/contrato.md' },
+              { folder: '2024', path: 'contrato_v2.pdf', output_path: '2024/contrato_v2.md' },
+            ],
+            total: 2,
+          },
+        },
+        [`POST ${BASE}/conversations/3/turns`]: {
+          status: 422,
+          body: { title: 'Datos de entrada no válidos', status: 422 },
+        },
+      }),
+    );
+    const user = userEvent.setup();
+
+    renderRoute('/projects/7/chat?c=3');
+
+    await user.click(await screen.findByRole('radio', { name: 'Responder con IA' }));
+    await user.click(screen.getByRole('radio', { name: 'Comparar dos versiones' }));
+    for (const [name, option] of [
+      [/^Versión A/, '2024/contrato.pdf'],
+      [/^Versión B/, '2024/contrato_v2.pdf'],
+    ] as const) {
+      const box = screen.getByRole('combobox', { name });
+      await user.click(box);
+      const listbox = await waitFor(() => {
+        const element = document.getElementById(box.getAttribute('aria-controls') ?? '');
+        expect(element).not.toBeNull();
+        return element as HTMLElement;
+      });
+      await user.click(await within(listbox).findByRole('option', { name: option, hidden: true }));
+    }
+    await user.click(screen.getByRole('button', { name: 'Comparar dos versiones' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Elige dos documentos distintos.');
   });
 });

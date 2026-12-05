@@ -298,7 +298,8 @@
       "chat_ai_disabled": "El chat con IA no está disponible",
       "chat_turn_active": "Ya hay una respuesta en curso",
       "chat_ai_busy": "Demasiadas respuestas con IA a la vez",
-      "chat_document_not_found": "Documento no encontrado en el ámbito"
+      "chat_document_not_found": "Documento no encontrado en el ámbito",
+      "chat_turn_conflict": "Ese identificador de turno ya se usó"
     },
     "http": {
       "400": "Petición no válida",

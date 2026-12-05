@@ -691,4 +691,41 @@ describe('Fase 13: destino del modelo (ADR-020)', () => {
     const [request] = callsTo(fetchMock, 'PUT', '/api/v1/admin/ai-settings/litellm');
     expect(await request?.json()).toEqual({ fields: { destination_classify: '' } });
   });
+
+  it('un destino caducado (otro modelo, URL o clave) pide revisarlo y volver a guardarlo', async () => {
+    const stale = family(
+      'litellm',
+      ['base_url', 'virtual_key', 'model_answer', 'destination_answer'],
+      {
+        base_url: { source: 'db', value: 'https://litellm.example.internal' },
+        virtual_key: { source: 'db', hint: '…ab12' },
+        model_answer: { task: 'answer' },
+        destination_answer: { task: 'answer', env_var: null, source: 'db', value: 'external', stale: true },
+      },
+      true,
+    );
+    const fetchMock = stubApi({
+      ...session(ADMIN),
+      'GET /api/v1/admin/ai-settings': { body: { ...SETTINGS, families: [stale] } },
+      'PUT /api/v1/admin/ai-settings/litellm': { body: stale },
+    });
+    const user = userEvent.setup();
+
+    renderRoute('/admin/ai/settings');
+    const table = await screen.findByRole('region', { name: 'Modelos por funcionalidad' });
+    expect(within(table).getByText('Sin clasificar (revisar)')).toBeInTheDocument();
+    await user.click(within(table).getByRole('button', { name: 'Editar Responder (chat)' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Responder (chat)' });
+    const destination = within(drawer).getByRole('combobox', { name: /Destino del modelo/ });
+    expect(destination).toHaveValue('');
+    expect(within(drawer).getByText(/Revisar destino: se clasificó con otro modelo/)).toBeInTheDocument();
+    await user.selectOptions(destination, 'external');
+    await user.click(within(drawer).getByRole('button', { name: 'Guardar Responder (chat)' }));
+
+    await waitFor(() =>
+      expect(callsTo(fetchMock, 'PUT', '/api/v1/admin/ai-settings/litellm')).toHaveLength(1),
+    );
+    const [request] = callsTo(fetchMock, 'PUT', '/api/v1/admin/ai-settings/litellm');
+    expect(await request?.json()).toEqual({ fields: { destination_answer: 'external' } });
+  });
 });

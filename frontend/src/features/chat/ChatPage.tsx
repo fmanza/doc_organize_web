@@ -97,11 +97,25 @@ function TurnHeader({ turn }: { turn: Turn }) {
 }
 
 /** Error al enviar un turno: los del modo IA con su explicación y la acción disponible (§10). */
-function TurnError({ error }: { error: unknown }) {
+function TurnError({ error, operation }: { error: unknown; operation: TurnCreate['operation'] | undefined }) {
   const { t } = useTranslation();
   if (error instanceof ApiError) {
     const { code } = error.problem;
     const title = problemTitle(error.problem, t);
+    if (code === 'chat_turn_conflict') {
+      return (
+        <Alert color="yellow" role="alert" title={title}>
+          {t('chat.ai.errors.chat_turn_conflict')}
+        </Alert>
+      );
+    }
+    if (error.status === 422 && operation === 'compare') {
+      return (
+        <Alert color="yellow" role="alert" title={title}>
+          {t('chat.composer.sameDocument')}
+        </Alert>
+      );
+    }
     if (code === 'chat_ai_disabled') {
       const reason = (error.problem as Problem & { reason?: string }).reason;
       return (
@@ -252,6 +266,10 @@ function Conversation({ projectId, conversationId }: { projectId: number; conver
     create.mutate(
       { ...body, client_turn_id: clientTurnId },
       {
+        onError: (error) => {
+          // El id ya era de un turno del otro modo: el siguiente envío lleva uno nuevo.
+          if (isApiError(error, 409) && error.problem.code === 'chat_turn_conflict') setPending(null);
+        },
         onSuccess: (created) => {
           setPending(null);
           if (isAiOperation(created.operation)) {
@@ -350,7 +368,7 @@ function Conversation({ projectId, conversationId }: { projectId: number; conver
           </Group>
         </Card>
       )}
-      {create.isError && <TurnError error={create.error} />}
+      {create.isError && <TurnError error={create.error} operation={create.variables?.operation} />}
       {cancel.isError && <ErrorAlert error={cancel.error} />}
       <Card withBorder>
         <TurnComposer

@@ -1888,7 +1888,9 @@
         "help": "Local: the service runs on your own network. External: data leaves the organisation.",
         "local": "Local",
         "external": "External",
-        "unclassified": "Unclassified"
+        "unclassified": "Unclassified",
+        "stale": "Unclassified (review)",
+        "staleHelp": "Review destination: it was classified with another model, URL or key and no longer applies. Choose it again and save it."
       }
     },
     "families": {
@@ -2474,7 +2476,11 @@
         "unknown_coverage": "for some documents it is unknown whether the conversion captured every page",
         "updating": "the search is being updated",
         "excluded": "some documents are excluded from the project",
-        "superseded_hidden": "superseded versions are left out"
+        "superseded_hidden": "superseded versions are left out",
+        "passages_not_sent": "not every passage of the document was sent",
+        "summary_budget": "the call budget was not enough for the whole document",
+        "context_budget": "some passages did not fit in the model's context",
+        "local_only_removed": "passages from “no external AI” folders were not sent"
       },
       "sections": "Sections summarised: {{summarized}} of {{total}}.",
       "groups_one": "Summarised in {{count}} part.",
@@ -2506,7 +2512,8 @@
       "errors": {
         "chat_turn_active": "There is already an answer in progress in this conversation: wait for it to finish or stop it.",
         "chat_ai_busy": "You have too many AI answers in progress: wait for one to finish.",
-        "chat_document_not_found": "That document is not in the scope or cannot be queried yet: check the scope or choose another one."
+        "chat_document_not_found": "That document is not in the scope or cannot be queried yet: check the scope or choose another one.",
+        "chat_turn_conflict": "This query matches one already sent in the other mode. Send it again: it will go as a new query."
       },
       "errorCode": {
         "chat_model_incompatible": "The configured model does not accept such a large context and the answer was discarded. An administrator can choose another model or reduce the context tokens.",
@@ -2515,7 +2522,8 @@
         "ai_connection": "Could not connect to the AI service. Try again later.",
         "ai_error": "The AI service could not answer. Try again later."
       },
-      "fileName": "ai-answer-{{id}}"
+      "fileName": "ai-answer-{{id}}",
+      "passages": "Passages sent: {{sent}} of {{total}}."
     }
   }
 }
