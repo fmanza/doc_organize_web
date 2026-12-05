@@ -4,8 +4,8 @@ Contrato: **no se parchea doc_organize desde la web**; cada hueco tiene un rodeo
 `backend/app/integrations/doc_organize/` hasta que la librería lo resuelva (tareas `L-*` de `TAREAS_DOC_ORGANIZE.md`).
 
 **Estado (2026-12-05)**: `develop` consume **doc_organize 2.16.0**, la última release publicada (la web 3.9.0 salió con
-2.15.2). Quedan abiertos **G47 y G49** y los **G53–G62 y G66–G68 del chat documental** (fases 11 y 12, [ADR-019](../adr/ADR-019-chat-documental.md);
-G63–G65 se resolvieron en 2.16.0; ninguno bloquea la fase 12, que usa los rodeos de G53–G57, G59, G62, G67 y G68); G50 se descartó tras medirlo. La 3.0 retira los últimos rodeos de huecos ya resueltos
+2.15.2). Quedan abiertos **G47 y G49** y los **G53–G62 y G66–G69 del chat documental** (fases 11 y 12, [ADR-019](../adr/ADR-019-chat-documental.md);
+G63–G65 se resolvieron en 2.16.0; ninguno bloquea la fase 12, que usa los rodeos de G53–G57, G59, G62 y G67–G69); G50 se descartó tras medirlo. La 3.0 retira los últimos rodeos de huecos ya resueltos
 (G23 y G30). El historial de versiones fijadas desde la 0.9.3 está en la columna «Resuelto en» de la tabla
 «Resueltos» y en el `CHANGELOG.md`.
 
@@ -16,7 +16,7 @@ G63–G65 se resolvieron en 2.16.0; ninguno bloquea la fase 12, que usa los rode
 
 ### Chat documental (fases 11 y 12, 2026-12-04)
 
-Pedidos en la fase 11 (G67 y G68, en la fase 12) ([PROMPT_CHAT_DOCUMENTAL.md](PROMPT_CHAT_DOCUMENTAL.md) §2.4, medidos en §2.5–§2.6). Toda
+Pedidos en la fase 11 (G67 y G68 en la fase 12; G69 tras la 3.9.0) ([PROMPT_CHAT_DOCUMENTAL.md](PROMPT_CHAT_DOCUMENTAL.md) §2.4, medidos en §2.5–§2.6). Toda
 ampliación del formato de conversión es **aditiva**: reglas, clasificación y sitio siguen funcionando con JSON nuevos y
 antiguos. «Fase» es la del chat que lo necesita.
 
@@ -35,6 +35,7 @@ antiguos. «Fase» es la del chat que lo necesita.
 | G66 | `LlmClient` sin streaming | 15 | No hace falta hasta la fase 15 | `LlmClient.stream_text(task, messages)` con uso final y cancelación |
 | G67 | El cerrojo de PDFium (`docling.utils.locks.pypdfium2_lock`) es interno de Docling y doc_organize no expone un contador de páginas: pypdfium2 no es seguro entre hilos y el worker lo usa junto a la conversión | 12 | `integrations/doc_organize/pages.py` importa el cerrojo dentro de la función y cuenta las páginas con pypdfium2; si falla, «cobertura desconocida» (fase 12) | `count_pages(path)` público (o el inventario de G53), con el cerrojo dentro de la librería |
 | G68 | El JSON no relaciona sus tablas en tripletas con las tablas del Markdown (no hay orden ni identificador común; el Markdown tiene tablas que no salen como tripletas) ni guarda la huella del Markdown hermano | 12 | Asociación por orden y contenido con umbrales medidos (ADR-019 §7); si es ambigua, «tabla sin estructura». La correspondencia `.md`↔`.json` se comprueba por fecha y tamaño de los dos ficheros | Índice de la tabla en el Markdown dentro de cada fragmento de tabla (o tablas en Markdown, G56) y `markdown_sha256` en el bloque `conversion` (G54) |
+| G69 | El `title` del JSON es siempre el nombre del fichero (`markdown_path.stem`), no el título del documento | 12 | `markdown_title`: primer encabezado `#` del Markdown, con el `title` del JSON y el nombre como respaldo (web 3.9.0, `domain/passages/text.py`) | `document_title` en el bloque `conversion` (G54), sacado del documento; `title` sin cambios por compatibilidad |
 
 ## Resueltos
 
