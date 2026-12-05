@@ -15,15 +15,29 @@ from typing import Any
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import delete, func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.db.models import AiUsageRecord, ChatTurn, Run, RunEvent, User, utcnow
+from app.db.models import (
+    AiSetting,
+    AiUsageRecord,
+    AppSetting,
+    AuditEntry,
+    ChatTurn,
+    Conversation,
+    Run,
+    RunEvent,
+    User,
+    utcnow,
+)
+from app.domain.chat import ai_turns
 from app.integrations.doc_organize import ai as library_ai
 from app.integrations.doc_organize import answer as library_answer
 from app.jobs import queue, runner
 from app.jobs.context import JobContext
+from app.workspace import runs as workspace
 from tests.api.test_chat import _conversation, _seed, _turn
 from tests.api.test_documents import _index, _write_output, conversion
 from tests.api.test_documents import project as project  # noqa: F401 - fixture con carpetas 2024 y 2025
@@ -479,8 +493,240 @@ def test_summarize_by_sections(
 
     assert run.status == "succeeded", run.error_message
     ai = stored["ai"]
-    assert ai["sections"] == {"summarized": 3, "total": 3} and ai["status"] == "complete"
+    assert ai["sections"] == {"summarized": 3, "total": 3} and ai["passages"] == {"sent": 3, "total": 3}
     assert ai["claims"] and stored["operation"] == "summarize"
+    # El JSON sintético no dice cuántas páginas tiene: cobertura desconocida, nunca «complete» (puerta 4).
+    assert ai["status"] == "partial" and "coverage:unknown_coverage" in ai["warnings"]
+
+
+@pytest.fixture
+def summary_doc(
+    user_client: TestClient, admin_of: TestClient, project: dict[str, object], db: Session, migrated: Settings
+) -> str:
+    words = " ".join(f"palabra{i}" for i in range(60))
+    _write_output(conversion(migrated), "2025/informe.md", f"# Informe\n\n{words}", "informe.pdf", sections=3)
+    _index(migrated, project)
+    _destination(admin_of, "local")
+    return _conversation(user_client, project)
+
+
+def _summarize(client: TestClient, url: str, db: Session) -> tuple[Run, dict[str, Any]]:
+    turn = _ask(client, url, "turno-ia-0001", operation="summarize", output="2025/informe.md", scope={"corpus": "all"})
+    run = _execute(db, turn["run_id"])
+    return run, _get_turn(client, url, turn["id"])
+
+
+def test_summary_out_of_calls_counts_passages_not_sent(
+    user_client: TestClient, summary_doc: str, db: Session, litellm: FakeLiteLLM
+) -> None:
+    db.add_all([AppSetting(key="chat_ai_max_calls", value=1), AppSetting(key="chat_ai_max_passages", value=1)])
+    db.commit()
+    litellm.answers["answer"] = grounded()
+
+    run, stored = _summarize(user_client, summary_doc, db)
+
+    ai = stored["ai"]
+    assert run.status == "succeeded", run.error_message
+    assert ai["usage"]["calls"] == 1 and ai["groups"] == 3
+    assert ai["passages"] == {"sent": 1, "total": 3}
+    assert {"summary_budget", "coverage:passages_not_sent"} <= set(ai["warnings"])
+    assert ai["status"] == "partial" and "summary_budget" in ai["reasons"]
+
+
+def test_summary_part_left_partial_by_the_model(
+    user_client: TestClient, summary_doc: str, db: Session, litellm: FakeLiteLLM
+) -> None:
+    db.add(AppSetting(key="chat_ai_max_passages", value=1))
+    db.commit()
+    calls: list[int] = []
+
+    def _answer(body: dict[str, Any]) -> dict[str, Any]:
+        calls.append(1)
+        result = grounded()(body)
+        return {**result, "status": "partial"} if len(calls) == 2 else result
+
+    litellm.answers["answer"] = _answer
+
+    _, stored = _summarize(user_client, summary_doc, db)
+
+    assert stored["ai"]["passages"] == {"sent": 3, "total": 3} and stored["ai"]["status"] == "partial"
+
+
+def test_availability_is_checked_again_before_each_call(
+    user_client: TestClient, summary_doc: str, db: Session, litellm: FakeLiteLLM
+) -> None:
+    db.add(AppSetting(key="chat_ai_max_passages", value=1))
+    db.commit()
+
+    def _answer(body: dict[str, Any]) -> dict[str, Any]:
+        # Tras la primera llamada, un admin retira la clasificación del modelo.
+        db.execute(delete(AiSetting).where(AiSetting.field.like("destination_answer%")))
+        db.commit()
+        return grounded()(body)
+
+    litellm.answers["answer"] = _answer
+
+    run, stored = _summarize(user_client, summary_doc, db)
+
+    assert run.status == "failed" and run.error_code == "chat_ai_disabled"
+    assert stored["state"] == "error" and len(litellm.sent("answer")) == 1
+
+
+def test_counts_real_requests_and_run_log_has_no_proxy(
+    user_client: TestClient, ready: str, db: Session, migrated: Settings, litellm: FakeLiteLLM
+) -> None:
+    attempts: list[int] = []
+
+    def _answer(body: dict[str, Any]) -> dict[str, Any] | httpx.Response:
+        attempts.append(1)
+        if len(attempts) == 1:
+            return httpx.Response(429, headers={"retry-after": "0"}, json={"error": "rate limited"})
+        return grounded()(body)
+
+    litellm.answers["answer"] = _answer
+    turn = _ask(user_client, ready, "turno-ia-0001", operation="answer", text="luz", scope={"corpus": "all"})
+
+    run = _execute(db, turn["run_id"])
+    ai = _get_turn(user_client, ready, turn["id"])["ai"]
+    log = (workspace.run_dir(migrated, run.id) / workspace.LOG_REL).read_text(encoding="utf-8")
+
+    assert run.status == "succeeded", run.error_message
+    # El reintento de la librería tras el 429 cuenta en el presupuesto; /model/info (404 aquí) va aparte.
+    assert ai["usage"]["calls"] == 2 and ai["usage"]["info_requests"] == 1
+    assert "reintento" in log
+    assert BASE_URL not in log and "litellm.example" not in log and KEY not in log
+
+
+def test_stale_destination_after_changing_the_model(
+    user_client: TestClient,
+    admin_of: TestClient,
+    project: dict[str, object],
+    db: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    scope_url = f"/api/v1/projects/{project['id']}/chat/scope"
+    _destination(admin_of, "local")
+    assert user_client.get(scope_url).json()["ai"]["available"] is True
+
+    admin_of.put("/api/v1/admin/ai-settings/litellm", json={"fields": {"model_answer": "otro-modelo"}})
+    after_model = user_client.get(scope_url).json()["ai"]
+    fields = admin_of.get("/api/v1/admin/ai-settings").json()["families"][0]["fields"]
+    destination = next(f for f in fields if f["name"] == "destination_answer")
+    entry = db.scalars(
+        select(AuditEntry).where(AuditEntry.action == "ai_settings.update").order_by(AuditEntry.id.desc())
+    ).first()
+    _destination(admin_of, "local")  # el admin confirma el destino del modelo nuevo
+    confirmed = user_client.get(scope_url).json()["ai"]
+    monkeypatch.setenv("DOC_ORGANIZE_LITELLM_BASE_URL", "https://otro-proxy.example.internal")
+    after_env = user_client.get(scope_url).json()["ai"]
+
+    assert after_model["available"] is False and after_model["reason"] == "not_classified"
+    assert destination["value"] == "local" and destination["stale"] is True
+    assert entry is not None and entry.details["stale_destinations"] == ["answer"]
+    assert confirmed["available"] is True and confirmed["model"] == "otro-modelo"
+    assert after_env["reason"] == "not_classified"
+    assert all(f["name"] != "destination_answer_fp" for f in fields)
+
+
+def test_concurrent_requests_cannot_open_two_active_turns(
+    user_client: TestClient, ready: str, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = _ask(user_client, ready, "turno-ia-0001", operation="answer", text="luz")
+    real = ai_turns._check_limits
+    seen: list[int] = []
+
+    def _late(*args: Any, **kwargs: Any) -> None:
+        # La segunda petición pasa la comprobación previa como si la primera aún no hubiera confirmado.
+        seen.append(1)
+        if len(seen) > 1:
+            real(*args, **kwargs)
+
+    monkeypatch.setattr(ai_turns, "_check_limits", _late)
+    second = _turn(user_client, ready, "turno-ia-0002", operation="answer", text="luz")
+
+    assert second.status_code == 409 and second.json()["code"] == "chat_turn_active"
+    active = db.scalars(select(ChatTurn).where(ChatTurn.mode == "ai")).all()
+    assert [t.id for t in active] == [first["id"]]
+    assert db.scalar(select(func.count()).select_from(Run).where(Run.queue == "chat")) == 1
+
+
+def test_active_ai_turns_are_unique_per_conversation(ready: str, db: Session) -> None:
+    conversation = db.scalars(select(Conversation)).one()
+    db.add_all(
+        [
+            ChatTurn(
+                conversation_id=conversation.id,
+                seq=seq,
+                client_turn_id=f"turno-ia-{seq:04d}",
+                mode="ai",
+                operation="answer",
+                request={},
+                result={},
+                status="queued",
+            )
+            for seq in (1, 2)
+        ]
+    )
+    with pytest.raises(IntegrityError):
+        db.commit()
+    db.rollback()
+
+
+def test_user_limit_is_checked_again_after_writing(
+    user_client: TestClient, ready: str, project: dict[str, object], db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    urls = [ready, _conversation(user_client, project), _conversation(user_client, project)]
+    _ask(user_client, urls[0], "turno-ia-0001", operation="answer", text="luz")
+    _ask(user_client, urls[1], "turno-ia-0002", operation="answer", text="luz")
+    real = ai_turns._check_limits
+    seen: list[int] = []
+
+    def _late(*args: Any, **kwargs: Any) -> None:
+        seen.append(1)
+        if len(seen) > 1:
+            real(*args, **kwargs)
+
+    monkeypatch.setattr(ai_turns, "_check_limits", _late)
+    third = _turn(user_client, urls[2], "turno-ia-0003", operation="answer", text="luz")
+
+    assert third.status_code == 429 and third.json()["code"] == "chat_ai_busy"
+    assert db.scalar(select(func.count()).select_from(Run).where(Run.queue == "chat")) == 2
+
+
+def test_cancelled_turn_is_not_overwritten_by_a_late_answer(
+    user_client: TestClient, ready: str, db: Session, litellm: FakeLiteLLM
+) -> None:
+    turn = _ask(user_client, ready, "turno-ia-0001", operation="answer", text="luz")
+
+    def _answer(body: dict[str, Any]) -> dict[str, Any]:
+        db.execute(update(ChatTurn).where(ChatTurn.id == turn["id"]).values(status="cancelled", result={}))
+        db.commit()
+        return grounded()(body)
+
+    litellm.answers["answer"] = _answer
+    _execute(db, turn["run_id"])
+    stored = _get_turn(user_client, ready, turn["id"])
+
+    assert stored["state"] == "cancelled" and stored["ai"] is None and stored["sources"] == []
+
+
+def test_client_turn_id_cannot_switch_mode(user_client: TestClient, ready: str) -> None:
+    searched = _turn(user_client, ready, "turno-0001", operation="search", text="luz")
+    as_ai = _turn(user_client, ready, "turno-0001", operation="answer", text="luz")
+    asked = _ask(user_client, ready, "turno-ia-0002", operation="answer", text="luz")
+    as_search = _turn(user_client, ready, "turno-ia-0002", operation="search", text="luz")
+
+    assert searched.status_code == 201 and asked["state"] == "queued"
+    assert as_ai.status_code == 409 and as_ai.json()["code"] == "chat_turn_conflict"
+    assert as_search.status_code == 409 and as_search.json()["code"] == "chat_turn_conflict"
+
+
+def test_compare_needs_two_different_documents(user_client: TestClient, ready: str) -> None:
+    same = _turn(
+        user_client, ready, "turno-ia-0001", operation="compare", outputs=["2024/factura.md", "2024/factura.md"]
+    )
+
+    assert same.status_code == 422
 
 
 def test_compare_two_versions(
