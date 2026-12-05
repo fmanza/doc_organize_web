@@ -1,20 +1,25 @@
-"""``/api/v1/projects/{id}/conversations`` y ``/chat/scope``: chat documental sin IA (fase 12, ADR-019).
+"""``/api/v1/projects/{id}/conversations`` y ``/chat/scope``: chat documental (fase 12 sin IA, fase 13 con IA;
+ADR-019, ADR-020).
 
 Cualquier miembro del proyecto (``viewer``) usa el chat; las conversaciones son **privadas** de su autor (404 a
-cualquier otro). Con ``chat_enabled`` desactivado, todo responde ``chat_disabled`` (403). Nada aquí llama a un modelo.
+cualquier otro). Con ``chat_enabled`` desactivado, todo responde ``chat_disabled`` (403). Nada aquí llama a un modelo:
+los turnos con IA se encolan (202) y los ejecuta el ``worker-chat``.
 """
 
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, Query, Response, status
+from pydantic import ValidationError
 from sqlalchemy import select
 
-from app.api.deps import CurrentUser, DbSession, SettingsDep
+from app.api.deps import Context, CurrentUser, DbSession, SettingsDep
 from app.api.v1.listing import LimitQuery, OffsetQuery
 from app.api.v1.schemas.chat import (
+    AiTurnOut,
+    ChatAiOut,
     ChatScopeOptions,
     ConversationCreate,
     ConversationOut,
@@ -31,10 +36,12 @@ from app.api.v1.schemas.chat import (
 )
 from app.core.config import Settings
 from app.db.models import ContextDocumentAxisValue, Project, ProjectContext, User
+from app.domain.chat import ai_turns, availability
 from app.domain.chat import service as chat
+from app.domain.chat.ai_turns import AiTurnRequest
 from app.domain.chat.errors import ChatTextRequiredError
 from app.domain.chat.scope import ChatScope, resolve
-from app.domain.chat.service import TurnRequest, TurnView
+from app.domain.chat.service import Operation, TurnRequest, TurnView
 from app.domain.passages.store import current_generation, is_building
 from app.domain.projects import service as projects
 from app.domain.projects.service import state_dir
@@ -55,15 +62,28 @@ def _project(db: DbSession, settings: Settings, project_id: int, user: User) -> 
     return access.project
 
 
+def _ai_out(view: TurnView) -> AiTurnOut | None:
+    """Resultado tipado de un turno con IA (``None`` sin IA, restringido o aún sin resultado que no valide)."""
+    if view.mode != "ai" or not view.result:
+        return None
+    try:
+        return AiTurnOut.model_validate(view.result)
+    except ValidationError:
+        return AiTurnOut(error_code=str(view.result.get("error_code") or "") or None)
+
+
 def _turn_out(view: TurnView) -> TurnOut:
     return TurnOut(
         id=view.id,
         seq=view.seq,
         client_turn_id=view.client_turn_id,
         operation=view.operation,
+        mode="ai" if view.mode == "ai" else "search",
         request=view.request,
         result=view.result,
         state=view.state,
+        run_id=view.run_id,
+        ai=_ai_out(view),
         generation=view.generation,
         created_at=view.created_at,
         sources=[SourceOut.model_validate(source, from_attributes=True) for source in view.sources],
@@ -176,16 +196,33 @@ def list_turns(
     "/{project_id}/conversations/{conversation_id}/turns",
     response_model=TurnOut,
     status_code=status.HTTP_201_CREATED,
-    summary="Buscar, contar o listar sin IA",
+    summary="Buscar, contar o listar sin IA, o preguntar, resumir o comparar con IA",
     responses={
         **_ERRORS,
-        409: {"description": "No hay índice de búsqueda publicado (chat_index_unavailable)"},
+        202: {"description": "Turno con IA encolado (queued) con su run_id", "model": TurnOut},
+        403: {
+            "description": (
+                "Chat desactivado (chat_disabled) o modo IA no disponible (chat_ai_disabled, con reason: "
+                "not_configured, not_classified, external_not_allowed o local_only_folder)"
+            )
+        },
+        404: {
+            "description": "Proyecto, conversación o documento a resumir o comparar no encontrados "
+            "(conversation_not_found, chat_document_not_found)"
+        },
+        409: {
+            "description": (
+                "No hay índice de búsqueda publicado (chat_index_unavailable) o ya hay un turno con IA en curso en la "
+                "conversación (chat_turn_active)"
+            )
+        },
         422: {
             "description": (
                 "Ámbito sin documentos (chat_scope_empty), búsqueda demasiado amplia (search_too_broad), carpeta "
                 "ajena (folder_not_saved) o datos no válidos"
             )
         },
+        429: {"description": "Demasiados turnos con IA en curso del usuario (chat_ai_busy)"},
     },
 )
 def create_turn(
@@ -195,8 +232,12 @@ def create_turn(
     user: CurrentUser,
     db: DbSession,
     settings: SettingsDep,
+    ctx: Context,
+    response: Response,
 ) -> TurnOut:
-    """Ejecuta el turno en la misma petición y lo guarda. Repetir el mismo ``client_turn_id`` devuelve el guardado."""
+    """Sin IA, ejecuta el turno en la misma petición y lo guarda (201). Con IA (``answer``, ``summarize``,
+    ``compare``), lo encola y responde 202 con el turno ``queued`` y su ``run_id``. Repetir el mismo ``client_turn_id``
+    devuelve el guardado."""
     project = _project(db, settings, project_id, user)
     conversation = chat.get_conversation(db, project, user, conversation_id)
     scope = ChatScope(
@@ -207,9 +248,23 @@ def create_turn(
         material_types=tuple(body.scope.material_types),
         axes=tuple(body.scope.axes),
     )
+    if body.operation in ("answer", "summarize", "compare"):
+        if body.operation == "answer" and not (body.text or "").strip():
+            raise ChatTextRequiredError("Escribe tu pregunta.")
+        ai_request = AiTurnRequest(
+            client_turn_id=body.client_turn_id,
+            operation=body.operation,
+            scope=scope,
+            text=(body.text or "").strip() or None,
+            output=body.output,
+            outputs=(body.outputs[0], body.outputs[1]) if body.outputs else None,
+        )
+        turn, _ = ai_turns.create(db, settings, project, conversation, ai_request, actor=user, ctx=ctx)
+        response.status_code = status.HTTP_202_ACCEPTED
+        return _turn_out(chat.revalidate(db, settings, project, [turn])[0])
     request = TurnRequest(
         client_turn_id=body.client_turn_id,
-        operation=body.operation,
+        operation=cast(Operation, body.operation),
         scope=scope,
         text=body.text,
         search_mode=body.search_mode,
@@ -303,6 +358,7 @@ def scope_options(project_id: int, user: CurrentUser, db: DbSession, settings: S
             ]
             axes.append(ScopeAxisOut(key=key, name=str(axis.get("name") or key), values=values))
     indexed_at = datetime.fromtimestamp(generation.stat().st_mtime, tz=UTC) if generation is not None else None
+    found = availability.for_project(db, settings, project)
     return ChatScopeOptions(
         has_context=context is not None,
         folders=sorted(project.source_subpaths, key=str.casefold),
@@ -312,4 +368,12 @@ def scope_options(project_id: int, user: CurrentUser, db: DbSession, settings: S
         index_status="ready" if generation is not None else "building" if building else "missing",
         indexed_at=indexed_at,
         updating=building,
+        ai=ChatAiOut(
+            available=found.available,
+            reason=found.reason,
+            model=found.model,
+            destination=found.destination,
+            max_passages=settings.chat_ai_max_passages,
+            local_only_folders=len(project.ai_local_only_folders or []),
+        ),
     )
