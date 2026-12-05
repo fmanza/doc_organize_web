@@ -77,6 +77,14 @@ class ChatTurnActiveError(AppError):
     code = "chat_turn_active"
 
 
+class ChatTurnConflictError(AppError):
+    """El ``client_turn_id`` ya es de un turno de otro modo (con IA frente a sin IA) en la conversación."""
+
+    status = 409
+    title = "Ese identificador de turno ya se usó"
+    code = "chat_turn_conflict"
+
+
 class ChatAiBusyError(AppError):
     """El usuario tiene ya ``chat_ai_user_concurrency`` turnos con IA en cola o en marcha."""
 

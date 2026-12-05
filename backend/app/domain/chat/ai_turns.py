@@ -3,10 +3,12 @@
 La API **nunca llama al modelo**: crea el turno ``queued`` (``result = {}``) y su run ``chat_answer`` en la misma
 transacción, y el ``worker-chat`` lo ejecuta. Reglas:
 
-- **Idempotencia**: el mismo ``client_turn_id`` en la conversación devuelve el turno ya guardado (doble clic,
-  reintento, reconexión), sin otro run.
+- **Idempotencia**: el mismo ``client_turn_id`` en la conversación devuelve el turno con IA ya guardado (doble clic,
+  reintento, reconexión), sin otro run; si es de un turno sin IA, 409 ``chat_turn_conflict``.
 - **Un turno con IA activo por conversación** (409 ``chat_turn_active``) y **concurrencia por usuario**
-  (``chat_ai_user_concurrency``, 429 ``chat_ai_busy``).
+  (``chat_ai_user_concurrency``, 429 ``chat_ai_busy``). Se comprueban antes y **otra vez tras escribir** (con el
+  bloqueo de escritura de SQLite ya tomado, nadie más puede confirmar en medio), y el índice único parcial
+  ``uq_chat_turns_active_ai`` impide dos turnos activos en la misma conversación aunque coincidan dos peticiones.
 - **Modo IA disponible** (403 ``chat_ai_disabled`` con el motivo): configurado, clasificado y destino admitido.
 - Resumir y comparar exigen documentos del ámbito (404 ``chat_document_not_found``); con destino externo, un
   documento de una carpeta «sin IA externa» no se puede enviar (403 ``chat_ai_disabled``, motivo ``local_only_folder``).
@@ -19,7 +21,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Any, Final
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -42,6 +44,7 @@ from app.domain.chat.errors import (
     ChatDocumentNotFoundError,
     ChatIndexUnavailableError,
     ChatTurnActiveError,
+    ChatTurnConflictError,
 )
 from app.domain.chat.scope import ChatScope, resolve
 from app.domain.identity import audit
@@ -94,18 +97,19 @@ def require_available(db: Session, settings: Settings, project: Project) -> avai
     return found
 
 
-def _active_in_conversation(db: Session, conversation: Conversation) -> bool:
+def _active_in_conversation(db: Session, conversation: Conversation, *, exclude_own: bool = False) -> bool:
+    """Si hay un turno con IA activo en la conversación (con ``exclude_own``, otro además del único recién escrito)."""
     query = (
-        select(ChatTurn.id)
+        select(func.count())
+        .select_from(ChatTurn)
         .join(Run, Run.id == ChatTurn.run_id)
         .where(
             ChatTurn.conversation_id == conversation.id,
             ChatTurn.status.in_(CHAT_ACTIVE_TURN_STATUSES),
             Run.status.in_(ACTIVE_RUN_STATUSES),
         )
-        .limit(1)
     )
-    return db.scalar(query) is not None
+    return int(db.scalar(query) or 0) > (1 if exclude_own else 0)
 
 
 def active_for_user(db: Session, user: User) -> int:
@@ -147,6 +151,50 @@ def _by_client_id(db: Session, conversation: Conversation, client_turn_id: str) 
     ).first()
 
 
+def reuse(existing: ChatTurn, *, ai: bool) -> ChatTurn:
+    """El turno ya guardado con ese ``client_turn_id`` si es del mismo modo.
+
+    Raises:
+        ChatTurnConflictError: Es de otro modo (un turno sin IA no se devuelve como uno con IA, ni al revés).
+    """
+    if (existing.mode == "ai") is not ai:
+        raise ChatTurnConflictError("Ese identificador de turno ya se usó para otro tipo de turno.")
+    return existing
+
+
+def check_client_turn(db: Session, conversation: Conversation, client_turn_id: str, *, ai: bool) -> None:
+    """Raises: ChatTurnConflictError: ``client_turn_id`` ya es de un turno del otro modo."""
+    existing = _by_client_id(db, conversation, client_turn_id)
+    if existing is not None:
+        reuse(existing, ai=ai)
+
+
+def _close_stale(db: Session, conversation: Conversation) -> None:
+    """Marca ``interrupted`` los turnos con IA activos cuyo run ya no existe o ya terminó (no deben bloquear el índice
+    único de turnos activos)."""
+    finished = select(Run.id).where(Run.status.not_in(ACTIVE_RUN_STATUSES))
+    db.execute(
+        update(ChatTurn)
+        .where(
+            ChatTurn.conversation_id == conversation.id,
+            ChatTurn.mode == "ai",
+            ChatTurn.status.in_(CHAT_ACTIVE_TURN_STATUSES),
+            (ChatTurn.run_id.is_(None)) | (ChatTurn.run_id.in_(finished)),
+        )
+        .values(status="interrupted", result={"error_code": "interrupted"})
+    )
+
+
+def _check_limits(db: Session, settings: Settings, conversation: Conversation, actor: User, *, own: int = 0) -> None:
+    """Raises: ChatTurnActiveError, ChatAiBusyError. ``own``: turnos propios ya escritos en esta transacción."""
+    if _active_in_conversation(db, conversation, exclude_own=own > 0):
+        raise ChatTurnActiveError("Espera a que termine la respuesta en curso o detenla.")
+    if active_for_user(db, actor) - own >= settings.chat_ai_user_concurrency:
+        raise ChatAiBusyError(
+            f"Tienes {settings.chat_ai_user_concurrency} respuestas con IA en curso; espera a que acabe alguna."
+        )
+
+
 def create(
     db: Session,
     settings: Settings,
@@ -166,14 +214,10 @@ def create(
     """
     existing = _by_client_id(db, conversation, request.client_turn_id)
     if existing is not None:
-        return existing, False
+        return reuse(existing, ai=True), False
     found = require_available(db, settings, project)
-    if _active_in_conversation(db, conversation):
-        raise ChatTurnActiveError("Espera a que termine la respuesta en curso o detenla.")
-    if active_for_user(db, actor) >= settings.chat_ai_user_concurrency:
-        raise ChatAiBusyError(
-            f"Tienes {settings.chat_ai_user_concurrency} respuestas con IA en curso; espera a que acabe alguna."
-        )
+    _close_stale(db, conversation)
+    _check_limits(db, settings, conversation, actor)
     resolve(db, project, request.scope)  # ámbito válido (carpetas del proyecto, contexto construido)
     if request.operation in ("summarize", "compare"):
         _check_documents(db, settings, project, request, found)
@@ -211,16 +255,24 @@ def create(
         db.add(turn)
         try:
             db.flush()
-            break
         except IntegrityError:
             db.rollback()
             # Doble envío simultáneo del mismo turno: gana el primero.
             existing = _by_client_id(db, conversation, request.client_turn_id)
             if existing is not None:
-                return existing, False
-            # Otro turno distinto tomó el mismo ``seq`` a la vez: se recalcula.
+                return reuse(existing, ai=True), False
+            # Otro turno con IA se activó a la vez (índice único parcial) o tomó el mismo ``seq``.
+            _check_limits(db, settings, conversation, actor)
             if attempt == SEQ_ATTEMPTS - 1:
                 raise
+            continue
+        # Con la escritura ya hecha nadie más confirma hasta el commit: se repiten los límites con lo que hay ahora.
+        try:
+            _check_limits(db, settings, conversation, actor, own=1)
+        except (ChatTurnActiveError, ChatAiBusyError):
+            db.rollback()
+            raise
+        break
     run.params = ChatAnswerParams(conversation_id=conversation.id, turn_id=turn.id).model_dump(mode="json")
     conversation.updated_at = utcnow()
     if request.operation == "answer" and request.text and conversation.title == "Conversación":

@@ -39,6 +39,7 @@ from app.db.models import ContextDocumentAxisValue, Project, ProjectContext, Use
 from app.domain.chat import ai_turns, availability
 from app.domain.chat import service as chat
 from app.domain.chat.ai_turns import AiTurnRequest
+from app.domain.chat.answer import TurnOperation
 from app.domain.chat.errors import ChatTextRequiredError
 from app.domain.chat.scope import ChatScope, resolve
 from app.domain.chat.service import Operation, TurnRequest, TurnView
@@ -212,8 +213,9 @@ def list_turns(
         },
         409: {
             "description": (
-                "No hay índice de búsqueda publicado (chat_index_unavailable) o ya hay un turno con IA en curso en la "
-                "conversación (chat_turn_active)"
+                "No hay índice de búsqueda publicado (chat_index_unavailable), ya hay un turno con IA en curso en la "
+                "conversación (chat_turn_active) o el client_turn_id ya es de un turno del otro modo "
+                "(chat_turn_conflict)"
             )
         },
         422: {
@@ -248,12 +250,14 @@ def create_turn(
         material_types=tuple(body.scope.material_types),
         axes=tuple(body.scope.axes),
     )
-    if body.operation in ("answer", "summarize", "compare"):
+    is_ai = body.operation in ("answer", "summarize", "compare")
+    ai_turns.check_client_turn(db, conversation, body.client_turn_id, ai=is_ai)
+    if is_ai:
         if body.operation == "answer" and not (body.text or "").strip():
             raise ChatTextRequiredError("Escribe tu pregunta.")
         ai_request = AiTurnRequest(
             client_turn_id=body.client_turn_id,
-            operation=body.operation,
+            operation=cast(TurnOperation, body.operation),
             scope=scope,
             text=(body.text or "").strip() or None,
             output=body.output,
