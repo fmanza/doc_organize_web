@@ -5,7 +5,12 @@ import type { AiClaim, AiTurn, Source, Turn } from './useChat';
 /** Identificador del formato exportado (JSON), para quien lo procese después. */
 export const EXPORT_FORMAT = 'doc_organize_web.chat_ai_answer';
 const EXPORT_VERSION = 1;
-const URL_RE = /(https?:\/\/[^\s<>`]+)/g;
+/**
+ * Lo que un visor de Markdown podría convertir en enlace: URL con esquema, `www.…`, correos y cualquier nombre de
+ * dominio (con su ruta). Un solo grupo de captura: `split` deja lo encontrado en las posiciones impares.
+ */
+const LINKISH_RE =
+  /((?:https?:\/\/|www\.)[^\s<>`]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\b[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}\b(?:\/[^\s<>`]*)?)/g;
 const MARKDOWN_SPECIAL = /([\\`*_[\]<>#|!~])/g;
 
 /** Estado visible de un turno con IA (§10): el del servidor y, mientras está en curso, la fase del run. */
@@ -42,12 +47,12 @@ export function sourceLabel(source: Pick<Source, 'source_id' | 'ordinal'>): stri
 }
 
 /**
- * Texto generado como Markdown inerte: sin formato, enlaces ni HTML. Las URL quedan como código (texto con el dominio
- * visible, nunca un enlace) y el resto de caracteres especiales se escapa.
+ * Texto como Markdown inerte: sin formato, enlaces ni HTML. URL, `www.…`, correos y dominios quedan como código (texto
+ * con el dominio visible, nunca un enlace) y el resto de caracteres especiales se escapa.
  */
 export function inertMarkdown(text: string): string {
   return text
-    .split(URL_RE)
+    .split(LINKISH_RE)
     .map((part, index) =>
       index % 2 === 1 ? `\`${part.replaceAll('`', '')}\`` : part.replace(MARKDOWN_SPECIAL, '\\$1'),
     )
@@ -191,7 +196,12 @@ export function aiTurnMarkdown(turn: Turn, t: TFunction): string {
   }
   const warnings = warningTexts(ai, t);
   if (warnings.length > 0) {
-    lines.push(`## ${t('chat.ai.warningsTitle')}`, '', ...warnings.map((warning) => `- ${warning}`), '');
+    lines.push(
+      `## ${t('chat.ai.warningsTitle')}`,
+      '',
+      ...warnings.map((warning) => `- ${inertMarkdown(warning)}`),
+      '',
+    );
   }
   return `${lines.join('\n').trimEnd()}\n`;
 }

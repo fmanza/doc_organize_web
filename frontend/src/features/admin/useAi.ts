@@ -43,6 +43,10 @@ export function useUpdateAiFamily() {
       return Promise.all([
         queryClient.invalidateQueries({ queryKey: ['ai', 'status'] }),
         queryClient.invalidateQueries({ queryKey: ['admin', 'ai-usage'] }),
+        // Modelo y destino deciden si el chat con IA está disponible: los ámbitos del chat se vuelven a pedir.
+        queryClient.invalidateQueries({
+          predicate: (query) => query.queryKey[0] === 'projects' && query.queryKey[2] === 'chat',
+        }),
       ]);
     },
   });

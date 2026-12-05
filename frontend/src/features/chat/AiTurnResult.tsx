@@ -18,11 +18,12 @@ import {
 import { SourceCard } from './TurnResult';
 import { type AiClaim, type AiTurn, type Source, type Turn, viewerUrl } from './useChat';
 
+/** Tonos con contraste suficiente (WCAG 1.4.3): oscuros con texto blanco o claros con texto negro (`autoContrast`). */
 const STATUS_COLOR: Record<NonNullable<AiTurn['status']>, string> = {
-  complete: 'teal',
-  partial: 'yellow',
-  no_evidence: 'gray',
-  needs_clarification: 'blue',
+  complete: 'teal.8',
+  partial: 'yellow.4',
+  no_evidence: 'gray.3',
+  needs_clarification: 'blue.8',
 };
 
 function CitationChip({
@@ -39,7 +40,12 @@ function CitationChip({
   const { t } = useTranslation();
   if (!source || source.state === 'unavailable') {
     return (
-      <Badge variant="outline" color="gray" aria-label={t('chat.ai.citationMissing', { label })}>
+      <Badge
+        variant="filled"
+        autoContrast
+        color="gray.3"
+        aria-label={t('chat.ai.citationMissing', { label })}
+      >
         {label}
       </Badge>
     );
@@ -51,7 +57,7 @@ function CitationChip({
       aria-label={t('chat.ai.citation', { label, title: source.title })}
       underline="never"
     >
-      <Badge variant="light" component="span" style={{ cursor: 'pointer' }}>
+      <Badge variant="filled" autoContrast color="blue.8" component="span" style={{ cursor: 'pointer' }}>
         {label}
       </Badge>
     </Anchor>
@@ -76,16 +82,20 @@ function ClaimItem({
       </Text>{' '}
       <Group gap={4} component="span" display="inline-flex" wrap="wrap">
         {claim.kind === 'inference' && (
-          <Badge color="grape" variant="light">
+          <Badge color="grape.8" variant="filled" autoContrast>
             {t('chat.ai.inference')}
           </Badge>
         )}
         {claim.generated && (
-          <Badge color="violet" variant="light">
+          <Badge color="violet.8" variant="filled" autoContrast>
             {t('chat.ai.fromDescription')}
           </Badge>
         )}
-        {claim.version && <Badge variant="outline">{t(`chat.ai.version.${claim.version}`)}</Badge>}
+        {claim.version && (
+          <Badge variant="filled" autoContrast color="gray.7">
+            {t(`chat.ai.version.${claim.version}`)}
+          </Badge>
+        )}
         {claim.citations.map((citation, index) => (
           <CitationChip
             key={`${citation.source_id}-${index}`}
@@ -119,14 +129,26 @@ function Actions({ turn }: { turn: Turn }) {
       <Button
         size="compact-sm"
         variant="default"
-        onClick={() => downloadText(`respuesta-ia-${turn.id}.md`, 'text/markdown', aiTurnMarkdown(turn, t))}
+        onClick={() =>
+          downloadText(
+            `${t('chat.ai.fileName', { id: turn.id })}.md`,
+            'text/markdown',
+            aiTurnMarkdown(turn, t),
+          )
+        }
       >
         {t('chat.ai.exportMarkdown')}
       </Button>
       <Button
         size="compact-sm"
         variant="default"
-        onClick={() => downloadText(`respuesta-ia-${turn.id}.json`, 'application/json', aiTurnJson(turn, t))}
+        onClick={() =>
+          downloadText(
+            `${t('chat.ai.fileName', { id: turn.id })}.json`,
+            'application/json',
+            aiTurnJson(turn, t),
+          )
+        }
       >
         {t('chat.ai.exportJson')}
       </Button>
@@ -180,9 +202,11 @@ function AnswerBody({ projectId, turn, ai }: { projectId: number; turn: Turn; ai
   return (
     <Stack gap="xs">
       <Group gap="xs">
-        <Badge color="grape">{t('chat.ai.generated')}</Badge>
+        <Badge color="grape.8" variant="filled" autoContrast>
+          {t('chat.ai.generated')}
+        </Badge>
         {ai.status && (
-          <Badge color={STATUS_COLOR[ai.status]} variant="light">
+          <Badge color={STATUS_COLOR[ai.status]} variant="filled" autoContrast>
             {t(`chat.ai.status.${ai.status}`)}
           </Badge>
         )}

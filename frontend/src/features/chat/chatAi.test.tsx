@@ -316,14 +316,18 @@ describe('ChatPage: responder con IA (fase 13)', () => {
     click.mockRestore();
   });
 
-  it('«Detener» cancela el run del turno en curso', async () => {
+  it('«Detener» cancela el run del turno en curso y, al terminar, el foco pasa a la tarjeta del turno', async () => {
     vi.stubGlobal('EventSource', FakeEventSource);
     FakeEventSource.instances = [];
+    let state = 'running';
     const fetchMock = stubApi(
       routes({
-        [`GET ${BASE}/conversations/3/turns`]: { body: { items: [aiTurn({ state: 'running' })], total: 1 } },
-        [`POST /api/v1/runs/${RUN_ID}/cancel`]: {
-          body: runOut({ id: RUN_ID, operation: 'chat_answer', status: 'running', cancel_requested: true }),
+        [`GET ${BASE}/conversations/3/turns`]: () => ({ body: { items: [aiTurn({ state })], total: 1 } }),
+        [`POST /api/v1/runs/${RUN_ID}/cancel`]: () => {
+          state = 'cancelled';
+          return {
+            body: runOut({ id: RUN_ID, operation: 'chat_answer', status: 'running', cancel_requested: true }),
+          };
         },
       }),
     );
@@ -338,9 +342,134 @@ describe('ChatPage: responder con IA (fase 13)', () => {
     await user.keyboard('{Enter}');
 
     await waitFor(() => expect(callsTo(fetchMock, 'POST', `/api/v1/runs/${RUN_ID}/cancel`)).toHaveLength(1));
+    expect(await within(article).findByText(/Respuesta cancelada/)).toBeInTheDocument();
+    await waitFor(() => expect(article).toHaveFocus());
+  });
+
+  it('si el turno termina solo, el foco no salta; si estaba en «Detener», queda en la tarjeta', async () => {
+    vi.stubGlobal('EventSource', FakeEventSource);
+    FakeEventSource.instances = [];
+    let state = 'running';
+    stubApi(
+      routes({
+        [`GET ${BASE}/conversations/3/turns`]: () => ({
+          body: { items: [aiTurn({ state, ...(state === 'cancelled' ? { run_id: null } : {}) })], total: 1 },
+        }),
+      }),
+    );
+
+    renderRoute('/projects/7/chat?c=3');
+
+    const article = await screen.findByRole('article', { name: 'Consulta 1' });
+    within(article).getByRole('button', { name: 'Detener' }).focus();
+    await waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
+    state = 'cancelled';
+    act(() => (FakeEventSource.instances[0] as FakeEventSource).emit('end', { status: 'cancelled' }, '9'));
+
+    expect(await within(article).findByText(/Respuesta cancelada/)).toBeInTheDocument();
+    await waitFor(() => expect(article).toHaveFocus());
+  });
+
+  it('un 409 al detener un run que ya terminó no se muestra como error', async () => {
+    const fetchMock = stubApi(
+      routes({
+        [`GET ${BASE}/conversations/3/turns`]: { body: { items: [aiTurn({ state: 'running' })], total: 1 } },
+        [`POST /api/v1/runs/${RUN_ID}/cancel`]: {
+          status: 409,
+          body: { title: 'La ejecución ya terminó', status: 409, code: 'run_not_active' },
+        },
+      }),
+    );
+    const user = userEvent.setup();
+
+    renderRoute('/projects/7/chat?c=3');
+
+    const article = await screen.findByRole('article', { name: 'Consulta 1' });
+    const before = callsTo(fetchMock, 'GET', `${BASE}/conversations/3/turns`).length;
+    await user.click(within(article).getByRole('button', { name: 'Detener' }));
+
+    await waitFor(() =>
+      expect(callsTo(fetchMock, 'GET', `${BASE}/conversations/3/turns`).length).toBeGreaterThan(before),
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('con una respuesta en curso, el modo IA no deja enviar otra y dice por qué', async () => {
+    stubApi(
+      routes({
+        [`GET ${BASE}/conversations/3/turns`]: { body: { items: [aiTurn({ state: 'running' })], total: 1 } },
+      }),
+    );
+    const user = userEvent.setup();
+
+    renderRoute('/projects/7/chat?c=3');
+
+    await screen.findByRole('article', { name: 'Consulta 1' });
+    await user.click(screen.getByRole('radio', { name: 'Responder con IA' }));
+    await user.type(screen.getByRole('textbox', { name: /Pregunta/ }), 'otra pregunta');
+    expect(screen.getByRole('button', { name: 'Preguntar' })).toBeDisabled();
+    expect(screen.getByText(/Ya hay una respuesta en curso en esta conversación/)).toBeInTheDocument();
+  });
+
+  it('tras un fallo de red reintenta con el mismo id si la pregunta no cambió', async () => {
+    let fail = true;
+    const fetchMock = stubApi(
+      routes({
+        [`POST ${BASE}/conversations/3/turns`]: () => {
+          if (fail) throw new TypeError('Failed to fetch');
+          return { status: 202, body: aiTurn() };
+        },
+      }),
+    );
+    const user = userEvent.setup();
+
+    renderRoute('/projects/7/chat?c=3');
+
+    await user.click(await screen.findByRole('radio', { name: 'Responder con IA' }));
+    await user.type(screen.getByRole('textbox', { name: /Pregunta/ }), 'plazo');
+    await user.click(screen.getByRole('button', { name: 'Preguntar' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    fail = false;
+    await user.click(screen.getByRole('button', { name: 'Preguntar' }));
+
+    await waitFor(() => expect(callsTo(fetchMock, 'POST', `${BASE}/conversations/3/turns`)).toHaveLength(2));
+    const ids = await Promise.all(
+      callsTo(fetchMock, 'POST', `${BASE}/conversations/3/turns`).map(
+        async (request) => ((await request.json()) as { client_turn_id: string }).client_turn_id,
+      ),
+    );
+    expect(ids[1]).toBe(ids[0]);
+  });
+
+  it('si la API dice que el modo IA ya no está disponible, vuelve a pedir el ámbito', async () => {
+    const fetchMock = stubApi(
+      routes({
+        [`POST ${BASE}/conversations/3/turns`]: {
+          status: 403,
+          body: { title: 'No disponible', status: 403, code: 'chat_ai_disabled', reason: 'not_classified' },
+        },
+      }),
+    );
+    const user = userEvent.setup();
+
+    renderRoute('/projects/7/chat?c=3');
+
+    await user.click(await screen.findByRole('radio', { name: 'Responder con IA' }));
+    const before = callsTo(fetchMock, 'GET', `${BASE}/chat/scope`).length;
+    await user.type(screen.getByRole('textbox', { name: /Pregunta/ }), 'plazo');
+    await user.click(screen.getByRole('button', { name: 'Preguntar' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/clasificar el destino/);
+    await waitFor(() =>
+      expect(callsTo(fetchMock, 'GET', `${BASE}/chat/scope`).length).toBeGreaterThan(before),
+    );
   });
 
   it('muestra los estados finales y reintenta con un id nuevo', async () => {
+    let finish: () => void = () => undefined;
+    const release = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
     const fetchMock = stubApi(
       routes({
         [`GET ${BASE}/conversations/3/turns`]: {
@@ -359,7 +488,10 @@ describe('ChatPage: responder con IA (fase 13)', () => {
             total: 3,
           },
         },
-        [`POST ${BASE}/conversations/3/turns`]: { status: 202, body: aiTurn({ id: 24, seq: 4 }) },
+        [`POST ${BASE}/conversations/3/turns`]: async () => {
+          await release;
+          return { status: 202, body: aiTurn({ id: 24, seq: 4 }) };
+        },
       }),
     );
     const user = userEvent.setup();
@@ -376,6 +508,10 @@ describe('ChatPage: responder con IA (fase 13)', () => {
 
     await user.click(within(failed).getByRole('button', { name: 'Reintentar' }));
     await waitFor(() => expect(callsTo(fetchMock, 'POST', `${BASE}/conversations/3/turns`)).toHaveLength(1));
+    // Solo el turno que se reintenta muestra que está trabajando.
+    expect(within(failed).getByRole('button', { name: 'Reintentar' })).toHaveAttribute('data-loading');
+    expect(within(cancelled).getByRole('button', { name: 'Reintentar' })).not.toHaveAttribute('data-loading');
+    finish();
     const [post] = callsTo(fetchMock, 'POST', `${BASE}/conversations/3/turns`);
     const body = (await post?.json()) as Record<string, unknown>;
     expect(body).toMatchObject({ operation: 'answer', text: '¿Cuál es el plazo de preaviso?' });

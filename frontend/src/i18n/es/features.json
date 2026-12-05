@@ -2514,7 +2514,8 @@
         "ai_auth": "El servicio de IA rechazó la clave: avisa a un administrador.",
         "ai_connection": "No se ha podido conectar con el servicio de IA. Inténtalo más tarde.",
         "ai_error": "El servicio de IA no ha podido responder. Inténtalo más tarde."
-      }
+      },
+      "fileName": "respuesta-ia-{{id}}"
     }
   }
 }

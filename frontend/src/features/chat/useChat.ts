@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { api, unwrap } from '../../api/client';
+import { api, isApiError, unwrap } from '../../api/client';
 import type { components } from '../../api/schema';
 
 export type Conversation = components['schemas']['ConversationOut'];
@@ -90,6 +90,7 @@ export interface ListResult {
 }
 
 const conversationsKey = (projectId: number) => ['projects', projectId, 'conversations'] as const;
+export const chatScopeKey = (projectId: number) => ['projects', projectId, 'chat', 'scope'] as const;
 export const turnsKey = (projectId: number, conversationId: number) =>
   [...conversationsKey(projectId), conversationId, 'turns'] as const;
 
@@ -204,6 +205,12 @@ export function useCreateTurn(projectId: number, conversationId: number) {
       // El título de la conversación sale de la primera búsqueda.
       void queryClient.invalidateQueries({ queryKey: conversationsKey(projectId) });
     },
+    onError: (error) => {
+      // El modo IA dejó de estar disponible (configuración o destino cambiados): el ámbito lo dice de nuevo.
+      if (isApiError(error, 403) && error.problem.code === 'chat_ai_disabled') {
+        void queryClient.invalidateQueries({ queryKey: chatScopeKey(projectId) });
+      }
+    },
   });
 }
 
@@ -228,7 +235,7 @@ export function useListItems(projectId: number, conversationId: number, turnId: 
 /** Carpetas, dominios, tipos de material y ejes del contexto, y estado del índice de pasajes. */
 export function useScopeOptions(projectId: number) {
   return useQuery({
-    queryKey: ['projects', projectId, 'chat', 'scope'],
+    queryKey: chatScopeKey(projectId),
     queryFn: async () =>
       unwrap(
         await api.GET('/api/v1/projects/{project_id}/chat/scope', {

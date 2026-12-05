@@ -115,6 +115,8 @@ interface TurnComposerProps {
   scope: ChatScope;
   onScopeChange: (scope: ChatScope) => void;
   pending: boolean;
+  /** Ya hay una respuesta con IA en curso en la conversación (el servidor rechazaría otra con 409). */
+  aiBusy?: boolean;
   onSubmit: (body: Omit<TurnCreate, 'client_turn_id'>) => void;
 }
 
@@ -129,6 +131,7 @@ export function TurnComposer({
   scope,
   onScopeChange,
   pending,
+  aiBusy = false,
   onSubmit,
 }: TurnComposerProps) {
   const { t } = useTranslation();
@@ -153,8 +156,10 @@ export function TurnComposer({
   const needsValue = listFilter === 'domain' || listFilter === 'material_type';
   const valueOptions = (listFilter === 'domain' ? options?.domains : options?.material_types) ?? [];
   const sameVersions = versionA !== null && versionA.value === versionB?.value;
+  const blockedByActive = mode === 'ai' && aiBusy;
   const canSubmit =
     !pending &&
+    !blockedByActive &&
     (operation !== 'search' || text.trim() !== '') &&
     (operation !== 'list' || !needsValue || listValue !== null) &&
     (operation !== 'answer' || question.trim() !== '') &&
@@ -434,6 +439,11 @@ export function TurnComposer({
             </SimpleGrid>
           </Stack>
         </Fieldset>
+        {blockedByActive && (
+          <Text size="sm" c="dimmed">
+            {t('chat.ai.errors.chat_turn_active')}
+          </Text>
+        )}
         {mode === 'ai' && ai ? (
           <DestinationNotice ai={ai} operation={aiOperation} />
         ) : (

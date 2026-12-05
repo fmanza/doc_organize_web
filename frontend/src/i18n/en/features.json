@@ -2514,7 +2514,8 @@
         "ai_auth": "The AI service rejected the key: tell an administrator.",
         "ai_connection": "Could not connect to the AI service. Try again later.",
         "ai_error": "The AI service could not answer. Try again later."
-      }
+      },
+      "fileName": "ai-answer-{{id}}"
     }
   }
 }

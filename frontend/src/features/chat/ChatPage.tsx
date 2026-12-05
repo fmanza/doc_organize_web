@@ -14,7 +14,7 @@ import {
   VisuallyHidden,
 } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { type TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams, useSearchParams } from 'react-router';
@@ -147,6 +147,55 @@ function retryBody(turn: Turn): Omit<TurnCreate, 'client_turn_id'> {
   };
 }
 
+/**
+ * Tarjeta de un turno (`article`, enfocable por programa). Al terminar un turno con IA el foco no se mueve solo, salvo
+ * para no perderlo: si el usuario pidió «Detener», o si el foco estaba dentro y su botón desaparece, pasa a la propia
+ * tarjeta (WCAG 2.4.3).
+ */
+function TurnCard({
+  label,
+  active,
+  focusWhenDone,
+  children,
+}: {
+  label: string;
+  active: boolean;
+  focusWhenDone: boolean;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLElement>(null);
+  const focusInside = useRef(false);
+  const wasActive = useRef(active);
+  useEffect(() => {
+    const node = ref.current;
+    if (wasActive.current && !active && node) {
+      const lost = document.activeElement === null || document.activeElement === document.body;
+      if (focusWhenDone || (focusInside.current && lost)) {
+        node.focus();
+      }
+    }
+    wasActive.current = active;
+  }, [active, focusWhenDone]);
+  return (
+    <Card
+      withBorder
+      ref={ref}
+      component="article"
+      tabIndex={-1}
+      aria-label={label}
+      aria-busy={active || undefined}
+      onFocus={() => {
+        focusInside.current = true;
+      }}
+      onBlur={(event) => {
+        focusInside.current = ref.current?.contains(event.relatedTarget as Node | null) ?? false;
+      }}
+    >
+      {children}
+    </Card>
+  );
+}
+
 function Conversation({ projectId, conversationId }: { projectId: number; conversationId: number }) {
   const { t } = useTranslation();
   const conversation = useConversation(projectId, conversationId);
@@ -169,6 +218,9 @@ function Conversation({ projectId, conversationId }: { projectId: number; conver
   const cancel = useCancelRun();
   // Turno con IA cuyos cambios de estado se anuncian: el último enviado o el que está en curso al abrir.
   const [watchedId, setWatchedId] = useState<number | null>(null);
+  // Turno cuyo «Detener» pidió el usuario (al terminar, el foco pasa a su tarjeta) y turno que se está reintentando.
+  const [stoppedId, setStoppedId] = useState<number | null>(null);
+  const [retryingId, setRetryingId] = useState<number | null>(null);
   const watched = turns.data?.items.find((item) => item.id === (watchedId ?? activeAi?.id));
 
   if (conversation.isError) {
@@ -217,18 +269,28 @@ function Conversation({ projectId, conversationId }: { projectId: number; conver
     const key = JSON.stringify(body);
     const clientTurnId = pending?.body === key ? pending.id : newClientTurnId();
     setPending({ id: clientTurnId, body: key });
+    setRetryingId(null);
     send(body, clientTurnId);
   };
   // Reintentar es otra petición: siempre con un id nuevo.
   const retry = (turn: Turn) => {
     setPending(null);
+    setRetryingId(turn.id);
     send(retryBody(turn), newClientTurnId());
   };
+  const refreshTurns = () =>
+    void queryClient.invalidateQueries({ queryKey: turnsKey(projectId, conversationId) });
   const stop = (turn: Turn) => {
     if (!turn.run_id) return;
     setWatchedId(turn.id);
+    setStoppedId(turn.id);
     cancel.mutate(turn.run_id, {
-      onSettled: () => void queryClient.invalidateQueries({ queryKey: turnsKey(projectId, conversationId) }),
+      onSuccess: refreshTurns,
+      onError: (error) => {
+        refreshTurns();
+        // 409: el run ya había terminado; el historial refrescado lo dice, no es un error que mostrar.
+        if (isApiError(error, 409)) cancel.reset();
+      },
     });
   };
 
@@ -251,12 +313,11 @@ function Conversation({ projectId, conversationId }: { projectId: number; conver
       {pages > 1 && <Pagination size="sm" total={pages} value={page} onChange={setPage} />}
       {turns.data?.items.length === 0 && !create.isPending && <Text c="dimmed">{t('chat.turn.empty')}</Text>}
       {turns.data?.items.map((turn) => (
-        <Card
-          withBorder
+        <TurnCard
           key={turn.id}
-          component="article"
-          aria-label={t('chat.turn.label', { seq: turn.seq })}
-          aria-busy={isAiActive(turn) || undefined}
+          label={t('chat.turn.label', { seq: turn.seq })}
+          active={isAiActive(turn)}
+          focusWhenDone={turn.id === stoppedId}
         >
           <Stack gap="xs">
             {turn.scope_changed && (
@@ -273,13 +334,13 @@ function Conversation({ projectId, conversationId }: { projectId: number; conver
                 stopping={cancel.isPending && cancel.variables === turn.run_id}
                 onStop={stop}
                 onRetry={retry}
-                retrying={create.isPending}
+                retrying={create.isPending && retryingId === turn.id}
               />
             ) : (
               <TurnResult projectId={projectId} conversationId={conversationId} turn={turn} />
             )}
           </Stack>
-        </Card>
+        </TurnCard>
       ))}
       {create.isPending && (
         <Card withBorder aria-busy="true">
@@ -298,6 +359,7 @@ function Conversation({ projectId, conversationId }: { projectId: number; conver
           scope={scope}
           onScopeChange={setScope}
           pending={create.isPending}
+          aiBusy={activeAi !== undefined}
           onSubmit={submit}
         />
       </Card>

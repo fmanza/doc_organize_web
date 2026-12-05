@@ -38,13 +38,13 @@ function DestinationBadge({ value }: { value: string | null }) {
   }
   if (value === 'local' || value === 'external') {
     return (
-      <Badge variant="light" color={value === 'local' ? 'teal' : 'orange'}>
+      <Badge variant="filled" autoContrast color={value === 'local' ? 'teal.8' : 'orange.8'}>
         {value === 'local' ? t('ai.settings.destination.local') : t('ai.settings.destination.external')}
       </Badge>
     );
   }
   return (
-    <Badge variant="light" color="gray">
+    <Badge variant="filled" autoContrast color="gray.3">
       {t('ai.settings.destination.unclassified')}
     </Badge>
   );
