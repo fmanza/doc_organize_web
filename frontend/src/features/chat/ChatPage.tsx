@@ -33,6 +33,7 @@ import {
   TURN_PAGE,
   type TurnCreate,
   useConversation,
+  useConversations,
   useCreateTurn,
   useScopeOptions,
   useTurns,
@@ -60,7 +61,9 @@ function TurnHeader({ turn }: { turn: Turn }) {
       ? `«${request.text ?? ''}»`
       : turn.operation === 'count'
         ? t(`chat.groupBy.${request.group_by ?? 'domain'}`)
-        : t(`chat.listFilter.${request.list_filter ?? 'all'}`);
+        : [t(`chat.listFilter.${request.list_filter ?? 'all'}`), request.list_value]
+            .filter(Boolean)
+            .join(': ');
   return (
     <Group justify="space-between" gap="xs" wrap="wrap">
       <Group gap="xs">
@@ -81,8 +84,14 @@ function Conversation({ projectId, conversationId }: { projectId: number; conver
   const [page, setPage] = useState(1);
   const turns = useTurns(projectId, conversationId, page);
   const create = useCreateTurn(projectId, conversationId);
-  const [scope, setScope] = useState<ChatScope>(DEFAULT_SCOPE);
-  const [pendingId, setPendingId] = useState<string | null>(null);
+  // Mientras el usuario no lo cambie, el ámbito es el del último turno: al abrir una conversación la interfaz nunca
+  // cambia el ámbito por su cuenta.
+  const [chosenScope, setScope] = useState<ChatScope | null>(null);
+  const lastScope = turns.data?.items.at(-1)?.request.scope as Partial<ChatScope> | undefined;
+  const scope: ChatScope = chosenScope ?? { ...DEFAULT_SCOPE, ...lastScope };
+  // Turno enviado sin respuesta: un reintento con el mismo cuerpo reutiliza su id (el servidor no lo repite).
+  const [pending, setPending] = useState<{ id: string; body: string } | null>(null);
+  const [done, setDone] = useState(false);
 
   if (conversation.isError) {
     return isApiError(conversation.error, 404) ? (
@@ -93,17 +102,25 @@ function Conversation({ projectId, conversationId }: { projectId: number; conver
   }
   const total = turns.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / TURN_PAGE));
-  const status = create.isPending ? t('chat.status.running') : create.isError ? t('chat.status.error') : '';
+  const status = create.isPending
+    ? t('chat.status.running')
+    : create.isError
+      ? t('chat.status.error')
+      : done
+        ? t('chat.status.done')
+        : '';
 
   const submit = (body: Omit<TurnCreate, 'client_turn_id'>) => {
-    // Un reintento tras un error de red reutiliza el id: el servidor no repite el turno.
-    const clientTurnId = create.isError && pendingId ? pendingId : newClientTurnId();
-    setPendingId(clientTurnId);
+    const key = JSON.stringify(body);
+    const clientTurnId = pending?.body === key ? pending.id : newClientTurnId();
+    setPending({ id: clientTurnId, body: key });
+    setDone(false);
     create.mutate(
       { ...body, client_turn_id: clientTurnId },
       {
         onSuccess: () => {
-          setPendingId(null);
+          setPending(null);
+          setDone(true);
           setPage(Math.max(1, Math.ceil((total + 1) / TURN_PAGE)));
         },
       },
@@ -180,7 +197,9 @@ export function ChatPage() {
   const projectId = Number(useParams().projectId);
   const project = useProject(projectId);
   const [params, setParams] = useSearchParams();
-  const selected = params.get('c') ? Number(params.get('c')) : null;
+  const raw = Number(params.get('c'));
+  const selected = Number.isInteger(raw) && raw > 0 ? raw : null;
+  const conversations = useConversations(projectId, '', 1);
   const select = (id: number | null) => setParams(id === null ? {} : { c: String(id) });
 
   if (project.isPending) {
@@ -192,6 +211,14 @@ export function ChatPage() {
   }
   if (project.isError) {
     return <ErrorAlert error={project.error} />;
+  }
+  if (isApiError(conversations.error, 403) && conversations.error.problem.code === 'chat_disabled') {
+    return (
+      <Stack>
+        <Title order={2}>{t('chat.title')}</Title>
+        <Alert color="gray">{t('chat.disabled')}</Alert>
+      </Stack>
+    );
   }
   return (
     <Stack>

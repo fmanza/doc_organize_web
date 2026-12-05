@@ -132,7 +132,8 @@ export function joinRelative(base: string, relative: string): string | null {
 // --- normalización (la misma que el índice de pasajes: NFC, minúsculas, sin tildes, espacios colapsados) ---------
 
 function foldChar(char: string): string {
-  const base = char.normalize('NFD')[0] ?? char;
+  // Por punto de código, como el índice en Python: fuera del BMP un carácter son dos unidades UTF-16.
+  const base = Array.from(char.normalize('NFD'))[0] ?? char;
   const lower = base.toLowerCase();
   return lower.length === 1 ? lower : char;
 }
@@ -153,14 +154,15 @@ export function headingSlug(text: string): string {
 /** Pone ids únicos a los títulos y devuelve el del último título de `section`, si está. */
 function addHeadingIds(fragment: DocumentFragment, section: string | null): string | null {
   const wanted = section ? normalizeText(section.split('›').at(-1) ?? '') : '';
-  const used = new Map<string, number>();
+  const used = new Set<string>();
   let target: string | null = null;
   for (const heading of Array.from(fragment.querySelectorAll('h1, h2, h3, h4, h5, h6'))) {
     const text = heading.textContent ?? '';
     const base = headingSlug(text);
-    const n = used.get(base) ?? 0;
-    used.set(base, n + 1);
-    const id = n === 0 ? base : `${base}-${n + 1}`;
+    // «Título», «Título» y «Título 2» → sec-titulo, sec-titulo-2 y sec-titulo-2-2 (nunca un id repetido).
+    let id = base;
+    for (let n = 2; used.has(id); n += 1) id = `${base}-${n}`;
+    used.add(id);
     heading.setAttribute('id', id);
     if (wanted && target === null && normalizeText(text) === wanted) target = id;
   }

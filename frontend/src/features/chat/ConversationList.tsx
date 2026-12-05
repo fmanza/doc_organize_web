@@ -1,4 +1,16 @@
-import { ActionIcon, Button, Group, Menu, NavLink, Pagination, Stack, Text, TextInput } from '@mantine/core';
+import {
+  ActionIcon,
+  Button,
+  Center,
+  Group,
+  Loader,
+  Menu,
+  NavLink,
+  Pagination,
+  Stack,
+  Text,
+  TextInput,
+} from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -60,7 +72,11 @@ export function ConversationList({ projectId, selected, onSelect }: Conversation
         rightSectionPointerEvents="auto"
         rightSection={<ClearSection text={text} onClear={() => setText('')} />}
       />
-      {conversations.isError ? (
+      {conversations.isPending ? (
+        <Center>
+          <Loader size="sm" aria-label={t('common.loading')} />
+        </Center>
+      ) : conversations.isError ? (
         <ErrorAlert error={conversations.error} />
       ) : conversations.data?.items.length === 0 ? (
         <Text size="sm" c="dimmed">

@@ -339,6 +339,58 @@ describe('ChatPage', () => {
 
     renderRoute('/projects/7/chat');
 
-    expect(await screen.findByText('Chat desactivado')).toBeInTheDocument();
+    expect(await screen.findByText(/El chat está desactivado en esta instalación/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Nueva conversación' })).not.toBeInTheDocument();
+  });
+
+  it('reintenta con el mismo id solo si la consulta no cambió, y anuncia que terminó', async () => {
+    let fail = true;
+    const fetchMock = stubApi(
+      routes({
+        [`POST ${BASE}/conversations/3/turns`]: () =>
+          fail
+            ? { status: 503, body: { title: 'No disponible', status: 503 } }
+            : { status: 201, body: SEARCH_TURN },
+      }),
+    );
+    const user = userEvent.setup();
+
+    renderRoute('/projects/7/chat?c=3');
+
+    const text = await screen.findByRole('textbox', { name: /Qué buscar/ });
+    await user.type(text, 'luz');
+    await user.click(screen.getByRole('button', { name: 'Buscar' }));
+    expect(await screen.findByText('La consulta no se ha podido completar.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Buscar' }));
+    await waitFor(() => expect(callsTo(fetchMock, 'POST', `${BASE}/conversations/3/turns`)).toHaveLength(2));
+    await user.type(text, ' cara');
+    fail = false;
+    await user.click(screen.getByRole('button', { name: 'Buscar' }));
+    expect(await screen.findByText('Consulta completada.')).toBeInTheDocument();
+
+    const ids = await Promise.all(
+      callsTo(fetchMock, 'POST', `${BASE}/conversations/3/turns`).map(
+        async (request) => ((await request.json()) as { client_turn_id: string }).client_turn_id,
+      ),
+    );
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[2]).not.toBe(ids[0]);
+  });
+
+  it('abre la conversación con el ámbito de su último turno', async () => {
+    stubApi(
+      routes({
+        [`GET ${BASE}/conversations/3/turns`]: {
+          body: {
+            items: [turn({ request: { ...SEARCH_TURN.request, scope: { ...SCOPE, corpus: 'all' } } })],
+            total: 1,
+          },
+        },
+      }),
+    );
+
+    renderRoute('/projects/7/chat?c=3');
+
+    expect(await screen.findByText(/Incluye los documentos convertidos que no están/)).toBeInTheDocument();
   });
 });

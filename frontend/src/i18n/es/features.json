@@ -2250,7 +2250,8 @@
     },
     "status": {
       "running": "Consultando…",
-      "error": "La consulta no se ha podido completar."
+      "error": "La consulta no se ha podido completar.",
+      "done": "Consulta completada."
     },
     "turn": {
       "label": "Consulta {{seq}}",
@@ -2338,6 +2339,7 @@
         "not_converted_one": "{{formatted}} documento del contexto aún sin convertir.",
         "not_converted_other": "{{formatted}} documentos del contexto aún sin convertir."
       }
-    }
+    },
+    "disabled": "El chat está desactivado en esta instalación. Un administrador puede activarlo en Ajustes."
   }
 }

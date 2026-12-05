@@ -1,4 +1,18 @@
-import { Alert, Anchor, Badge, Card, Group, List, Mark, Pagination, Stack, Table, Text } from '@mantine/core';
+import {
+  Alert,
+  Anchor,
+  Badge,
+  Card,
+  Center,
+  Group,
+  List,
+  Loader,
+  Mark,
+  Pagination,
+  Stack,
+  Table,
+  Text,
+} from '@mantine/core';
 import { useState } from 'react';
 import { type TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -236,6 +250,11 @@ function ListView({
         {pages > 1 && ` ${t('chat.list.page', { page, pages })}`}
       </Text>
       {more.isError && <ErrorAlert error={more.error} />}
+      {page > 1 && more.isPending && (
+        <Center aria-busy="true">
+          <Loader size="sm" aria-label={t('common.loading')} />
+        </Center>
+      )}
       {items.length > 0 && (
         <Table striped withTableBorder aria-busy={more.isFetching}>
           <Table.Thead>

@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { callsTo, session, stubApi, USER } from '../../test/api';
 import { PROJECT, runOut } from '../../test/fixtures';
 import { renderRoute } from '../../test/render';
-import { joinRelative, renderMarkdown } from './renderMarkdown';
+import { joinRelative, renderMarkdown, renderViewer } from './renderMarkdown';
 import { snippetParts } from './useDocuments';
 
 const PROJECT_ROUTES = { 'GET /api/v1/projects/7': { body: PROJECT } };
@@ -49,6 +49,18 @@ describe('renderMarkdown', () => {
       '/visor?path=img/factura/p1.png',
     ]);
     expect(doc.body.textContent).toContain('externa');
+  });
+
+  it('no repite ids de título y compara por punto de código', () => {
+    const view = renderViewer('# Título\n\n# Título\n\n# Título 2\n\nhola 😀 adiós', () => null, {
+      section: 'A › Título 2',
+      quote: '😁 adiós',
+    });
+    const doc = new DOMParser().parseFromString(`<div>${view.html}</div>`, 'text/html');
+    const ids = Array.from(doc.querySelectorAll('h1')).map((h) => h.id);
+    expect(new Set(ids).size).toBe(3);
+    expect(view.target).toBe(ids[2]);
+    expect(view.quote).toBe('missing');
   });
 
   it('resuelve rutas relativas sin salir de Conversión/', () => {
