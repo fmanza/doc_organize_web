@@ -51,3 +51,48 @@ class ChatTextRequiredError(AppError):
     status = 422
     title = "Falta el texto de la búsqueda"
     code = "chat_text_required"
+
+
+class ChatAiDisabledError(AppError):
+    """El modo IA no está disponible en el proyecto (``reason``: ``not_configured``, ``not_classified`` o
+    ``external_not_allowed``)."""
+
+    status = 403
+    title = "El chat con IA no está disponible"
+    code = "chat_ai_disabled"
+
+    def __init__(self, detail: str | None = None, *, reason: str) -> None:
+        super().__init__(detail)
+        self.reason = reason
+
+    def extensions(self) -> dict[str, object]:
+        return {"reason": self.reason}
+
+
+class ChatTurnActiveError(AppError):
+    """Ya hay un turno con IA en cola o en marcha en la conversación."""
+
+    status = 409
+    title = "Ya hay una respuesta en curso"
+    code = "chat_turn_active"
+
+
+class ChatAiBusyError(AppError):
+    """El usuario tiene ya ``chat_ai_user_concurrency`` turnos con IA en cola o en marcha."""
+
+    status = 429
+    title = "Demasiadas respuestas con IA a la vez"
+    code = "chat_ai_busy"
+
+
+class ChatDocumentNotFoundError(AppError):
+    """El documento que se quiere resumir o comparar no está en el ámbito o no está indexado (404 uniforme)."""
+
+    status = 404
+    title = "Documento no encontrado en el ámbito"
+    code = "chat_document_not_found"
+
+
+#: Código del turno que termina por incompatibilidad del modelo (truncado silencioso, ventana insuficiente): va en el
+#: resultado del turno (``result.error_code``), no como respuesta HTTP.
+CHAT_MODEL_INCOMPATIBLE = "chat_model_incompatible"

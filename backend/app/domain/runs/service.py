@@ -28,6 +28,7 @@ from app.db.models import (
 )
 from app.db.results import affected_rows
 from app.domain.ai import settings as ai_settings
+from app.domain.chat import followup
 from app.domain.context import quality
 from app.domain.context import service as context
 from app.domain.duplicates import service as duplicates
@@ -414,7 +415,9 @@ def cancel(db: Session, run: Run, *, role: MemberRole | None, actor: User, ctx: 
         .where(Run.id == run.id, Run.status == "queued")
         .values(status="cancelled", finished_at=now, cancel_requested=True, cancel_reason="user")
     )
-    if not affected_rows(claimed):
+    if affected_rows(claimed):
+        followup.follow_run(db, run.id, "cancelled", None)  # turno del chat con IA en cola (fase 13)
+    else:
         db.execute(
             update(Run)
             .where(Run.id == run.id, Run.status == "running")

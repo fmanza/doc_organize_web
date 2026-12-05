@@ -7,7 +7,8 @@
 - **Revalidación al mostrar** (§13): cada vez que se lee un turno se aplican la autorización y la exclusión actuales. Un
   turno que dependa de un documento ahora excluido queda **restringido** completo; una fuente cuyo pasaje cambió se
   marca «versión anterior» y una que ya no está, «no disponible».
-- **Garantía del modo sin IA** (§6): nada de este módulo importa ni llama a un modelo.
+- **Garantía del modo sin IA** (§6): nada de este módulo importa ni llama a un modelo. Los turnos con IA (fase 13) los
+  encola ``ai_turns`` y los ejecuta el worker; aquí solo se muestran, con la misma revalidación.
 - Los logs no llevan el texto de las consultas (§14).
 """
 
@@ -54,7 +55,12 @@ SEQ_ATTEMPTS: Final = 3
 
 Operation = Literal["search", "count", "list"]
 SourceState = Literal["ok", "changed", "unavailable"]
-TurnState = Literal["completed", "restricted", "error"]
+#: ``completed``/``partial``/``error`` finales; ``queued``/``running`` mientras el worker lo atiende (con IA);
+#: ``cancelled`` e ``interrupted`` (el worker se cortó: nunca se presenta como final); ``restricted`` al revalidar.
+TurnState = Literal["queued", "running", "completed", "partial", "error", "cancelled", "interrupted", "restricted"]
+_STORED_STATES: Final = frozenset({"queued", "running", "completed", "partial", "error", "cancelled", "interrupted"})
+#: Operaciones con fuentes guardadas (búsqueda y turnos con IA).
+_WITH_SOURCES: Final = frozenset({"search", "answer", "summarize", "compare"})
 
 
 def require_enabled(settings: Settings) -> None:
@@ -180,6 +186,7 @@ class SourceView:
     passage_id: str
     context_key: str | None
     state: SourceState
+    source_id: str | None = None
 
 
 @dataclass
@@ -198,6 +205,8 @@ class TurnView:
     created_at: datetime
     sources: list[SourceView] = field(default_factory=list)
     scope_changed: bool = False
+    mode: str = "search"
+    run_id: str | None = None
 
 
 def _suggestions(request: TurnRequest, result: PassageSearchResult) -> list[str]:
@@ -477,7 +486,7 @@ def revalidate(db: Session, settings: Settings, project: Project, turns: list[Ch
     fingerprint = exclusion_fingerprint(project, effective)
     excluded = OutputExclusion(project.source_subpaths, effective)
     folders = list(project.source_subpaths)
-    turn_ids = [turn.id for turn in turns if turn.operation == "search"]
+    turn_ids = [turn.id for turn in turns if turn.operation in _WITH_SOURCES]
     by_turn: dict[int, list[ChatTurnSource]] = {turn_id: [] for turn_id in turn_ids}
     if turn_ids:
         for source in db.scalars(
@@ -496,11 +505,17 @@ def revalidate(db: Session, settings: Settings, project: Project, turns: list[Ch
             operation=turn.operation,
             request=request,
             result=turn.result,
-            state="error" if turn.status == "error" else "completed",
+            state=_stored_state(turn),
             generation=turn.generation,
             created_at=turn.created_at,
+            mode=turn.mode,
+            run_id=turn.run_id,
         )
-        if turn.operation == "search":
+        if view.state in ("queued", "running", "cancelled", "interrupted") or (view.state == "error" and turn.run_id):
+            # Turno con IA sin respuesta: no tiene fuentes ni totales que revalidar.
+            views.append(view)
+            continue
+        if turn.operation in _WITH_SOURCES:
             sources = by_turn.get(turn.id, [])
             # Fuera de las carpetas actuales del proyecto o excluida.
             hidden = any(
@@ -518,6 +533,14 @@ def revalidate(db: Session, settings: Settings, project: Project, turns: list[Ch
             view.state, view.result = "restricted", None
         views.append(view)
     return views
+
+
+def _stored_state(turn: ChatTurn) -> TurnState:
+    """Estado guardado del turno; uno con IA aún activo cuyo run ya no existe (purgado) cuenta como interrumpido."""
+    status = turn.status if turn.status in _STORED_STATES else "error"
+    if status in ("queued", "running") and turn.run_id is None:
+        return "interrupted"
+    return status  # type: ignore[return-value]
 
 
 def _source_view(source: ChatTurnSource, hashes: dict[str, dict[str, str]] | None) -> SourceView:
@@ -540,4 +563,5 @@ def _source_view(source: ChatTurnSource, hashes: dict[str, dict[str, str]] | Non
         passage_id=source.passage_id,
         context_key=source.context_key,
         state=state,
+        source_id=source.source_id,
     )

@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import PeriodicTask, Run, UTCDateTime, utcnow
 from app.db.results import affected_rows
+from app.domain.chat import followup
 from app.domain.runs import events
 
 _CLAIM: Final = text(
@@ -88,6 +89,9 @@ def finish(db: Session, run_id: str, status: str, *, code: str | None = None, me
         if not closed:
             db.rollback()
             return False
+        # Un turno del chat con IA que la operación no llegó a cerrar sigue al run (fase 13): cancelado, interrumpido
+        # (caída o reinicio del worker) o con error, en la misma transacción.
+        followup.follow_run(db, run_id, status, code)
         events.stage(db, run_id, [("status", data), ("end", data)])
         try:
             db.commit()

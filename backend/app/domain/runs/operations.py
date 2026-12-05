@@ -386,6 +386,17 @@ class ContextAuditParams(_Params):
     operation: Literal["context_audit"] = "context_audit"
 
 
+class ChatAnswerParams(_Params):
+    """Turno del chat con IA (fase 13, cola ``chat``): pregunta, resumen o comparación. **No se encola por** ``POST
+    /runs``: lo crea ``POST …/conversations/{cid}/turns`` y no lleva texto (lo lee el worker del turno, privado de su
+    autor)."""
+
+    operation: Literal["chat_answer"] = "chat_answer"
+    conversation_id: int = Field(ge=1)
+    turn_id: int = Field(ge=1)
+
+
+#: Lo que se puede encolar por ``POST /projects/{id}/runs``.
 RunParams = Annotated[
     NoopParams
     | HistoryClearParams
@@ -410,7 +421,33 @@ RunParams = Annotated[
     | ContextAuditParams,
     Field(discriminator="operation"),
 ]
-RUN_PARAMS: Final[TypeAdapter[RunParams]] = TypeAdapter(RunParams)
+#: Lo que ejecuta el worker: ``RunParams`` y las operaciones internas (los turnos del chat con IA).
+JobParams = Annotated[
+    NoopParams
+    | HistoryClearParams
+    | ProjectMoveParams
+    | ProjectDeleteParams
+    | ScanParams
+    | ExportZipParams
+    | ExportXlsxParams
+    | ExportSiteParams
+    | ExportAiBundleParams
+    | SearchIndexParams
+    | DedupPreviewParams
+    | DedupApplyParams
+    | ContextBuildParams
+    | ContextDeleteParams
+    | TaxonomyDraftParams
+    | ContextEvaluateParams
+    | ContextDryRunParams
+    | TaxonomyAgentParams
+    | TaxonomyCheckParams
+    | ContextReviewAgentParams
+    | ContextAuditParams
+    | ChatAnswerParams,
+    Field(discriminator="operation"),
+]
+RUN_PARAMS: Final[TypeAdapter[JobParams]] = TypeAdapter(JobParams)
 
 #: Parámetros que deben coincidir entre la vista previa y la ejecución real.
 _PREVIEW_KEYS: Final[dict[str, tuple[str, ...]]] = {
@@ -470,6 +507,8 @@ OPERATIONS: Final[dict[str, OperationSpec]] = {
     "taxonomy_check": OperationSpec(min_role="editor"),
     "context_review_agent": OperationSpec(min_role="editor"),
     "context_audit": OperationSpec(min_role="viewer"),
+    # Chat con IA (fase 13): cualquier miembro, en su propia cola (``worker-chat`` sin Docling); solo por el chat.
+    "chat_answer": OperationSpec(min_role="viewer", queue="chat"),
 }
 
 
