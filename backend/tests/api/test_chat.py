@@ -9,11 +9,19 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import event, select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.db.models import AppSetting, ContextDocument, Conversation, ProjectContext, User
+from app.db.models import (
+    AppSetting,
+    ChatTurn,
+    ContextDocument,
+    ContextDocumentAxisValue,
+    Conversation,
+    ProjectContext,
+    User,
+)
 from app.domain.chat import service as chat_service
 from tests.api.test_documents import _index, _write_output, conversion
 from tests.api.test_documents import project as project  # noqa: F401 - fixture con carpetas 2024 y 2025
@@ -274,7 +282,8 @@ def test_turns_are_revalidated_after_exclusion_change_and_deletion(
     assert changed[2]["state"] == "completed"
     assert saved.status_code == 200, saved.text
     assert restricted[0]["state"] == "restricted" and restricted[0]["sources"] == [] and restricted[0]["result"] is None
-    assert restricted[1]["state"] == "completed"
+    # Con otra exclusión, los totales guardados de una búsqueda ya no valen aunque sus fuentes sigan visibles.
+    assert restricted[1]["state"] == "restricted"
     assert restricted[2]["state"] == "restricted"  # el recuento dependía de la exclusión anterior
 
 
@@ -384,3 +393,83 @@ def test_other_projects_conversations_are_not_reachable(
     response = user_client.get(f"/api/v1/projects/{other['id']}/conversations/{conversation_id}")
 
     assert response.status_code == 404 and response.json()["code"] == "conversation_not_found"
+
+
+# --- auditoría de la fase 12 ----------------------------------------------------------------------------------------
+
+
+def test_outputs_of_folders_no_longer_in_the_project_are_not_shown(
+    user_client: TestClient, project: dict[str, object], db: Session, migrated: Settings
+) -> None:
+    """Las salidas de una carpeta que se quitó del proyecto siguen en ``Conversión/`` y en el índice: ni ``/search`` ni
+    el chat las muestran (puerta 1)."""
+    _seed(db, migrated, project)
+    _write_output(conversion(migrated), "2023/vieja.md", "# Vieja\n\nLa luz de una carpeta quitada.", "vieja.pdf")
+    _index(migrated, project)
+    url = _conversation(user_client, project)
+
+    found = user_client.get(f"/api/v1/projects/{project['id']}/search", params={"q": "quitada"}).json()
+    turn = _turn(user_client, url, "turno-0001", operation="search", text="quitada", scope={"corpus": "all"}).json()
+
+    assert found["total"] == 0
+    assert turn["state"] == "completed" and turn["result"]["documents"] == 0
+
+
+def test_two_different_turns_at_once_both_get_saved(
+    user_client: TestClient, project: dict[str, object], db: Session, migrated: Settings
+) -> None:
+    """Otro turno distinto que toma el mismo ``seq`` a la vez: se recalcula en lugar de dar un 500."""
+    _seed(db, migrated, project)
+    url = _conversation(user_client, project)
+    conversation_id = int(url.rsplit("/", 1)[1])
+    raced: list[bool] = []
+
+    def competitor(session: Session, _context: object, _instances: object) -> None:
+        if raced or not any(isinstance(obj, ChatTurn) for obj in session.new):
+            return
+        raced.append(True)
+        with session.bind.connect() as other:  # type: ignore[union-attr]
+            other.execute(
+                ChatTurn.__table__.insert().values(  # type: ignore[attr-defined]
+                    conversation_id=conversation_id,
+                    seq=1,
+                    client_turn_id="otro-turno-1",
+                    mode="search",
+                    operation="count",
+                    request={},
+                    result={},
+                    status="completed",
+                )
+            )
+            other.commit()
+
+    event.listen(Session, "before_flush", competitor)
+    try:
+        created = _turn(user_client, url, "turno-0001", operation="count")
+    finally:
+        event.remove(Session, "before_flush", competitor)
+
+    assert raced and created.status_code == 201, created.text
+    assert created.json()["seq"] == 2
+
+
+def test_scope_axis_counts_follow_the_exclusion(
+    user_client: TestClient, project: dict[str, object], db: Session, migrated: Settings
+) -> None:
+    _seed(db, migrated, project)
+    pid = int(project["id"])  # type: ignore[call-overload]
+    context = db.get(ProjectContext, pid)
+    assert context is not None
+    context.taxonomy_axes = [{"key": "area", "name": "Área", "values": [{"slug": "ti", "name": "TI"}]}]
+    for seq in (0, 3):  # factura y acta
+        db.add(ContextDocumentAxisValue(project_id=pid, seq=seq, axis="area", slug="ti", name="TI"))
+    db.commit()
+    saved = user_client.put(
+        f"/api/v1/projects/{pid}/exclusions",
+        json={"excluded": [], "ignore_patterns": ["acta*"], "exclude_system_folders": False},
+    )
+    assert saved.status_code == 200, saved.text
+
+    axes = user_client.get(f"/api/v1/projects/{pid}/chat/scope").json()["axes"]
+
+    assert axes == [{"key": "area", "name": "Área", "values": [{"key": "ti", "label": "TI", "documents": 1}]}]

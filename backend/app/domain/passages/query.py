@@ -42,6 +42,7 @@ MAX_QUERY_CHARS: Final = 500
 #: Pesos BM25 de ``title``, ``section`` y ``body``.
 WEIGHTS: Final = (3.0, 1.5, 1.0)
 _PHRASE: Final = re.compile(r'"([^"]+)"')
+_HAS_ALNUM: Final = re.compile(r"[^\W_]")
 #: Código o referencia: partes unidas por separadores, y el número que lo sigue («CCN-STIC 817»).
 _CODE: Final = re.compile(r"\w+(?:[.\-_/:]\w+)+(?:\s+\d[\w.\-]*)?", re.UNICODE)
 
@@ -77,12 +78,16 @@ def compile_query(text: str, mode: SearchMode = "auto") -> CompiledQuery:
         if mode == "auto":
             codes = _CODE.findall(rest)
             rest = _CODE.sub(" ", rest)
+    # Sin ninguna letra ni dígito («___») no es un código ni una frase: sería una condición obligatoria imposible.
+    codes = [code for code in codes if _HAS_ALNUM.search(code)]
+    phrases = [phrase for phrase in phrases if _HAS_ALNUM.search(phrase)]
     for phrase in [*phrases, *codes]:
         compiled = _phrase(phrase)
         if compiled:
             required.append(compiled)
             terms += [fold(token) for token in words(phrase)]
     tokens = words(rest)[:MAX_WORDS]
+    tokens = [token for token in tokens if _HAS_ALNUM.search(token)]
     meaningful = [token for token in tokens if not is_stopword(token) and len(token) >= 2]
     chosen = meaningful or ([] if required else [token for token in tokens if len(token) >= 2])
     optional = [f'"{token}"*' if len(token) >= MIN_PREFIX else f'"{token}"' for token in chosen]

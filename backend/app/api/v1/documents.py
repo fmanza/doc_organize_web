@@ -26,7 +26,7 @@ from app.api.v1.schemas import (
 from app.api.v1.schemas.chat import OutputAnnotations
 from app.domain.documents import service as documents
 from app.domain.passages.query import VisibleFn, search_passages
-from app.domain.passages.store import folder_of
+from app.domain.passages.store import folder_of, in_project
 from app.domain.projects import exclusions
 from app.domain.projects import service as projects
 from app.domain.projects.exclusions import OutputExclusion
@@ -339,6 +339,8 @@ def output_visibility(project_folders: list[str], selected: list[str], excluded:
     every = chosen == set(project_folders)
 
     def visible(output: str, source: str | None, _key: str | None) -> bool:
+        if not in_project(output, project_folders):
+            return False
         if not every and folder_of(output, project_folders) not in chosen:
             return False
         return excluded.empty or not excluded(output, source)

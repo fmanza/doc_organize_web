@@ -34,7 +34,7 @@ from app.domain.chat.errors import (
 from app.domain.chat.scope import ChatScope, ResolvedScope, ScopeDocument, exclusion_fingerprint, resolve
 from app.domain.chat.structured import GroupBy, ListFilter
 from app.domain.passages.query import PassageSearchResult, SearchMode, passage_hashes, search_passages
-from app.domain.passages.store import folder_of
+from app.domain.passages.store import in_project
 from app.domain.projects import exclusions
 from app.domain.projects.exclusions import OutputExclusion
 from app.domain.projects.service import state_dir
@@ -49,6 +49,8 @@ MAX_SOURCES: Final = 20
 LIST_PAGE: Final = 50
 #: Grupos que guarda un recuento (los de más documentos).
 MAX_GROUPS: Final = 500
+#: Intentos al guardar un turno si otro turno simultáneo toma el mismo número de orden.
+SEQ_ATTEMPTS: Final = 3
 
 Operation = Literal["search", "count", "list"]
 SourceState = Literal["ok", "changed", "unavailable"]
@@ -353,30 +355,35 @@ def create_turn(
         result = _run_count(request, scope)
     else:
         result = _run_list(request, scope, limit=LIST_PAGE, offset=0)
-    previous = db.scalars(
-        select(ChatTurn).where(ChatTurn.conversation_id == conversation.id).order_by(ChatTurn.seq.desc()).limit(1)
-    ).first()
     stored_request = {**request.as_dict(), "fingerprint": scope.fingerprint}
-    turn = ChatTurn(
-        conversation_id=conversation.id,
-        seq=(previous.seq + 1) if previous else 1,
-        client_turn_id=request.client_turn_id,
-        mode="search",
-        operation=request.operation,
-        request=stored_request,
-        result=result,
-        generation=generation,
-        status="completed",
-    )
-    db.add(turn)
-    try:
-        db.flush()
-    except IntegrityError:  # doble envío simultáneo del mismo turno: gana el primero
-        db.rollback()
-        existing = _by_client_id(db, conversation, request.client_turn_id)
-        if existing is None:
-            raise
-        return revalidate(db, settings, project, [existing])[0]
+    for attempt in range(SEQ_ATTEMPTS):
+        previous = db.scalars(
+            select(ChatTurn).where(ChatTurn.conversation_id == conversation.id).order_by(ChatTurn.seq.desc()).limit(1)
+        ).first()
+        turn = ChatTurn(
+            conversation_id=conversation.id,
+            seq=(previous.seq + 1) if previous else 1,
+            client_turn_id=request.client_turn_id,
+            mode="search",
+            operation=request.operation,
+            request=stored_request,
+            result=result,
+            generation=generation,
+            status="completed",
+        )
+        db.add(turn)
+        try:
+            db.flush()
+            break
+        except IntegrityError:
+            db.rollback()
+            # Doble envío simultáneo del mismo turno: gana el primero.
+            existing = _by_client_id(db, conversation, request.client_turn_id)
+            if existing is not None:
+                return revalidate(db, settings, project, [existing])[0]
+            # Otro turno distinto tomó el mismo ``seq`` a la vez: se recalcula.
+            if attempt == SEQ_ATTEMPTS - 1:
+                raise
     for source in sources:
         source.turn_id = turn.id
         db.add(source)
@@ -495,13 +502,14 @@ def revalidate(db: Session, settings: Settings, project: Project, turns: list[Ch
         )
         if turn.operation == "search":
             sources = by_turn.get(turn.id, [])
-            # Fuera de las carpetas actuales del proyecto (``folder_of`` da la raíz si no cae en ninguna) o excluida.
+            # Fuera de las carpetas actuales del proyecto o excluida.
             hidden = any(
-                ("" not in folders and folder_of(s.output, folders) == "")
-                or (not excluded.empty and excluded(s.output, s.source))
+                not in_project(s.output, folders) or (not excluded.empty and excluded(s.output, s.source))
                 for s in sources
             )
-            if hidden:
+            # Si cambió la exclusión, los totales y el resumen guardados ya no valen (cuentan documentos que quizá ya
+            # no se pueden ver): el turno se restringe igual que un recuento o un listado.
+            if hidden or turn.request.get("fingerprint") != fingerprint:
                 view.state, view.result = "restricted", None
             else:
                 view.sources = [_source_view(source, hashes) for source in sources]

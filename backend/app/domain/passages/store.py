@@ -15,7 +15,7 @@ import json
 import os
 import sqlite3
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -24,7 +24,7 @@ from typing import Final
 
 from app.domain.passages.build import BUILD_VERSION, build_document
 from app.domain.passages.model import ConversionRecord, Coverage
-from app.domain.passages.text import code_key
+from app.domain.passages.text import code_key, nfc
 
 PASSAGES_DIR: Final = "passages"
 POINTER: Final = "current"
@@ -99,12 +99,21 @@ def is_building(project_state: Path) -> bool:
 
 
 def folder_of(output: str, folders: Iterable[str]) -> str:
-    """Carpeta de origen de una salida (la más larga que la contiene; ``""`` = la raíz)."""
+    """Carpeta de origen de una salida (la más larga que la contiene; ``""`` = la raíz). Compara en NFC: las salidas
+    de un recurso SMB servido desde macOS pueden llegar en NFD."""
+    output = nfc(output)
     best = ""
     for folder in folders:
-        if folder and (output == folder or output.startswith(f"{folder}/")) and len(folder) > len(best):
+        name = nfc(folder)
+        if name and (output == name or output.startswith(f"{name}/")) and len(name) > len(best):
             best = folder
     return best
+
+
+def in_project(output: str, folders: Sequence[str]) -> bool:
+    """Si la salida cae en alguna de las carpetas **actuales** del proyecto (las de una carpeta que se quitó siguen en
+    ``Conversión/`` hasta vaciar el histórico, y no se muestran)."""
+    return "" in folders or folder_of(output, folders) != ""
 
 
 def context_key(folder: str, source: str | None) -> str | None:
@@ -270,13 +279,14 @@ def update(
     folders: Iterable[str],
     read_json: JsonReader,
     page_counter: PageCounter | None = None,
-    conversion_errors: Iterable[tuple[str, str]] = (),
+    conversion_errors: Iterable[tuple[str, str]] | None = (),
     check_cancelled: Callable[[], None] = lambda: None,
     on_progress: Callable[[int, int], None] = lambda done, total: None,
 ) -> UpdateStats:
     """Construye y publica una generación nueva con las salidas de ``conversion_dir`` (incremental por ``mtime`` y
     tamaño del ``.md`` y del JSON). ``conversion_errors``: ``(carpeta, source_path)`` con error de conversión según la
-    caché de doc_organize (no tienen salida, pero cuentan como no indexados)."""
+    caché de doc_organize (no tienen salida, pero cuentan como no indexados); ``None`` = no se pudieron leer (origen
+    inaccesible) y se conservan los de la generación anterior, para no dar por completa una cobertura que no lo es."""
     root = passages_dir(project_state)
     root.mkdir(parents=True, exist_ok=True)
     folder_list = list(folders)
@@ -329,10 +339,11 @@ def update(
                     conn.commit()
                     on_progress(done, len(files))
                     check_cancelled()
-            conn.execute("DELETE FROM conversion_errors")
-            conn.executemany(
-                "INSERT OR IGNORE INTO conversion_errors (folder, source) VALUES (?, ?)", list(conversion_errors)
-            )
+            if conversion_errors is not None:
+                conn.execute("DELETE FROM conversion_errors")
+                conn.executemany(
+                    "INSERT OR IGNORE INTO conversion_errors (folder, source) VALUES (?, ?)", list(conversion_errors)
+                )
             conn.executemany(
                 "INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)",
                 [("built_at", datetime.now(UTC).isoformat()), ("generation", generation)],

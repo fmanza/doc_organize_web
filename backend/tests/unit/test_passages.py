@@ -25,6 +25,7 @@ from app.domain.passages.store import (
     context_key,
     current_generation,
     folder_of,
+    in_project,
     passages_dir,
     update,
 )
@@ -374,3 +375,31 @@ def test_stopword_only_query_still_searches(indexed: Path) -> None:
     result = search_passages(indexed, "de la", limit=5, offset=0)
     assert result.status == "ready"
     assert result.total > 0
+
+
+def test_unknown_conversion_errors_keep_the_previous_ones(corpus: tuple[Path, Path]) -> None:
+    """Auditoría de la fase 12: con el origen inaccesible no se leen los errores de conversión; se conservan los de la
+    generación anterior para no dar por completa la cobertura de «todos los convertidos» (puerta 4)."""
+    conversion, state = corpus
+    update(
+        state, conversion, folders=["corpus"], read_json=read_conversion_json, conversion_errors=[("corpus", "x.pdf")]
+    )
+
+    kept = update(state, conversion, folders=["corpus"], read_json=read_conversion_json, conversion_errors=None)
+    summary = search_passages(state, "presupuesto", limit=10, offset=0).summary
+
+    assert kept.not_indexed.get("conversion_error") == 1
+    assert summary is not None and summary.coverage == "partial"
+    assert "not_indexed:conversion_error" in summary.reasons
+
+
+def test_codes_and_phrases_without_letters_or_digits_are_ignored() -> None:
+    assert compile_query("____ seguridad").match == '("seguridad"*)'
+    assert compile_query('"--" seguridad').match == '("seguridad"*)'
+
+
+def test_folders_are_compared_in_nfc() -> None:
+    nfd = nfc("Año").replace("ñ", "n\u0303")
+    assert folder_of(f"{nfd}/x.md", ["Año"]) == "Año"
+    assert in_project(f"{nfd}/x.md", ["Año"]) and not in_project("viejo/x.md", ["Año"])
+    assert in_project("viejo/x.md", ["", "Año"])

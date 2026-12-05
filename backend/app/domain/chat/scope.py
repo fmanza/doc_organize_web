@@ -25,7 +25,7 @@ from app.db.models import ContextDocument, ContextDocumentAxisValue, Project, Pr
 from app.domain.chat.errors import ChatScopeEmptyError
 from app.domain.documents.service import select_folders
 from app.domain.passages.query import VisibleFn
-from app.domain.passages.store import context_key, folder_of
+from app.domain.passages.store import context_key, folder_of, in_project
 from app.domain.projects import exclusions
 from app.domain.projects.exclusions import OutputExclusion
 
@@ -196,6 +196,8 @@ def resolve(db: Session, project: Project, scope: ChatScope) -> ResolvedScope:
     hide_superseded = scope.versions == "current"
 
     def visible(output: str, source: str | None, key: str | None) -> bool:
+        if not in_project(output, project_folders):
+            return False
         if selected and folder_of(output, project_folders) not in selected:
             return False
         if not excluded.empty and excluded(output, source):

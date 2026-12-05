@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Response, status
+from sqlalchemy import select
 
 from app.api.deps import CurrentUser, DbSession, SettingsDep
 from app.api.v1.listing import LimitQuery, OffsetQuery
@@ -29,12 +30,11 @@ from app.api.v1.schemas.chat import (
     TurnPage,
 )
 from app.core.config import Settings
-from app.db.models import Project, ProjectContext, User
+from app.db.models import ContextDocumentAxisValue, Project, ProjectContext, User
 from app.domain.chat import service as chat
 from app.domain.chat.errors import ChatTextRequiredError
 from app.domain.chat.scope import ChatScope, resolve
 from app.domain.chat.service import TurnRequest, TurnView
-from app.domain.context.service import axis_counts
 from app.domain.passages.store import current_generation, is_building
 from app.domain.projects import service as projects
 from app.domain.projects.service import state_dir
@@ -276,7 +276,17 @@ def scope_options(project_id: int, user: CurrentUser, db: DbSession, settings: S
             ScopeOptionOut(key=slug, label=name or slug, documents=n)
             for slug, (name, n) in sorted(material_counts.items())
         ]
-        counts = axis_counts(db, project.id)
+        # Sobre los documentos del ámbito (exclusión efectiva aplicada), como los de dominio y tipo: los excluidos no
+        # cuentan ni se delatan por el recuento.
+        visible_seqs = {doc.seq for doc in resolved.documents}
+        counts: dict[tuple[str, str], int] = {}
+        for seq, axis_key, slug in db.execute(
+            select(ContextDocumentAxisValue.seq, ContextDocumentAxisValue.axis, ContextDocumentAxisValue.slug).where(
+                ContextDocumentAxisValue.project_id == project.id
+            )
+        ):
+            if seq in visible_seqs:
+                counts[(axis_key, slug)] = counts.get((axis_key, slug), 0) + 1
         organizing = {"domain", "material_type"}
         for axis in context.taxonomy_axes or []:
             key = str(axis.get("key") or "")

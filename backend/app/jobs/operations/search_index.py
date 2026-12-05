@@ -58,17 +58,23 @@ def reindex_project(ctx: JobContext, project: Project, paths: ProjectPaths, *, c
 
     Al final de un escaneo no se cancela: lo convertido ya está hecho y una cancelación tardía perdería sus recuentos.
     """
+    errors: list[tuple[str, str]] | None
     try:
         resolved = dict(source_folders(ctx, project))
-    except JobFailed as exc:  # sin origen se indexa igual, sin cobertura de páginas ni errores de conversión
-        ctx.log(f"{exc.message} Se indexa sin contar páginas ni errores de conversión.", level="warning")
+    except JobFailed as exc:
+        # Sin origen se indexa igual, sin cobertura de páginas; los errores de conversión de la vez anterior se
+        # conservan (sin ellos, «todos los convertidos» parecería completo).
+        ctx.log(f"{exc.message} Se indexa sin contar páginas ni leer errores de conversión.", level="warning")
         resolved = {}
     folders = {subpath: absolute.resolve() for subpath, absolute in resolved.items()}
-    errors = [
-        (subpath, source)
-        for subpath, absolute in folders.items()
-        for source in failed_conversions(folder_cache(paths.state, subpath), root=absolute)
-    ]
+    if resolved or not project.source_subpaths:
+        errors = [
+            (subpath, source)
+            for subpath, absolute in folders.items()
+            for source in failed_conversions(folder_cache(paths.state, subpath), root=absolute)
+        ]
+    else:
+        errors = None
     return update(
         paths.state,
         paths.output.absolute / CONVERSION_DIR,
