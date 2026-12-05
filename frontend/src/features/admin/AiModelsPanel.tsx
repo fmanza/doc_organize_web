@@ -16,9 +16,39 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatDateTime } from '../../components/format';
 import { FieldInput, SaveBar } from './AiFamilyCard';
-import { OWN_MODEL_TASKS, type PushToast, aliasFor, errorToast, toastFor } from './aiSettingsShared';
+import {
+  OWN_MODEL_TASKS,
+  type PushToast,
+  aliasFor,
+  errorToast,
+  isDestinationField,
+  toastFor,
+} from './aiSettingsShared';
 import { type AiFamily, type AiField, type AiTask, type AiTestResult, useTestAiFamily } from './useAi';
 import { useFamilyForm } from './useFamilyForm';
+
+function DestinationBadge({ value }: { value: string | null }) {
+  const { t } = useTranslation();
+  if (value === null) {
+    return (
+      <Text size="sm" c="dimmed">
+        —
+      </Text>
+    );
+  }
+  if (value === 'local' || value === 'external') {
+    return (
+      <Badge variant="light" color={value === 'local' ? 'teal' : 'orange'}>
+        {value === 'local' ? t('ai.settings.destination.local') : t('ai.settings.destination.external')}
+      </Badge>
+    );
+  }
+  return (
+    <Badge variant="light" color="gray">
+      {t('ai.settings.destination.unclassified')}
+    </Badge>
+  );
+}
 
 export function ModelsPanel({
   family,
@@ -66,6 +96,12 @@ export function ModelsPanel({
     }
     return (form.values[field.name] ?? '').trim() || field.value || t('ai.settings.table.generalBudget');
   };
+  /** Destino escrito o guardado (ADR-020); `null` si la tarea no tiene el campo. */
+  const destinationOf = (task: AiTask): string | null => {
+    const field = byTask.get(task)?.find(isDestinationField);
+    return field ? (form.values[field.name] ?? '') : null;
+  };
+  const hasDestinations = tasks.some((task) => destinationOf(task) !== null);
   const testable = (task: AiTask) => form.testable && modelOf(task) !== null;
   const busy = probe.isPending || testingAll;
 
@@ -162,6 +198,7 @@ export function ModelsPanel({
                 <Table.Th>{t('ai.settings.table.model')}</Table.Th>
                 <Table.Th>{t('ai.settings.table.ownKey')}</Table.Th>
                 <Table.Th>{t('ai.settings.table.budget')}</Table.Th>
+                {hasDestinations && <Table.Th>{t('ai.settings.table.destination')}</Table.Th>}
                 <Table.Th>{t('ai.settings.table.lastTest')}</Table.Th>
                 <Table.Th>
                   <VisuallyHidden>{t('common.actions')}</VisuallyHidden>
@@ -200,6 +237,11 @@ export function ModelsPanel({
                     </Table.Td>
                     <Table.Td>{hasOwnKey(task) ? t('common.yes') : '—'}</Table.Td>
                     <Table.Td>{budgetOf(task)}</Table.Td>
+                    {hasDestinations && (
+                      <Table.Td>
+                        <DestinationBadge value={destinationOf(task)} />
+                      </Table.Td>
+                    )}
                     <Table.Td>
                       {result ? (
                         <Badge

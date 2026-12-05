@@ -3,6 +3,7 @@ import {
   Button,
   Card,
   Group,
+  NativeSelect,
   PasswordInput,
   SimpleGrid,
   Stack,
@@ -15,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import {
   OWN_MODEL_TASKS,
+  isDestinationField,
   type PushToast,
   type Translate,
   aliasFor,
@@ -33,9 +35,33 @@ function sourceBadge(field: AiField, t: Translate) {
   );
 }
 
+/**
+ * Destino del modelo de una tarea (ADR-020): local, externo o sin clasificar. Se elige de una lista (nunca texto libre)
+ * y «Sin clasificar» borra el valor guardado al guardar.
+ */
+function DestinationInput({ field, form }: { field: AiField; form: FamilyForm }) {
+  const { t } = useTranslation();
+  return (
+    <NativeSelect
+      label={t('ai.settings.destination.label')}
+      description={t('ai.settings.destination.help')}
+      value={form.values[field.name] ?? ''}
+      onChange={(event) => form.setValue(field.name, event.currentTarget.value)}
+      data={[
+        { value: '', label: t('ai.settings.destination.unclassified') },
+        { value: 'local', label: t('ai.settings.destination.local') },
+        { value: 'external', label: t('ai.settings.destination.external') },
+      ]}
+    />
+  );
+}
+
 /** Un campo con su origen (guardado, variable del servidor o sin valor), la pista del secreto y «Borrar». */
 export function FieldInput({ field, form }: { field: AiField; form: FamilyForm }) {
   const { t } = useTranslation();
+  if (isDestinationField(field)) {
+    return <DestinationInput field={field} form={form} />;
+  }
   const label = t(`ai.fields.${field.name}`);
   const description = (
     <Stack gap={2} component="span">

@@ -32,6 +32,7 @@ import { RunsTable } from '../runs/RunsTable';
 import { useRuns } from '../runs/useRuns';
 import { type DangerousOperation, DangerousOperationModal } from './DangerousOperationModal';
 import { MembersPanel } from './MembersPanel';
+import { ProjectChatAiCard } from './ProjectChatAiCard';
 import { ProjectExclusionsCard } from './ProjectExclusionsCard';
 import {
   canDo,
@@ -338,6 +339,8 @@ export function ProjectDetailPage() {
       </Card>
 
       <ProjectExclusionsCard project={project} />
+
+      <ProjectChatAiCard project={project} />
 
       {canDo(project, 'editor') && <AiSettingsCard project={project} />}
 

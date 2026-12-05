@@ -605,6 +605,21 @@
       "systemOff": "System folders are not excluded.",
       "locationTitle": "The source location also excludes these patterns",
       "editLabel": "Edit the project exclusions"
+    },
+    "chatAi": {
+      "title": "AI chat",
+      "intro": "Which models this project's AI chat may send passages to.",
+      "external": "Allows external models",
+      "externalHelp": "Allows answering with a model classified as external: passages leave the organisation.",
+      "externalAdminOnly": "Only an instance administrator can change it.",
+      "folders": "Folders without external AI",
+      "foldersHelp": "Their passages are only sent to local models. The project owner marks them.",
+      "none": "None",
+      "editLabel": "Edit the folders without external AI",
+      "editHint": "Tick the source folders whose passages are never sent to an external model. They must be inside one of the project's folders; at most {{max}}.",
+      "toggle": "No external AI: {{name}}",
+      "tag": "no external AI",
+      "tooMany": "At most {{max}} folders."
     }
   },
   "runs": {
@@ -1850,7 +1865,8 @@
         "test": "Test",
         "testAll": "Test all models",
         "editLabel": "Edit {{task}}",
-        "needsOwnModel": "Configure its own model first"
+        "needsOwnModel": "Configure its own model first",
+        "destination": "Destination"
       },
       "toast": {
         "okModel": "{{label}}: the model responds",
@@ -1861,6 +1877,13 @@
         "dimension_one": "{{count}} dimension",
         "dimension_other": "{{count}} dimensions",
         "elapsed": "{{ms}} ms"
+      },
+      "destination": {
+        "label": "Model destination",
+        "help": "Local: the service runs on your own network. External: data leaves the organisation.",
+        "local": "Local",
+        "external": "External",
+        "unclassified": "Unclassified"
       }
     },
     "families": {
@@ -1890,7 +1913,10 @@
       "budget_classify": "Maximum documents to classify per run",
       "budget_enrich": "Maximum documents to describe per run",
       "model_dedup": "Duplicates embeddings model",
-      "virtual_key_dedup": "Own key for duplicates"
+      "virtual_key_dedup": "Own key for duplicates",
+      "model_answer": "Model for answering in the chat",
+      "virtual_key_answer": "Own key for the chat",
+      "budget_answer": "Maximum passages per answer"
     },
     "usage": {
       "title": "AI usage",
@@ -1966,7 +1992,8 @@
       "taxonomy_design": "Design the taxonomy (manifest draft)",
       "agent": "Agents",
       "embed": "Embeddings (semantic)",
-      "dedup": "Duplicates by content"
+      "dedup": "Duplicates by content",
+      "answer": "Answer (chat)"
     },
     "tasksShort": {
       "classify": "Classify",
@@ -1982,7 +2009,8 @@
       "taxonomy_design": "Taxonomy › Create or improve with AI (manifest draft)",
       "agent": "taxonomy and review agents",
       "embed": "semantic sub-phase of the context (projects with “semantic” enabled)",
-      "dedup": "Duplicates › Similar content (AI)"
+      "dedup": "Duplicates › Similar content (AI)",
+      "answer": "Chat › Answer with AI (ask, summarise and compare)"
     }
   },
   "info": {
