@@ -25,8 +25,11 @@ PROMPTS_DIR: Final = Path(__file__).parent / "prompts"
 #: Estimación conservadora de tokens por caracteres (G70: la librería no tiene contador de tokens).
 CHARS_PER_TOKEN: Final = 3.5
 #: Si el proxy informa menos de esta fracción de los tokens estimados, el modelo truncó la entrada (Ollama con un
-#: ``num_ctx`` pequeño) y el turno termina como incompatibilidad, no como respuesta (§15).
-TRUNCATION_RATIO: Final = 0.7
+#: ``num_ctx`` pequeño) y el turno termina como incompatibilidad, no como respuesta (§15). 0,5 y no 0,7: la estimación
+#: usa 3,5 caracteres por token y los tokenizadores de vocabulario grande dan 4,5-5 en español (cociente 0,7-0,78, al
+#: borde del falso positivo con 0,7); con 0,5 haría falta más de 7 caracteres por token, que no es plausible, mientras
+#: que un truncado real (``num_ctx`` de 2048 con 8000 tokens enviados) queda en 0,25 o menos.
+TRUNCATION_RATIO: Final = 0.5
 #: Tokens que añade cada mensaje (rol y separadores), en la estimación.
 MESSAGE_OVERHEAD: Final = 4
 #: Pasajes como mucho de un mismo documento en una pregunta.
@@ -79,9 +82,9 @@ def estimate_messages(messages: Sequence[dict[str, str]]) -> int:
 
 
 def is_truncated(prompt_tokens: int | None, estimated: int) -> bool:
-    """Si el modelo leyó claramente menos de lo enviado (``prompt_tokens`` < 0,7 × estimado). Sin dato, no se sabe.
+    """Si el modelo leyó claramente menos de lo enviado (``prompt_tokens`` < 0,5 × estimado). Sin dato, no se sabe.
 
-    >>> is_truncated(500, 1000), is_truncated(900, 1000), is_truncated(None, 1000)
+    >>> is_truncated(400, 1000), is_truncated(700, 1000), is_truncated(None, 1000)
     (True, False, False)
     """
     return prompt_tokens is not None and prompt_tokens < TRUNCATION_RATIO * estimated
@@ -114,7 +117,10 @@ def neutralize(text: str) -> str:
 
 
 def _attr(value: str) -> str:
-    return " ".join(value.replace('"', "'").split())[:200]
+    """Valor de un atributo de la etiqueta de fuente (título, sección): sin comillas ni ``<``/``>`` que cierren la
+    etiqueta o abran otra (inyección por el nombre del documento)."""
+    clean = neutralize(value).replace('"', "'").replace("<", "‹").replace(">", "›")
+    return " ".join(clean.split())[:200]
 
 
 def render_source(source_id: str, passage: RetrievedPassage, text: str, kind: str) -> str:
@@ -275,11 +281,20 @@ def version_tag(text: str) -> tuple[Version | None, str]:
     return version, text[match.end() :]
 
 
+def _cited_versions(cited: Sequence[str]) -> set[str]:
+    return {sid[0] for sid in cited if sid[:1] in ("A", "B")}
+
+
 def kept_claims(
     validation: Validation, kinds: Mapping[str, str], *, compare: bool = False
 ) -> tuple[list[ClaimView], int]:
-    """Afirmaciones conservadas con sus citas válidas y las marcas de la interfaz; con ``compare``, se retiran las que
-    hablan de una versión y solo se apoyan en la otra. Devuelve también cuántas se retiraron por eso."""
+    """Afirmaciones conservadas con sus citas válidas y las marcas de la interfaz. Con ``compare``:
+
+    - una afirmación de una versión (``[A]``/``[B]``) que solo se apoya en la otra se **retira**;
+    - una sin marca toma la versión de sus citas (``A``, ``B`` o ``AB`` si cita las dos);
+    - un cambio (``[AB]``) que solo cita una versión no demuestra el cambio: se **rebaja** a inferencia.
+
+    Devuelve también cuántas se retiraron por citar solo la otra versión."""
     claims: list[ClaimView] = []
     other_version = 0
     for check in validation.checks:
@@ -288,14 +303,21 @@ def kept_claims(
             continue
         version, text = version_tag(result.text) if compare else (None, result.text)
         cited = [c.source_id for c in check.valid]
-        if compare and version in ("A", "B") and cited and not any(sid.startswith(version) for sid in cited):
-            other_version += 1
-            continue
+        kind = result.kind
+        if compare and cited:
+            sides = _cited_versions(cited)
+            if version in ("A", "B") and version not in sides:
+                other_version += 1
+                continue
+            if version is None and sides:
+                version = "AB" if len(sides) == 2 else ("A" if "A" in sides else "B")
+            elif version == "AB" and len(sides) < 2:
+                kind = "inference"
         generated = _generated(check, kinds)
         claims.append(
             ClaimView(
                 text=text.strip(),
-                kind=result.kind,
+                kind=kind,
                 citations=[(c.source_id, c.quote) for c in check.valid],
                 generated=generated,
                 version=version,
@@ -366,6 +388,16 @@ def merge_claims(groups: Iterable[Sequence[ClaimView]]) -> list[ClaimView]:
             seen.add(key)
             merged.append(claim)
     return merged
+
+
+#: Avisos que significan que algo del ámbito o del documento no llegó al modelo: con cualquiera, la respuesta nunca es
+#: ``complete`` (puerta 4). Además, todos los ``coverage:<motivo>``.
+COVERAGE_WARNINGS: Final = frozenset({"local_only_removed", "context_budget", "summary_budget"})
+
+
+def has_coverage_warning(warnings: Iterable[str]) -> bool:
+    """Si alguno de ``warnings`` es de cobertura (``coverage:*`` o los de :data:`COVERAGE_WARNINGS`)."""
+    return any(w.startswith("coverage:") or w in COVERAGE_WARNINGS for w in warnings)
 
 
 def final_status(status: str, *, coverage_warnings: bool, removed: bool) -> str:

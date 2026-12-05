@@ -2106,6 +2106,12 @@ export interface components {
              */
             source: "db" | "env" | "none";
             /**
+             * Stale
+             * @description destination_<tarea>: el destino se clasificó con otro modelo, otra URL u otra clave y ya no vale (la tarea queda sin clasificar hasta que un admin lo confirme otra vez)
+             * @default false
+             */
+            stale: boolean;
+            /**
              * Task
              * @description Tarea del campo en la familia litellm (modelo, clave, presupuesto o destino local/external); null = de todas
              */
@@ -2131,6 +2137,13 @@ export interface components {
             remaining: number | null;
             /** Spend */
             spend: number | null;
+        };
+        /** AiPassagesOut */
+        AiPassagesOut: {
+            /** Sent */
+            sent: number;
+            /** Total */
+            total: number;
         };
         /**
          * AiPhaseResult
@@ -2337,6 +2350,8 @@ export interface components {
              * @default 0
              */
             other_version_removed: number;
+            /** @description summarize: pasajes del documento enviados al modelo / total */
+            passages?: components["schemas"]["AiPassagesOut"] | null;
             /** Phases Ms */
             phases_ms?: {
                 [key: string]: number;
@@ -2370,6 +2385,12 @@ export interface components {
             calls: number;
             /** Completion Tokens */
             completion_tokens: number;
+            /**
+             * Info Requests
+             * @description Consultas de la ventana del modelo (/model/info), aparte de las llamadas
+             * @default 0
+             */
+            info_requests: number;
             /**
              * Measured
              * @description false: el proxy no informó los tokens y van estimados
@@ -3010,6 +3031,8 @@ export interface components {
             destination?: string | null;
             /** Error Code */
             error_code?: string | null;
+            /** Info Requests */
+            info_requests?: number | null;
             /** Model */
             model?: string | null;
             /** Passages */
@@ -12775,7 +12798,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description No hay índice de búsqueda publicado (chat_index_unavailable) o ya hay un turno con IA en curso en la conversación (chat_turn_active) */
+            /** @description No hay índice de búsqueda publicado (chat_index_unavailable), ya hay un turno con IA en curso en la conversación (chat_turn_active) o el client_turn_id ya es de un turno del otro modo (chat_turn_conflict) */
             409: {
                 headers: {
                     [name: string]: unknown;

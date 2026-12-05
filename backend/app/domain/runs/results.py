@@ -557,6 +557,7 @@ class ChatAnswerResult(RunResult):
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
     tokens_estimated: bool | None = None
+    info_requests: int | None = None
     phases_ms: dict[str, int] | None = None
 
 

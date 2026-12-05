@@ -20,7 +20,10 @@ código (*reduce*); ``compare`` calcula las diferencias por secciones con ``diff
 fuentes ``A…``/``B…`` de cada versión.
 
 Antes de cada llamada se atiende la cancelación (el turno queda ``cancelled``; no se promete que el proveedor deje de
-facturar lo ya enviado). Ninguna transacción queda abierta durante una llamada al modelo. El resultado del **run** no
+facturar lo ya enviado) y se **vuelve a autorizar** (autor con acceso, chat y modo IA disponibles, mismo destino). El
+presupuesto de llamadas cuenta las **peticiones HTTP reales** (reintentos y caída a ``json_object`` incluidos) y los
+reintentos de la librería se acotan a las llamadas y al tiempo que le quedan al turno; la consulta de la ventana
+(``/model/info``) se cuenta aparte (``info_requests``), sin reintentos. Ninguna transacción queda abierta durante una llamada al modelo. El resultado del **run** no
 lleva texto (lo ven todos los miembros del proyecto): solo recuentos, modelo y uso. Los logs, tampoco.
 """
 
@@ -41,12 +44,14 @@ from app.domain.chat.answer import ClaimView, ContextSource, TurnOperation
 from app.domain.chat.errors import CHAT_MODEL_INCOMPATIBLE
 from app.domain.chat.scope import ChatScope, ResolvedScope, resolve
 from app.domain.passages.query import DocumentPassages, RetrievedPassage, passage_text, retrieve_passages
+from app.domain.passages.store import is_building
 from app.domain.projects import service as projects
 from app.domain.projects.errors import ProjectForbiddenError, ProjectNotFoundError
 from app.domain.projects.service import state_dir
 from app.domain.runs.operations import ChatAnswerParams
 from app.domain.runs.results import ChatAnswerResult
 from app.domain.search.errors import SearchTooBroadError
+from app.domain.settings.service import effective_settings
 from app.integrations.doc_organize import answer as library
 from app.integrations.doc_organize.ai import AiConnection, AiServiceError
 from app.jobs.context import JobCancelled, JobContext, JobFailed
@@ -110,6 +115,26 @@ class _State:
     _phase_started: float = 0.0
     destination: str | None = None
     passages: int = 0
+    info_requests: int = 0
+    #: Vuelve a autorizar antes de cada llamada (lanza ``_TurnFailed``); ``None`` = no se comprueba (medición).
+    recheck: Callable[[], None] | None = None
+
+    def _count(self) -> None:
+        self.calls += 1
+
+    def _count_info(self) -> None:
+        self.info_requests += 1
+
+    def bounded(self, remaining_calls: int, remaining_time: float) -> AiConnection:
+        """La conexión con los reintentos y plazos de la librería acotados a lo que le queda al turno."""
+        spare = max(0, remaining_calls - 1)
+        return replace(
+            self.connection,
+            timeout_s=max(1.0, min(self.connection.timeout_s, remaining_time)),
+            retries=min(self.connection.retries, spare),
+            rate_limit_retries=min(2, spare),
+            max_retry_wait_s=max(0.0, min(30.0, remaining_time / 4)),
+        )
 
     def phase(self, name: str) -> None:
         """Cierra el tiempo de la fase anterior y publica el progreso de la nueva."""
@@ -130,6 +155,7 @@ class _State:
             prompt_tokens=self.prompt_tokens,
             completion_tokens=self.completion_tokens,
             tokens_estimated=self.estimated,
+            info_requests=self.info_requests,
             phases_ms=dict(self.phases),
             **extra,
         )
@@ -140,6 +166,7 @@ class _State:
             "prompt_tokens": self.prompt_tokens,
             "completion_tokens": self.completion_tokens,
             "measured": not self.estimated,
+            "info_requests": self.info_requests,
         }
 
     def call(self, messages: list[dict[str, str]], *, soft: bool = False) -> library.Generation:
@@ -152,17 +179,23 @@ class _State:
         """
         if self.ctx.cancelled:
             raise JobCancelled(self.result(turn_status="cancelled"))
-        if self.calls >= self.max_calls or time.monotonic() > self.deadline:
+        if self.recheck is not None:
+            self.recheck()
+        remaining_time = self.deadline - time.monotonic()
+        if self.calls >= self.max_calls or remaining_time <= 0:
             if soft:
                 raise _OutOfCalls()
-            raise _TurnFailed("chat_turn_timeout" if time.monotonic() > self.deadline else "chat_turn_budget")
+            raise _TurnFailed("chat_turn_timeout" if remaining_time <= 0 else "chat_turn_budget")
         estimated = compose.estimate_messages(messages)
+        before = self.calls
         try:
-            generation = library.generate(self.connection, messages)
+            generation = library.generate(
+                self.bounded(self.max_calls - self.calls, remaining_time), messages, on_request=self._count
+            )
         except AiServiceError as exc:
-            self.calls += 1
+            self.calls = max(self.calls, before + 1)
             raise _TurnFailed(exc.code) from None
-        self.calls += 1
+        self.calls = max(self.calls, before + 1)
         self.model, self.served_model = generation.model, generation.served_model
         self.response_format = generation.response_format
         if generation.prompt_tokens is None:
@@ -227,6 +260,7 @@ def run(ctx: JobContext, params: ChatAnswerParams, project: Project | None) -> C
         loaded = _load(ctx, params, project)
         state.destination = loaded.availability.destination
         state.model = loaded.availability.model
+        state.recheck = _rechecker(ctx, project.id, params.conversation_id, state.destination)
         outcome = _OPERATIONS[loaded.operation](state, project, loaded)
     except _TurnFailed as exc:
         _fail(ctx, params.turn_id, exc.code, state)
@@ -308,6 +342,34 @@ def _load(ctx: JobContext, params: ChatAnswerParams, project: Project) -> _Loade
         )
 
 
+def _rechecker(ctx: JobContext, project_id: int, conversation_id: int, destination: str | None) -> Callable[[], None]:
+    """Comprobación previa a cada llamada al modelo (un resumen hace varias): el autor sigue con acceso, el chat y el
+    modo IA siguen disponibles con el **mismo destino**, con los ajustes y la configuración de IA de ahora.
+
+    Raises (la función devuelta):
+        _TurnFailed: ``forbidden``, ``chat_disabled`` o ``chat_ai_disabled``.
+    """
+
+    def _recheck() -> None:
+        with ctx.session_factory() as db:
+            conversation = db.get(Conversation, conversation_id)
+            owner = db.get(User, conversation.owner_id) if conversation is not None else None
+            if owner is None or not owner.is_active:
+                raise _TurnFailed("forbidden")
+            try:
+                access = projects.get_access(db, project_id, owner)
+            except (ProjectNotFoundError, ProjectForbiddenError):
+                raise _TurnFailed("forbidden") from None
+            settings = effective_settings(db, ctx.settings)
+            if not settings.chat_enabled:
+                raise _TurnFailed("chat_disabled")
+            found = availability.for_project(db, settings, access.project)
+            if not found.available or found.destination != destination:
+                raise _TurnFailed("chat_ai_disabled")
+
+    return _recheck
+
+
 def _redactor(state: _State) -> Callable[[str], str]:
     return library.redact if state.connection.redact_credentials else (lambda text: text)
 
@@ -318,7 +380,7 @@ def _budget(state: _State, fixed: list[dict[str, str]]) -> int:
     Raises:
         _TurnFailed: La ventana no admite el contexto mínimo (``chat_model_incompatible``).
     """
-    window = library.model_window(state.connection)
+    window = library.model_window(state.connection, on_request=state._count_info)
     limit = compose.context_limit(state.ctx.settings.chat_ai_context_tokens, window.max_input_tokens)
     available = limit - compose.estimate_messages(fixed) - REQUEST_RESERVE
     if limit < compose.MIN_CONTEXT_TOKENS or available < compose.MIN_CONTEXT_TOKENS // 2:
@@ -460,6 +522,17 @@ def _without_local_only(
     return kept, len(passages) - len(kept)
 
 
+def _document_warnings(state: _State, project: Project, doc: DocumentPassages) -> list[str]:
+    """Avisos de cobertura de un documento entero (resumir y comparar): truncado al indexar, cobertura desconocida o
+    índice en reconstrucción."""
+    warnings = ["coverage:truncated"] if doc.truncated else []
+    if doc.coverage == "unknown":
+        warnings.append("coverage:unknown_coverage")
+    if is_building(state_dir(state.ctx.settings, project.id)):
+        warnings.append("coverage:updating")
+    return warnings
+
+
 def _document(state: _State, project: Project, loaded: _Loaded, output: str) -> DocumentPassages:
     """Pasajes de un documento del ámbito (resumir y comparar), con la visibilidad y el destino actuales.
 
@@ -482,7 +555,7 @@ def _summarize(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
     instructions = str(loaded.request.get("text") or "") or "Resume el documento."
     state.phase("retrieve")
     doc = _document(state, project, loaded, str(loaded.request.get("output") or ""))
-    warnings = ["coverage:truncated"] if doc.truncated else []
+    warnings = _document_warnings(state, project, doc)
     sections = compose.sections_of(doc.passages)
     if not doc.passages:
         return _Outcome("no_evidence", [], [], None, {}, [*warnings, "no_passages"], generation=doc.generation)
@@ -494,13 +567,16 @@ def _summarize(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
     all_sources: dict[str, ContextSource] = {}
     parts: list[list[ClaimView]] = []
     covered: set[str] = set()
+    sent: set[str] = set()
     removed = downgraded = 0
-    retried = False
+    retried = part_partial = False
     gaps: list[str] = []
     for group in groups:
         selection = compose.select_sources(
             group, budget_tokens=budget, max_passages=max_passages, redact=redact, start=len(all_sources) + 1
         )
+        if selection.dropped_budget:
+            warnings.append("context_budget")
         if not selection.sources:
             continue
         messages = compose.messages_for("summarize", request=instructions, sources=selection.sources)
@@ -513,13 +589,20 @@ def _summarize(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
         all_sources.update({s.source_id: s for s in selection.sources})
         parts.append(checked.claims)
         covered.update(s.passage.section or "" for s in selection.sources)
+        sent.update(s.passage.passage_id for s in selection.sources)
+        # Una parte que el modelo no pudo resumir entera (o que pidió aclaración) deja el resumen parcial.
+        part_partial = part_partial or checked.validation.answer.status != "complete"
         removed += checked.removed
         downgraded += checked.downgraded
         retried = retried or checked.retried
         gaps.extend(checked.validation.answer.gaps)
     claims = compose.merge_claims(parts)
     summarized = sum(1 for name in sections if name in covered)
-    status = "partial" if summarized < len(sections) or removed else "complete"
+    total = {p.passage_id for p in doc.passages}
+    # Puerta 4: la cobertura se mide por pasajes enviados frente a todos los del documento, no por secciones.
+    if len(sent & total) < len(total):
+        warnings.append("coverage:passages_not_sent")
+    status = "partial" if part_partial or removed or compose.has_coverage_warning(warnings) else "complete"
     if not claims:
         status = "partial" if parts else "no_evidence"
     return _Outcome(
@@ -533,7 +616,11 @@ def _summarize(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
         removed=removed,
         downgraded=downgraded,
         retried=retried,
-        extra={"sections": {"summarized": summarized, "total": len(sections)}, "groups": len(groups)},
+        extra={
+            "sections": {"summarized": summarized, "total": len(sections)},
+            "passages": {"sent": len(sent & total), "total": len(total)},
+            "groups": len(groups),
+        },
     )
 
 
@@ -549,10 +636,13 @@ def _compare(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
     doc_a = _document(state, project, loaded, str(outputs[0]))
     doc_b = _document(state, project, loaded, str(outputs[1]))
     diff = compose.section_diff(doc_a.passages, doc_b.passages)
-    warnings = ["coverage:truncated"] if doc_a.truncated or doc_b.truncated else []
+    warnings = list(
+        dict.fromkeys(_document_warnings(state, project, doc_a) + _document_warnings(state, project, doc_b))
+    )
     extra: dict[str, Any] = {"diff": diff.summary()}
     if diff.identical:
-        return _Outcome("complete", [], [], None, {}, [*warnings, "no_differences"], extra, doc_b.generation)
+        status = "partial" if compose.has_coverage_warning(warnings) else "complete"
+        return _Outcome(status, [], [], None, {}, [*warnings, "no_differences"], extra, doc_b.generation)
     describe = diff.describe()
     fixed = compose.messages_for("compare", request=instructions, sources=[], extra=describe)
     budget = _budget(state, fixed)
@@ -579,7 +669,7 @@ def _compare(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
     checked = _generate_and_validate(state, messages, sources, compare=True)
     result = checked.validation.answer
     status = result.status
-    if checked.other_version and status == "complete":
+    if (checked.other_version or compose.has_coverage_warning(warnings)) and status == "complete":
         status = "partial"
     extra["other_version_removed"] = checked.other_version
     return _Outcome(
@@ -617,11 +707,12 @@ def _save(ctx: JobContext, loaded: _Loaded, outcome: _Outcome, state: _State) ->
         warnings.append("validation_retry")
     status = compose.final_status(
         outcome.status,
-        coverage_warnings=any(w.startswith("coverage:") or w == "local_only_removed" for w in warnings),
+        coverage_warnings=compose.has_coverage_warning(warnings),
         removed=bool(outcome.removed),
     )
     turn_status = "partial" if status == "partial" else "completed"
     reasons = [w.removeprefix("coverage:") for w in warnings if w.startswith("coverage:")]
+    reasons += [w for w in warnings if w in compose.COVERAGE_WARNINGS]
     result = {
         "status": status,
         "text": compose.compose_text(
@@ -650,7 +741,8 @@ def _save(ctx: JobContext, loaded: _Loaded, outcome: _Outcome, state: _State) ->
     quotes = compose.first_quotes(outcome.claims)
     with ctx.session_factory() as db:
         turn = db.get(ChatTurn, loaded.turn_id)
-        if turn is None:
+        # Como en ``_fail``: solo el turno de este run y aún en marcha (no pisa uno cancelado o interrumpido).
+        if turn is None or turn.run_id != ctx.run_id or turn.status != "running":
             return status, turn_status
         turn.status = turn_status
         turn.result = result

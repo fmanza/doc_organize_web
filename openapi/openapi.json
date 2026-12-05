@@ -226,6 +226,12 @@
             "title": "Source",
             "type": "string"
           },
+          "stale": {
+            "default": false,
+            "description": "destination_<tarea>: el destino se clasificó con otro modelo, otra URL u otra clave y ya no vale (la tarea queda sin clasificar hasta que un admin lo confirme otra vez)",
+            "title": "Stale",
+            "type": "boolean"
+          },
           "task": {
             "anyOf": [
               {
@@ -332,6 +338,24 @@
           "budget_reset_at"
         ],
         "title": "AiKeyBudgetOut",
+        "type": "object"
+      },
+      "AiPassagesOut": {
+        "properties": {
+          "sent": {
+            "title": "Sent",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sent",
+          "total"
+        ],
+        "title": "AiPassagesOut",
         "type": "object"
       },
       "AiPhaseResult": {
@@ -869,6 +893,17 @@
             "title": "Other Version Removed",
             "type": "integer"
           },
+          "passages": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiPassagesOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "summarize: pasajes del documento enviados al modelo / total"
+          },
           "phases_ms": {
             "additionalProperties": {
               "type": "integer"
@@ -989,6 +1024,12 @@
           },
           "completion_tokens": {
             "title": "Completion Tokens",
+            "type": "integer"
+          },
+          "info_requests": {
+            "default": 0,
+            "description": "Consultas de la ventana del modelo (/model/info), aparte de las llamadas",
+            "title": "Info Requests",
             "type": "integer"
           },
           "measured": {
@@ -2540,6 +2581,17 @@
               }
             ],
             "title": "Error Code"
+          },
+          "info_requests": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Info Requests"
           },
           "model": {
             "anyOf": [
@@ -23522,7 +23574,7 @@
             "description": "Proyecto, conversación o documento a resumir o comparar no encontrados (conversation_not_found, chat_document_not_found)"
           },
           "409": {
-            "description": "No hay índice de búsqueda publicado (chat_index_unavailable) o ya hay un turno con IA en curso en la conversación (chat_turn_active)"
+            "description": "No hay índice de búsqueda publicado (chat_index_unavailable), ya hay un turno con IA en curso en la conversación (chat_turn_active) o el client_turn_id ya es de un turno del otro modo (chat_turn_conflict)"
           },
           "422": {
             "description": "Ámbito sin documentos (chat_scope_empty), búsqueda demasiado amplia (search_too_broad), carpeta ajena (folder_not_saved) o datos no válidos"

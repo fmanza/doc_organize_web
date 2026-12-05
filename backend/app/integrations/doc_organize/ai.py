@@ -165,6 +165,8 @@ class AiConnection:
         budget: Documentos que se pueden enviar como mucho por construcción si la tarea no tiene presupuesto propio
             (``ai_max_documents``, L-3b).
         redact_credentials: Redactar credenciales de todo lo que sale hacia la IA (D7; por defecto, sí).
+        rate_limit_retries, max_retry_wait_s: Reintentos de un 429/503 y espera máxima entre ellos
+            (``AiSettings``); ``None`` = los de doc_organize. El chat con IA los acota al presupuesto del turno.
     """
 
     family: FamilyKey
@@ -175,6 +177,8 @@ class AiConnection:
     long_retries: int = 0
     budget: int = 500
     redact_credentials: bool = True
+    rate_limit_retries: int | None = None
+    max_retry_wait_s: float | None = None
 
     def model_for(self, task: TaskKey) -> str:
         """Modelo de ``task``: el configurado o el alias recomendado."""
@@ -245,6 +249,11 @@ def ai_settings_for(connection: AiConnection) -> Any:
                 timeout_s=connection.long_timeout_s if long else None,
                 retries=connection.long_retries if long else None,
             )
+    limits: dict[str, Any] = {}
+    if connection.rate_limit_retries is not None:
+        limits["rate_limit_retries"] = connection.rate_limit_retries
+    if connection.max_retry_wait_s is not None:
+        limits["max_retry_wait_s"] = connection.max_retry_wait_s
     return AiSettings(
         base_url=values["base_url"],
         virtual_key=values["virtual_key"],
@@ -253,6 +262,7 @@ def ai_settings_for(connection: AiConnection) -> Any:
         retries=connection.retries,
         redact_credentials=connection.redact_credentials,
         tags=["doc_organize_web"],
+        **limits,
     )
 
 

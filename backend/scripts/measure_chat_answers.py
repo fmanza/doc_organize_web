@@ -169,7 +169,7 @@ def answer_one(question: str, *, settings: Any, connection: Any, destination: st
 
 def measure(conversion: Path, queries: QuerySet, *, connection: Any, destination: str, work: Path) -> dict[str, Any]:
     """Construye el índice en ``work`` y responde cada consulta. Solo cifras."""
-    from app.domain.chat.answer import final_status
+    from app.domain.chat.answer import final_status, has_coverage_warning
     from app.domain.passages.store import update
     from app.integrations.doc_organize.conversion_json import read_conversion_json
 
@@ -189,7 +189,7 @@ def measure(conversion: Path, queries: QuerySet, *, connection: Any, destination
             continue
         status = final_status(
             outcome.status,
-            coverage_warnings=any(w.startswith("coverage:") or w == "local_only_removed" for w in outcome.warnings),
+            coverage_warnings=has_coverage_warning(outcome.warnings),
             removed=outcome.removed > 0,
         )
         cited = {outcome.sources[sid].passage.output for claim in outcome.claims for sid, _ in claim.citations}

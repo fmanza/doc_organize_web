@@ -22,8 +22,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from dataclasses import dataclass, field
+import urllib.request
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
 from typing import Any, Final, Literal
+from urllib.parse import urlsplit
+
+import httpx
 
 from app.integrations.doc_organize import ai as _ai
 from app.integrations.doc_organize.ai import AiConnection, AiServiceError, _ai_error, ai_settings_for
@@ -216,6 +221,40 @@ def normalize(text: str) -> str:
     return str(normalize_citation_text(text))
 
 
+class _CountingTransport(httpx.AsyncBaseTransport):
+    """Transporte que avisa de cada petición HTTP real (reintentos de doc_organize y caída a ``json_object``
+    incluidos): el presupuesto de llamadas del turno cuenta lo que de verdad sale hacia el proveedor (§15)."""
+
+    def __init__(self, inner: httpx.AsyncBaseTransport, on_request: Callable[[], None]) -> None:
+        self._inner = inner
+        self._on_request = on_request
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        self._on_request()
+        return await self._inner.handle_async_request(request)
+
+    async def aclose(self) -> None:
+        await self._inner.aclose()
+
+
+def _default_transport(connection: AiConnection) -> httpx.AsyncBaseTransport:
+    """El transporte que httpx usaría sin uno explícito, con el proxy HTTP del entorno (``HTTPS_PROXY``/``NO_PROXY``):
+    al pasar un transporte propio, httpx deja de leer esas variables por sí mismo."""
+    parts = urlsplit(connection.values.get("base_url", ""))
+    host = parts.hostname or ""
+    proxy = None
+    if host and not urllib.request.proxy_bypass(host):
+        proxy = urllib.request.getproxies().get(parts.scheme or "https")
+    return httpx.AsyncHTTPTransport(proxy=proxy)
+
+
+def _counted(connection: AiConnection, on_request: Callable[[], None] | None) -> httpx.AsyncBaseTransport | None:
+    inner = _ai._transport(connection)
+    if on_request is None:
+        return inner
+    return _CountingTransport(inner or _default_transport(connection), on_request)
+
+
 def max_output_tokens(connection: AiConnection) -> int:
     """Tope de salida de ``answer`` (el de la tarea en doc_organize)."""
     settings = ai_settings_for(connection)
@@ -223,9 +262,15 @@ def max_output_tokens(connection: AiConnection) -> int:
     return int(value) if value else DEFAULT_ANSWER_MAX_TOKENS
 
 
-def generate(connection: AiConnection, messages: list[dict[str, str]]) -> Generation:
+def generate(
+    connection: AiConnection,
+    messages: list[dict[str, str]],
+    *,
+    on_request: Callable[[], None] | None = None,
+) -> Generation:
     """Una llamada a ``answer`` con salida estructurada (``complete_json`` cae a ``json_object`` si el modelo no la
-    admite). Los mensajes se redactan otra vez en la librería si ``redact_credentials``.
+    admite). Los mensajes se redactan otra vez en la librería si ``redact_credentials``. ``on_request`` se llama en
+    cada petición HTTP real (reintentos incluidos).
 
     Raises:
         AiServiceError: Falló la llamada o la respuesta no cumple el contrato (código sin detalle).
@@ -233,7 +278,7 @@ def generate(connection: AiConnection, messages: list[dict[str, str]]) -> Genera
     from doc_organize import AiError, GroundedAnswer, LlmClient
 
     async def _call() -> Any:
-        async with LlmClient(ai_settings_for(connection), transport=_ai._transport(connection)) as llm:
+        async with LlmClient(ai_settings_for(connection), transport=_counted(connection, on_request)) as llm:
             return await llm.complete_json(
                 TASK,
                 messages,
@@ -263,9 +308,10 @@ def generate(connection: AiConnection, messages: list[dict[str, str]]) -> Genera
     )
 
 
-def model_window(connection: AiConnection) -> ModelWindow:
-    """Ventana del modelo de ``answer`` según ``/model/info`` (cacheada por proceso). Si el proxy no la da o falla la
-    consulta, ``found=False`` y quien llama usa el tope del ajuste (``chat_ai_context_tokens``)."""
+def model_window(connection: AiConnection, *, on_request: Callable[[], None] | None = None) -> ModelWindow:
+    """Ventana del modelo de ``answer`` según ``/model/info`` (cacheada por proceso; con un subproceso por job, es una
+    consulta por turno, que se cuenta con ``on_request``). Sin reintentos y con un plazo corto: no es facturable y, si
+    falla, ``found=False`` y quien llama usa el tope del ajuste (``chat_ai_context_tokens``)."""
     from doc_organize import AiError, LlmClient
 
     key = (connection.values.get("base_url", ""), connection.model_for(TASK))
@@ -274,7 +320,14 @@ def model_window(connection: AiConnection) -> ModelWindow:
         return cached
 
     async def _call() -> Any:
-        async with LlmClient(ai_settings_for(connection), transport=_ai._transport(connection)) as llm:
+        quick = replace(
+            connection,
+            timeout_s=min(connection.timeout_s, 10.0),
+            retries=0,
+            rate_limit_retries=0,
+            max_retry_wait_s=0.0,
+        )
+        async with LlmClient(ai_settings_for(quick), transport=_counted(connection, on_request)) as llm:
             return await llm.model_info(TASK)
 
     try:

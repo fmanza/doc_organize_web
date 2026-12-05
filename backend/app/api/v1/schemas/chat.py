@@ -95,6 +95,8 @@ class TurnCreate(BaseModel):
             raise ValueError("«output» es obligatorio al resumir")
         if self.operation == "compare" and not self.outputs:
             raise ValueError("«outputs» (dos versiones) es obligatorio al comparar")
+        if self.operation == "compare" and self.outputs and self.outputs[0] == self.outputs[1]:
+            raise ValueError("Para comparar hacen falta dos documentos distintos")
         return self
 
 
@@ -138,6 +140,9 @@ class AiTurnUsageOut(BaseModel):
     prompt_tokens: int
     completion_tokens: int
     measured: bool = Field(description="false: el proxy no informó los tokens y van estimados")
+    info_requests: int = Field(
+        default=0, description="Consultas de la ventana del modelo (/model/info), aparte de las llamadas"
+    )
 
 
 class AiValidationOut(BaseModel):
@@ -148,6 +153,11 @@ class AiValidationOut(BaseModel):
 
 class AiSectionsOut(BaseModel):
     summarized: int
+    total: int
+
+
+class AiPassagesOut(BaseModel):
+    sent: int
     total: int
 
 
@@ -186,6 +196,9 @@ class AiTurnOut(BaseModel):
         default=0, description="Pasajes de carpetas «sin IA externa» que no se enviaron (destino externo)"
     )
     budget_dropped: int = Field(default=0, description="Pasajes que no cupieron en el contexto del modelo")
+    passages: AiPassagesOut | None = Field(
+        default=None, description="summarize: pasajes del documento enviados al modelo / total"
+    )
     other_version_removed: int = Field(
         default=0, description="compare: afirmaciones retiradas por apoyarse solo en la otra versión"
     )
