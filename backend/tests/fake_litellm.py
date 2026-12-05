@@ -10,6 +10,7 @@ Imita lo que el cliente único (``LlmClient``) espera del proxy:
 - ``POST /chat/completions`` con ``tools`` (agentes): responde las ``tool_calls`` que dé el test o un mensaje final.
 - ``POST /embeddings``: vectores deterministas a partir del texto.
 - ``GET /key/info``: la información de la clave (modelos permitidos).
+- ``GET /model/info``: las capacidades de los modelos de ``model_info`` (404 si no se dan, como un proxy sin esa ruta).
 - Claves: solo acepta las de ``keys`` (401 con cualquier otra).
 
 Guarda cada petición (ruta, tarea, clave usada y cuerpo) en ``requests`` para comprobar qué salió. Solo datos sintéticos.
@@ -144,6 +145,9 @@ class FakeLiteLLM:
         tool_calls: Por cada llamada con ``tools``, las ``tool_calls`` que pide el «modelo» (lista vacía = respuesta
             final con ``final_text``).
         key_models: Modelos que ``/key/info`` dice que permite la clave (vacío = todos).
+        model_info: Entradas de ``/model/info`` (``model_name`` + ``model_info``); ``None`` = 404.
+        measured_usage: Si ``prompt_tokens`` sale del tamaño real de los mensajes (≈ 3,5 caracteres por token) en vez
+            del fijo ``120``: lo que hace un modelo de verdad (los turnos del chat detectan truncados con él).
     """
 
     keys: set[str]
@@ -152,6 +156,8 @@ class FakeLiteLLM:
     tool_calls: list[list[dict[str, Any]]] = field(default_factory=list)
     final_text: str = "Hecho."
     key_models: list[str] = field(default_factory=list)
+    model_info: list[dict[str, Any]] | None = None
+    measured_usage: bool = False
     requests: list[SentRequest] = field(default_factory=list)
     #: Último esquema pedido por tarea: con ``json_object`` el «modelo» sigue las instrucciones del prompt, que piden ese
     #: mismo JSON (lo que hace un modelo real tras la caída de ``json_schema``).
@@ -185,6 +191,10 @@ class FakeLiteLLM:
         path = request.url.path
         if path.endswith("/key/info"):
             return httpx.Response(200, json={"key": "hash", "info": {"models": self.key_models, "spend": 0.0}})
+        if path.endswith("/model/info"):
+            if self.model_info is None:
+                return httpx.Response(404, json={"error": "not found"})
+            return httpx.Response(200, json={"data": self.model_info})
         if path.endswith("/embeddings"):
             inputs = body["input"] if isinstance(body["input"], list) else [body["input"]]
             data = [{"index": i, "embedding": embedding(text)} for i, text in enumerate(inputs)]
@@ -216,6 +226,9 @@ class FakeLiteLLM:
             return content
         if schema is not None:
             validate(content, schema)
+        if self.measured_usage:
+            chars = sum(len(str(message.get("content") or "")) for message in body.get("messages", []))
+            return chat_response(content, usage=(int(chars / 3.5) + 4 * len(body.get("messages", [])), 60))
         return chat_response(content)
 
 
