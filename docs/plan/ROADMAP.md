@@ -311,7 +311,9 @@ métricas frente a la línea base; pruebas de seguridad del §19.
 ### Fase 14 — Reutilización y entrega
 
 Asistentes y plantillas personales y de proyecto, versionados; importación y exportación JSON; guías de usuario y de
-administración; despliegue reversible. **Cierre**: primera versión obligatoria completa y verificable.
+administración; despliegue reversible. En la conversación, las tarjetas de cada consulta y respuesta se pueden
+**contraer y expandir** (accesibles con teclado y con el estado anunciado), para recorrer conversaciones largas.
+**Cierre**: primera versión obligatoria completa y verificable.
 
 ### Fase 15 — Ampliaciones justificadas
 
