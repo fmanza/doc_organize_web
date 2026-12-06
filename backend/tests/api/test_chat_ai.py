@@ -291,7 +291,7 @@ def test_answer_with_literal_citations(user_client: TestClient, ready: str, db: 
     assert run.status == "succeeded", run.error_message
     ai = stored["ai"]
     assert stored["state"] in ("completed", "partial") and stored["mode"] == "ai"
-    assert ai["status"] in ("complete", "partial") and ai["prompt_version"] == "answer_v1"
+    assert ai["status"] in ("complete", "partial") and ai["prompt_version"] == "answer_v2"
     assert ai["claims"][0]["citations"][0]["source_id"] == "S1" and "[S1]" in ai["text"]
     assert ai["usage"]["calls"] == 1 and ai["usage"]["measured"] is True
     assert ai["destination"] == "local" and ai["model"] == "doc-organize-answer"

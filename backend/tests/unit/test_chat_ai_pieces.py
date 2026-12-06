@@ -253,3 +253,16 @@ def test_section_diff_finds_added_removed_and_changed() -> None:
 )
 def test_turn_follows_its_run(run_status: str, code: str | None, expected: str) -> None:
     assert followup.turn_status_for(run_status, code) == expected
+
+
+def test_answer_schema_caps_claims_and_citations() -> None:
+    """El esquema enviado acota afirmaciones y citas (un modelo pequeño ignora el límite del prompt) sin tocar el de
+    la librería."""
+    from doc_organize import grounded_answer_schema
+
+    from app.integrations.doc_organize import answer as library_answer
+
+    claims = library_answer.answer_schema()["properties"]["claims"]
+    assert claims["maxItems"] == library_answer.MAX_CLAIMS
+    assert claims["items"]["properties"]["citations"]["maxItems"] == library_answer.MAX_CITATIONS_PER_CLAIM
+    assert "maxItems" not in grounded_answer_schema()["properties"]["claims"]

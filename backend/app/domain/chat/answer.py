@@ -20,7 +20,7 @@ from typing import Final, Literal
 from app.domain.passages.query import RetrievedPassage
 from app.integrations.doc_organize.answer import Answer, SourceKind, SourceText, StatementCheck, Validation
 
-PROMPT_VERSION: Final = "answer_v1"
+PROMPT_VERSION: Final = "answer_v2"
 PROMPTS_DIR: Final = Path(__file__).parent / "prompts"
 #: Estimación conservadora de tokens por caracteres: reparte los pasajes en el presupuesto (sin una petición por pasaje)
 #: y sustituye al recuento del proxy (``count_tokens``, doc_organize 3.0.0, G70) cuando este no sabe contar.

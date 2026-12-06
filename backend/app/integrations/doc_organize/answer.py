@@ -24,6 +24,7 @@ Los errores del servicio se traducen a ``AiServiceError`` (código sin URL ni cl
 from __future__ import annotations
 
 import asyncio
+import copy
 import logging
 import urllib.request
 from collections.abc import Callable
@@ -43,6 +44,10 @@ TASK: Final = "answer"
 MAX_QUOTE_CHARS: Final = 300
 #: ``DEFAULT_MAX_TOKENS["answer"]`` de doc_organize 2.16.0 (tope de salida si no se configura otro).
 DEFAULT_ANSWER_MAX_TOKENS: Final = 2048
+#: Tope de afirmaciones y de citas por afirmación en el esquema enviado: con salida estructurada el modelo no puede
+#: pasarse, y así la respuesta cabe en ``DEFAULT_ANSWER_MAX_TOKENS`` (un modelo pequeño ignora el límite del prompt).
+MAX_CLAIMS: Final = 8
+MAX_CITATIONS_PER_CLAIM: Final = 2
 
 AnswerStatus = Literal["complete", "partial", "no_evidence", "needs_clarification"]
 ClaimKind = Literal["documented", "inference"]
@@ -149,10 +154,15 @@ def redact(text: str) -> str:
 
 
 def answer_schema() -> dict[str, Any]:
-    """Esquema JSON de la respuesta (``grounded_answer_schema``), uno nuevo cada vez."""
+    """Esquema JSON de la respuesta (``grounded_answer_schema``), uno nuevo cada vez, con :data:`MAX_CLAIMS`
+    afirmaciones y :data:`MAX_CITATIONS_PER_CLAIM` citas por afirmación como mucho."""
     from doc_organize import grounded_answer_schema
 
-    return dict(grounded_answer_schema())
+    schema = copy.deepcopy(dict(grounded_answer_schema()))
+    claims = schema["properties"]["claims"]
+    claims["maxItems"] = MAX_CLAIMS
+    claims["items"]["properties"]["citations"]["maxItems"] = MAX_CITATIONS_PER_CLAIM
+    return schema
 
 
 def _statement(claim: Any) -> Statement:
