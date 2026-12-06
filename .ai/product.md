@@ -2,7 +2,8 @@
 
 - **Qué es**: aplicación web multiusuario (FastAPI + React) que expone la funcionalidad de la librería doc_organize y
   sustituye a su web integrada.
-- **Versión actual**: 3.9.0 con doc_organize 2.15.2 (chat documental, fase 12: «Buscar sin IA» con índice de pasajes,
+- **Versión actual**: 3.10.0 con doc_organize 3.0.0 (chat documental, fase 13: «Responder con IA» con citas
+  validadas, resumen y comparación, cola `chat` y destino de la IA por tarea), sobre la 3.9.0 (chat documental, fase 12: «Buscar sin IA» con índice de pasajes,
   conversaciones privadas, recuentos y listados exactos, y visor con cita y descripciones de imagen marcadas), sobre la
   3.8.0 (chat documental, fase 11: búsqueda con exclusión efectiva, truncados y estado del índice; medición, arnés y ADR-019), sobre la 3.7.3 (OCR de PDF mixtos; revisor con claves NFC/NFD), sobre la 3.7.2 (Excel de la caché con metadatos; `ia-iso42001` revisada), sobre la 3.7.1 (`calidad` pasa a `calidad-iso9001`; propietario fuera del ZIP para quien no es owner), sobre la 3.7.0 (plantillas `ens`, `ia-iso42001` e `ia-reglamento-ue`; `sgi-iso27001` revisada), la 3.6.1 (`sgi-integrado` con dominios y tipos nuevos), la 3.6.0 (detalle por eje de «Comprobar manifiesto», «Comprobar
   plantilla» y plantillas incluidas corregidas), sobre la 3.5.0 (ayuda: la documentación servida en `/docs/`), la

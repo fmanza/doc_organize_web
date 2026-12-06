@@ -19,7 +19,8 @@ Resumen operativo:
 Subpaquetes de `domain/`: `identity` (F1, tenants y roles en F9), `locations` (F2), `settings` (F2, IA en F8),
 `projects` (F3/F4), `runs` (F3), `cache` (F5), `duplicates` (F6), `context` (F7), `ai` (F8), `search` (F11: arnés de
 evaluación y el `search.db` antiguo, solo para medir), `passages` (F12: índice de pasajes por generación) y `chat`
-(F12: conversaciones, turnos sin IA, ámbito y revalidación).
+(F12: conversaciones, turnos sin IA, ámbito y revalidación; F13: turnos con IA en la cola `chat`, prompt
+`answer_v2` y validación de citas).
 
 ## Zonas de datos (ADR-005)
 

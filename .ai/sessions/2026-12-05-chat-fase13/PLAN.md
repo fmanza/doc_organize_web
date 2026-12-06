@@ -193,3 +193,11 @@ ni la 15 (streaming, agentes, búsqueda híbrida).
 
 Aprobado por el usuario con D1–D5 tal como se proponen. Modelo de medición: **externo** vía LiteLLM
 (`doc-organize-answer` clasificado `external`; `ai_external_allowed` se activa solo en el proyecto de prueba).
+
+**Cambios de alcance aprobados el 2026-12-06**, tras la medición:
+
+- la medición se hace con un modelo **local**, `qwen3.5:9b` (32k, sin razonamiento), porque el de 27B no cabe en la GPU
+  de 8 GB;
+- prompt `answer_v2` y esquema acotado a 8 afirmaciones y 2 citas, porque con `answer_v1` los modelos pequeños se
+  abstenían siempre;
+- cierre con `GO_CONDICIONAL` aunque no se alcancen dos umbrales de D4 (ADR-019 §8).

@@ -248,7 +248,7 @@ Especificación: [PROMPT_CHAT_DOCUMENTAL.md](PROMPT_CHAT_DOCUMENTAL.md) (v1.5, �
 |---|---|---|---|
 | 11 | Inspección y línea base — **cerrada** (2026-12-04, 3.8.0; etiquetas revisadas por una persona) | 3.8.0 | — (consume 2.15.2) |
 | 12 | Consulta sin IA — **cerrada** (2026-12-05, 3.9.0) | 3.9.0 | — (consume 2.15.2; rodeos de G53–G57, G59, G62, G67 y G68) |
-| 13 | Consulta con IA | — | Tarea `answer` (G63) |
+| 13 | Consulta con IA — **cerrada** (2026-12-06, 3.10.0, `GO_CONDICIONAL`) | 3.10.0 | Tarea `answer` (G63), 3.0.0 (G70) |
 | 14 | Reutilización y entrega | — | — |
 | 15 | Ampliaciones justificadas | — | Según el caso (G58, G60, G61, G66…) |
 
@@ -302,6 +302,11 @@ páginas (§8.4). **Cierre**: uso de extremo a extremo con la IA desconectada; p
 Cola `chat`, contrato y validación (§9), eventos de fase, cancelación, idempotencia, presupuestos, política de destino,
 comprobación de ventana, resumen de un documento y comparación de dos versiones. **Cierre**: las cuatro puertas;
 métricas frente a la línea base; pruebas de seguridad del §19.
+
+> **Cerrada el 2026-12-06 (3.10.0)** con doc_organize 3.0.0 y veredicto `GO_CONDICIONAL`: medida con un modelo local de
+> 9B (`qwen3.5:9b`), sin citas inválidas publicadas y con la abstención en el umbral, pero con las fuentes esperadas
+> citadas en 0,55 (umbral 0,70) y las afirmaciones retiradas o rebajadas en 0,25 (umbral 0,20). Pendiente: medir con
+> un modelo mayor. Cifras en [ADR-019 §8](../adr/ADR-019-chat-documental.md).
 
 ### Fase 14 — Reutilización y entrega
 

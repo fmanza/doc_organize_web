@@ -5,7 +5,33 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.10.0] - 2026-12-06
+
+Chat documental, fase 13: consulta con IA ([ADR-019](docs/adr/ADR-019-chat-documental.md) §8,
+[ADR-020](docs/adr/ADR-020-destino-de-la-ia.md), sesión `.ai/sessions/2026-12-05-chat-fase13/`). doc_organize 3.0.0.
+Migración `3004` de `config.db`. Servicio nuevo `worker-chat` (cola `chat`) en `docker-compose.yml`. Veredicto
+`GO_CONDICIONAL`: medido con un modelo local de 9B, dos de los cuatro umbrales de calidad no se alcanzan (§8 del
+ADR-019).
+
+### Added
+
+- **frontend**: modo **«Responder con IA»** en el chat: respuesta con afirmaciones citadas (`S1…`), avisos de
+  cobertura y de destino del modelo, progreso por fases, cancelación, fuentes y uso del turno. **Resumir** un
+  documento y **comparar** dos versiones. Tarjeta «Chat con IA» del proyecto.
+- **backend**: turnos con IA como jobs de la cola `chat` (`chat_answer`): recuperar pasajes, comprobar la ventana del
+  modelo, generar con salida estructurada, validar las citas (cita literal en una fuente suministrada) con un reintento
+  y componer el texto en el servidor. Ninguna cita inválida se publica. Presupuesto por peticiones HTTP reales y nueva
+  autorización antes de cada llamada.
+- **backend**: tarea `answer` en la configuración de IA con su destino (`local` o `external`, ADR-020), su huella y
+  `PUT /projects/{id}/chat-ai`; las carpetas «sin IA externa» no se envían a un modelo externo.
+- **backend**: `scripts/measure_chat_answers.py`, medición con cifras agregadas frente a los umbrales de la fase.
+
 ### Changed
+
+- **backend**: prompt `answer_v2` del chat con IA. Responde con lo que digan las fuentes aunque sea en parte y deja en
+  «gaps» lo que falte; con `answer_v1` los modelos locales pequeños se abstenían aunque la fuente esperada respondiera.
+  El esquema enviado limita la respuesta a 8 afirmaciones y 2 citas por afirmación, para que quepa en el tope de
+  salida.
 
 - **backend**: doc_organize 2.16.0. Trae la API que la fase 13 del chat documental (consulta con IA) necesita: la tarea
   `answer`, las respuestas fundamentadas con validación determinista de citas (`validate_citations`) y las
