@@ -24,7 +24,8 @@ import statistics
 import sys
 import tempfile
 import time
-from collections.abc import Sequence
+import unicodedata
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -123,6 +124,15 @@ def _settings(data_dir: Path) -> Any:
     )
 
 
+def nfc_paths(paths: Iterable[str]) -> set[str]:
+    """Rutas en NFC, para comparar las esperadas con las citadas: en disco un nombre creado en macOS llega en NFD.
+
+    >>> nfc_paths(["día.md"]) == {"día.md"}
+    True
+    """
+    return {unicodedata.normalize("NFC", path) for path in paths}
+
+
 def _published_invalid(claims: Sequence[Any], sources: dict[str, Any]) -> int:
     """Citas publicadas que no resuelven a una fuente suministrada con su cita literal presente (puerta 3)."""
     from app.integrations.doc_organize.answer import normalize
@@ -183,7 +193,7 @@ def measure(conversion: Path, queries: QuerySet, *, connection: Any, destination
         start = time.perf_counter()
         outcome, state = answer_one(query.question, settings=settings, connection=connection, destination=destination)
         seconds = time.perf_counter() - start
-        expected = set(query.expected_sources)
+        expected = nfc_paths(query.expected_sources)
         if isinstance(outcome, str):
             rows.append(_row(query, state, seconds, status="error", error=outcome, expected=len(expected)))
             continue
@@ -192,7 +202,7 @@ def measure(conversion: Path, queries: QuerySet, *, connection: Any, destination
             coverage_warnings=has_coverage_warning(outcome.warnings),
             removed=outcome.removed > 0,
         )
-        cited = {outcome.sources[sid].passage.output for claim in outcome.claims for sid, _ in claim.citations}
+        cited = nfc_paths(outcome.sources[sid].passage.output for claim in outcome.claims for sid, _ in claim.citations)
         rows.append(
             _row(
                 query,

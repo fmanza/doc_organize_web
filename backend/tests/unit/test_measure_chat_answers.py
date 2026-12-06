@@ -75,3 +75,10 @@ def test_missing_connection_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.delenv("DOC_ORGANIZE_LITELLM_VIRTUAL_KEY", raising=False)
     with pytest.raises(SystemExit):
         script.connection_from_env("external")
+
+
+def test_nfc_paths_matches_nfd_names() -> None:
+    """Un nombre en NFD (macOS) cuenta como la fuente esperada escrita en NFC."""
+    expected = script.nfc_paths(["ENS/Corte de luz día 13.md"])
+    cited = script.nfc_paths(["ENS/Corte de luz día 13.md", "otro.md"])
+    assert expected & cited == expected
