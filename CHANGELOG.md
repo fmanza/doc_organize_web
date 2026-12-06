@@ -5,8 +5,26 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
-Recuperación por raíz de la palabra y modelo incompatible en el chat con IA
-([ADR-019](docs/adr/ADR-019-chat-documental.md) §9).
+## [3.11.0] - 2026-12-06
+
+Chat documental, fase 14: asistentes y plantillas de pregunta ([ADR-019](docs/adr/ADR-019-chat-documental.md) §10,
+sesión `.ai/sessions/2026-12-06-chat-fase14/`); recuperación por raíz de la palabra y modelo incompatible en el chat con
+IA (§9). Migración `3005` de `config.db` (reversible: `alembic downgrade 3004`).
+
+### Added
+
+- **backend**: asistentes y plantillas de pregunta por proyecto (`/api/v1/projects/{id}/assistants`): personales, del
+  proyecto (editor y owner) e iniciales de solo lectura (buscar evidencias, resumir, comparar); borrador y versiones
+  publicadas inmutables, conflicto de edición (409), archivar, duplicar, borrar (si se usó, archiva), vista previa sin
+  modelo e importar/exportar en JSON propio (`doc_organize_web.assistant` v1, 64 KiB). Un turno puede usar uno
+  (`TurnCreate.assistant`): el servidor rellena la plantilla, valida las variables y guarda la versión usada
+  (`chat_turns.assistant_version_id`). Las indicaciones van al modelo delimitadas y por debajo de las reglas; el
+  asistente nunca amplía ámbito, permisos ni límites. Auditoría `assistant.*`.
+- **frontend**: página **Asistentes y plantillas** (lista con filtros, editor con variables tipadas, vista previa,
+  importar y exportar); selector de asistente o plantilla con sus variables en el chat; el turno muestra «Asistente X
+  (vN)».
+- **frontend**: las tarjetas de la conversación se contraen y expanden (una a una o **Contraer todo**), con
+  `aria-expanded`.
 
 ### Changed
 

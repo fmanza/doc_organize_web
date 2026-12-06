@@ -61,6 +61,17 @@ QUESTION_MAX = 2000
 OutputPath = Annotated[str, StringConstraints(min_length=1, max_length=4096)]
 
 
+class AssistantUse(BaseModel):
+    """Asistente o plantilla con que se hace el turno (fase 14): ``ref`` (id o ``builtin.<clave>``), versión publicada y
+    valores de sus variables. El servidor rellena la plantilla, comprueba la operación y guarda la versión usada."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ref: str = Field(pattern=r"^(\d{1,12}|builtin\.[a-z_]{1,40})$")
+    version: int = Field(ge=1)
+    variables: dict[str, Annotated[str, Field(max_length=4096)]] = Field(default_factory=dict, max_length=10)
+
+
 class TurnCreate(BaseModel):
     """Turno. Sin IA (respuesta inmediata, 201): ``search`` (``text`` ≤ 200 y ``search_mode``), ``count``
     (``group_by``) y ``list`` (``list_filter`` y ``list_value``). Con IA (fase 13, 202: se encola): ``answer``
@@ -86,9 +97,12 @@ class TurnCreate(BaseModel):
     group_by: Literal["domain", "material_type", "folder", "classification", "version"] = "domain"
     list_filter: Literal["all", "domain", "material_type", "unclassified"] = "all"
     list_value: str | None = Field(default=None, max_length=128)
+    assistant: AssistantUse | None = Field(default=None, description="Asistente o plantilla usada (fase 14)")
 
     @model_validator(mode="after")
     def _fields_of_the_operation(self) -> TurnCreate:
+        if self.assistant is not None:
+            return self  # el texto y los documentos salen de las variables del asistente
         if self.operation == "search" and self.text is not None and len(self.text) > SEARCH_TEXT_MAX:
             raise ValueError(f"El texto de una búsqueda tiene como mucho {SEARCH_TEXT_MAX} caracteres")
         if self.operation == "summarize" and not self.output:

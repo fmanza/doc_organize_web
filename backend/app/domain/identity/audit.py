@@ -93,6 +93,12 @@ class AuditAction:
     ROLE_DELETE: Final = "role.delete"
     USER_MOVE: Final = "user.move"
     AUDIT_PURGE: Final = "audit.purge"
+    ASSISTANT_CREATE: Final = "assistant.create"
+    ASSISTANT_PUBLISH: Final = "assistant.publish"
+    ASSISTANT_ARCHIVE: Final = "assistant.archive"
+    ASSISTANT_UNARCHIVE: Final = "assistant.unarchive"
+    ASSISTANT_DELETE: Final = "assistant.delete"
+    ASSISTANT_IMPORT: Final = "assistant.import"
 
 
 @dataclass(frozen=True)

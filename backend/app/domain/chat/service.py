@@ -159,6 +159,9 @@ class TurnRequest:
     group_by: GroupBy = "domain"
     list_filter: ListFilter = "all"
     list_value: str | None = None
+    #: Asistente usado (fase 14): lo que guarda ``request["assistant"]`` y la versión (``None`` si es inicial).
+    assistant: dict[str, Any] | None = None
+    assistant_version_id: int | None = None
 
     def as_dict(self) -> dict[str, Any]:
         data: dict[str, Any] = {"operation": self.operation, "scope": self.scope.as_dict()}
@@ -168,6 +171,8 @@ class TurnRequest:
             data["group_by"] = self.group_by
         else:
             data.update(list_filter=self.list_filter, list_value=self.list_value)
+        if self.assistant is not None:
+            data["assistant"] = self.assistant
         return data
 
 
@@ -373,6 +378,7 @@ def create_turn(
             conversation_id=conversation.id,
             seq=(previous.seq + 1) if previous else 1,
             client_turn_id=request.client_turn_id,
+            assistant_version_id=request.assistant_version_id,
             mode="search",
             operation=request.operation,
             request=stored_request,

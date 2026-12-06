@@ -643,6 +643,201 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/assistants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Asistentes visibles
+         * @description Los iniciales y los del proyecto que el usuario ve, por nombre (los iniciales primero).
+         */
+        get: operations["list_assistants_api_v1_projects__project_id__assistants_get"];
+        put?: never;
+        /** Crear un asistente (borrador) */
+        post: operations["create_assistant_api_v1_projects__project_id__assistants_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/assistants/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Importar un asistente (JSON del formato propio) como borrador personal
+         * @description Valida tamaño, formato, versión del esquema y campos; si algo falla no se crea nada.
+         */
+        post: operations["import_assistant_api_v1_projects__project_id__assistants_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/assistants/{ref}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ver un asistente */
+        get: operations["get_assistant_api_v1_projects__project_id__assistants__ref__get"];
+        put?: never;
+        post?: never;
+        /** Borrar (si ya se usó en un turno, se archiva: deleted=false) */
+        delete: operations["delete_assistant_api_v1_projects__project_id__assistants__ref__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/assistants/{ref}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archivar (deja de poder usarse; los turnos conservan su versión) */
+        post: operations["archive_api_v1_projects__project_id__assistants__ref__archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/assistants/{ref}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Guardar el borrador */
+        put: operations["save_draft_api_v1_projects__project_id__assistants__ref__draft_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/assistants/{ref}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Duplicar como borrador personal (también los iniciales) */
+        post: operations["duplicate_api_v1_projects__project_id__assistants__ref__duplicate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/assistants/{ref}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Exportar en JSON del formato propio */
+        get: operations["export_api_v1_projects__project_id__assistants__ref__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/assistants/{ref}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Vista previa con unas variables (sin llamar al modelo) */
+        post: operations["preview_api_v1_projects__project_id__assistants__ref__preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/assistants/{ref}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publicar el borrador como versión nueva (inmutable) */
+        post: operations["publish_api_v1_projects__project_id__assistants__ref__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/assistants/{ref}/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Desarchivar */
+        post: operations["unarchive_api_v1_projects__project_id__assistants__ref__unarchive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/assistants/{ref}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Versiones publicadas */
+        get: operations["list_versions_api_v1_projects__project_id__assistants__ref__versions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/chat-ai": {
         parameters: {
             query?: never;
@@ -2659,6 +2854,292 @@ export interface components {
             name: string;
             /** Size Bytes */
             size_bytes: number;
+        };
+        /** AssistantCreate */
+        AssistantCreate: {
+            /**
+             * Scope
+             * @default personal
+             * @enum {string}
+             */
+            scope: "personal" | "project";
+            spec: components["schemas"]["AssistantSpec"];
+        };
+        /**
+         * AssistantDeleteOut
+         * @description ``deleted``: se borró. Si ya se había usado en algún turno no se borra: se archiva (``assistant``).
+         */
+        AssistantDeleteOut: {
+            assistant: components["schemas"]["AssistantOut"] | null;
+            /** Deleted */
+            deleted: boolean;
+        };
+        /** AssistantDraftUpdate */
+        AssistantDraftUpdate: {
+            /** Lock Version */
+            lock_version: number;
+            spec: components["schemas"]["AssistantSpec"];
+        };
+        /** AssistantDuplicate */
+        AssistantDuplicate: {
+            /** Kind */
+            kind?: ("assistant" | "template") | null;
+        };
+        /**
+         * AssistantExport
+         * @description JSON del formato propio (``format`` y ``schema_version``); sin dueño, ids, proyecto ni turnos.
+         */
+        AssistantExport: {
+            default_scope?: components["schemas"]["DefaultScope"];
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Examples */
+            examples?: string[];
+            /**
+             * Format
+             * @default doc_organize_web.assistant
+             * @constant
+             */
+            format: "doc_organize_web.assistant";
+            /**
+             * Instructions
+             * @default
+             */
+            instructions: string;
+            /**
+             * Kind
+             * @default assistant
+             * @enum {string}
+             */
+            kind: "assistant" | "template";
+            limits?: components["schemas"]["AssistantLimits"];
+            /** Name */
+            name: string;
+            /**
+             * Operation
+             * @default answer
+             * @enum {string}
+             */
+            operation: "search" | "answer" | "summarize" | "compare";
+            /**
+             * Output Format
+             * @default text
+             * @enum {string}
+             */
+            output_format: "text" | "list" | "table";
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+            /**
+             * Template
+             * @default
+             */
+            template: string;
+            /** Variables */
+            variables?: components["schemas"]["AssistantVariable"][];
+        };
+        /** AssistantLimits */
+        AssistantLimits: {
+            /** Max Calls */
+            max_calls?: number | null;
+            /** Max Passages */
+            max_passages?: number | null;
+        };
+        /** AssistantLock */
+        AssistantLock: {
+            /** Lock Version */
+            lock_version: number;
+        };
+        /**
+         * AssistantOut
+         * @description Asistente visible. ``ref``: id o ``builtin.<clave>`` (iniciales, de solo lectura). ``spec``: el borrador para
+         *     quien lo gestiona (si hay), si no la última versión publicada. ``version``: número de la versión mostrada
+         *     (``null`` si es el borrador).
+         */
+        AssistantOut: {
+            /** Can Manage */
+            can_manage: boolean;
+            /** Current Version */
+            current_version: number | null;
+            /** Has Draft */
+            has_draft: boolean;
+            /** Is Owner */
+            is_owner: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "assistant" | "template";
+            /** Lock Version */
+            lock_version: number;
+            /** Ref */
+            ref: string;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "personal" | "project" | "builtin";
+            spec: components["schemas"]["AssistantSpec"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "published" | "archived";
+            /** Updated At */
+            updated_at: string | null;
+            /** Version */
+            version: number | null;
+        };
+        /** AssistantPage */
+        AssistantPage: {
+            /** Items */
+            items: components["schemas"]["AssistantOut"][];
+            /** Total */
+            total: number;
+        };
+        /**
+         * AssistantPreviewIn
+         * @description Vista previa: valores de las variables (sin llamar a ningún modelo). Sin ``version``, el borrador o la última
+         *     publicada.
+         */
+        AssistantPreviewIn: {
+            /** Variables */
+            variables?: {
+                [key: string]: string;
+            };
+            /** Version */
+            version?: number | null;
+        };
+        /** AssistantPreviewOut */
+        AssistantPreviewOut: {
+            /**
+             * Documents
+             * @description Documentos de resumir o comparar, en orden
+             */
+            documents: string[];
+            /** Instructions */
+            instructions: string;
+            /** Limits */
+            limits: {
+                [key: string]: number;
+            };
+            /**
+             * Operation
+             * @enum {string}
+             */
+            operation: "search" | "answer" | "summarize" | "compare";
+            /** Output Format */
+            output_format: string;
+            /**
+             * Text
+             * @description Pregunta o búsqueda resultante de la plantilla (null si no hay plantilla)
+             */
+            text: string | null;
+        };
+        /**
+         * AssistantSpec
+         * @description Contenido de una versión: lo que se edita, se publica, se exporta y se importa.
+         */
+        AssistantSpec: {
+            default_scope?: components["schemas"]["DefaultScope"];
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Examples */
+            examples?: string[];
+            /**
+             * Instructions
+             * @default
+             */
+            instructions: string;
+            /**
+             * Kind
+             * @default assistant
+             * @enum {string}
+             */
+            kind: "assistant" | "template";
+            limits?: components["schemas"]["AssistantLimits"];
+            /** Name */
+            name: string;
+            /**
+             * Operation
+             * @default answer
+             * @enum {string}
+             */
+            operation: "search" | "answer" | "summarize" | "compare";
+            /**
+             * Output Format
+             * @default text
+             * @enum {string}
+             */
+            output_format: "text" | "list" | "table";
+            /**
+             * Template
+             * @default
+             */
+            template: string;
+            /** Variables */
+            variables?: components["schemas"]["AssistantVariable"][];
+        };
+        /**
+         * AssistantUse
+         * @description Asistente o plantilla con que se hace el turno (fase 14): ``ref`` (id o ``builtin.<clave>``), versión publicada y
+         *     valores de sus variables. El servidor rellena la plantilla, comprueba la operación y guarda la versión usada.
+         */
+        AssistantUse: {
+            /** Ref */
+            ref: string;
+            /** Variables */
+            variables?: {
+                [key: string]: string;
+            };
+            /** Version */
+            version: number;
+        };
+        /**
+         * AssistantVariable
+         * @description Variable tipada de una plantilla. ``document`` y ``version`` solo en resumir (un ``document``) y comparar (dos
+         *     ``version``, en orden A y B): son el documento sobre el que se trabaja, no texto de la pregunta.
+         */
+        AssistantVariable: {
+            /** Label */
+            label: string;
+            /**
+             * Max Length
+             * @default 200
+             */
+            max_length: number;
+            /** Name */
+            name: string;
+            /** Options */
+            options?: string[];
+            /**
+             * Required
+             * @default true
+             */
+            required: boolean;
+            /**
+             * Type
+             * @default text
+             * @enum {string}
+             */
+            type: "text" | "document" | "domain" | "version" | "enum";
+        };
+        /** AssistantVersionOut */
+        AssistantVersionOut: {
+            /** Created At */
+            created_at: string | null;
+            spec: components["schemas"]["AssistantSpec"];
+            /** Version */
+            version: number;
         };
         /**
          * AuditEntryOut
@@ -4746,6 +5227,24 @@ export interface components {
             status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
             /** Workspace Purged */
             workspace_purged: boolean;
+        };
+        /**
+         * DefaultScope
+         * @description Ámbito por defecto: solo corpus y versiones (nunca rutas, que son de cada proyecto).
+         */
+        DefaultScope: {
+            /**
+             * Corpus
+             * @default context
+             * @enum {string}
+             */
+            corpus: "context" | "all";
+            /**
+             * Versions
+             * @default current
+             * @enum {string}
+             */
+            versions: "current" | "all";
         };
         /**
          * DeletionProjectRef
@@ -8643,6 +9142,8 @@ export interface components {
          *     mismo id devuelve el turno ya guardado).
          */
         TurnCreate: {
+            /** @description Asistente o plantilla usada (fase 14) */
+            assistant?: components["schemas"]["AssistantUse"] | null;
             /** Client Turn Id */
             client_turn_id: string;
             /**
@@ -10796,6 +11297,764 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list_assistants_api_v1_projects__project_id__assistants_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+                kind?: ("assistant" | "template") | null;
+                status?: ("draft" | "published" | "archived") | null;
+                q?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantPage"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Chat desactivado (chat_disabled) o sin permiso para gestionarlo (assistant_forbidden) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o asistente no encontrados, o sin acceso (assistant_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_assistant_api_v1_projects__project_id__assistants_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantOut"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Chat desactivado (chat_disabled) o sin permiso para gestionarlo (assistant_forbidden) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o asistente no encontrados, o sin acceso (assistant_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Cambió desde que se leyó (assistant_conflict) o no admite la acción (assistant_state) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Contenido no válido */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    import_assistant_api_v1_projects__project_id__assistants_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantOut"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Chat desactivado (chat_disabled) o sin permiso para gestionarlo (assistant_forbidden) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o asistente no encontrados, o sin acceso (assistant_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Cambió desde que se leyó (assistant_conflict) o no admite la acción (assistant_state) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Fichero no válido (assistant_import_invalid) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_assistant_api_v1_projects__project_id__assistants__ref__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantOut"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Chat desactivado (chat_disabled) o sin permiso para gestionarlo (assistant_forbidden) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o asistente no encontrados, o sin acceso (assistant_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_assistant_api_v1_projects__project_id__assistants__ref__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantDeleteOut"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Chat desactivado (chat_disabled) o sin permiso para gestionarlo (assistant_forbidden) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o asistente no encontrados, o sin acceso (assistant_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Cambió desde que se leyó (assistant_conflict) o no admite la acción (assistant_state) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Contenido no válido */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    archive_api_v1_projects__project_id__assistants__ref__archive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantOut"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Chat desactivado (chat_disabled) o sin permiso para gestionarlo (assistant_forbidden) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o asistente no encontrados, o sin acceso (assistant_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Cambió desde que se leyó (assistant_conflict) o no admite la acción (assistant_state) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Contenido no válido */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    save_draft_api_v1_projects__project_id__assistants__ref__draft_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantDraftUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantOut"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Chat desactivado (chat_disabled) o sin permiso para gestionarlo (assistant_forbidden) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o asistente no encontrados, o sin acceso (assistant_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Cambió desde que se leyó (assistant_conflict) o no admite la acción (assistant_state) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Contenido no válido */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    duplicate_api_v1_projects__project_id__assistants__ref__duplicate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantDuplicate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantOut"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Chat desactivado (chat_disabled) o sin permiso para gestionarlo (assistant_forbidden) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o asistente no encontrados, o sin acceso (assistant_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Cambió desde que se leyó (assistant_conflict) o no admite la acción (assistant_state) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Contenido no válido */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    export_api_v1_projects__project_id__assistants__ref__export_get: {
+        parameters: {
+            query?: {
+                version?: number | null;
+            };
+            header?: never;
+            path: {
+                project_id: number;
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantExport"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Chat desactivado (chat_disabled) o sin permiso para gestionarlo (assistant_forbidden) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o asistente no encontrados, o sin acceso (assistant_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_api_v1_projects__project_id__assistants__ref__preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantPreviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantPreviewOut"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Chat desactivado (chat_disabled) o sin permiso para gestionarlo (assistant_forbidden) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o asistente no encontrados, o sin acceso (assistant_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Variables no válidas (assistant_variable_invalid) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    publish_api_v1_projects__project_id__assistants__ref__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantLock"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantOut"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Chat desactivado (chat_disabled) o sin permiso para gestionarlo (assistant_forbidden) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o asistente no encontrados, o sin acceso (assistant_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Cambió desde que se leyó (assistant_conflict) o no admite la acción (assistant_state) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Contenido no válido */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    unarchive_api_v1_projects__project_id__assistants__ref__unarchive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantOut"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Chat desactivado (chat_disabled) o sin permiso para gestionarlo (assistant_forbidden) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o asistente no encontrados, o sin acceso (assistant_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Cambió desde que se leyó (assistant_conflict) o no admite la acción (assistant_state) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Contenido no válido */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_versions_api_v1_projects__project_id__assistants__ref__versions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantVersionOut"][];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Chat desactivado (chat_disabled) o sin permiso para gestionarlo (assistant_forbidden) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o asistente no encontrados, o sin acceso (assistant_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

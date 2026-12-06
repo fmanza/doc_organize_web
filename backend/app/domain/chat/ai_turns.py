@@ -78,6 +78,9 @@ class AiTurnRequest:
     text: str | None = None
     output: str | None = None
     outputs: tuple[str, str] | None = None
+    #: Asistente usado (fase 14): lo que guarda ``request["assistant"]`` y la versión (``None`` si es inicial).
+    assistant: dict[str, Any] | None = None
+    assistant_version_id: int | None = None
 
     def as_dict(self) -> dict[str, Any]:
         data: dict[str, Any] = {"operation": self.operation, "scope": self.scope.as_dict(), "text": self.text or ""}
@@ -85,6 +88,8 @@ class AiTurnRequest:
             data["output"] = self.output
         if self.operation == "compare" and self.outputs:
             data["outputs"] = list(self.outputs)
+        if self.assistant is not None:
+            data["assistant"] = self.assistant
         return data
 
 
@@ -245,6 +250,7 @@ def create(
             conversation_id=conversation.id,
             seq=(previous.seq + 1) if previous else 1,
             client_turn_id=request.client_turn_id,
+            assistant_version_id=request.assistant_version_id,
             mode="ai",
             operation=request.operation,
             request=stored_request,
