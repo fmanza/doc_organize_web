@@ -369,8 +369,8 @@ Lecturas:
   empeoran las retiradas. Se descarta. Tampoco mejoran: 20 pasajes por turno (fuentes citadas 0,59 en `dev`) ni 1
   pasaje por documento (0,47: más documentos, pero muy poco de cada uno).
 
-Pendiente (motivo del `GO_CONDICIONAL`): la revisión humana de una muestra de 10 respuestas prevista en D4. Lo demás
-se midió para la 3.11.0 (abajo).
+La revisión humana de una muestra de 10 respuestas prevista en D4 y lo demás pendiente se hicieron para la 3.11.0
+(§9).
 
 ### 9. Web 3.11.0: recuperación por raíz y regla 6, medidas
 
@@ -410,6 +410,22 @@ Variantes medidas (fuentes esperadas en los 12 pasajes, `dev`, 51 fuentes):
   sigue con `answer_v2`. La diferencia entre modelos apunta a un prompt por modelo o familia, que no se decide aquí.
 - **G71 en la web**: si el modelo no devuelve el JSON pedido (`AiResponseError`), el turno termina con
   `chat_model_incompatible` en vez de `ai_error`. Saltó una vez con `qwen3.5:9b` en la medición.
+
+**Revisión humana (D4)**, 2026-12-06: 10 respuestas de `qwen3.5:9b` con `answer_v2` y la raíz (8 respondibles, de
+ellas una de `held_out`, y 2 sin respuesta en el corpus), revisadas por una persona contra los documentos; el detalle,
+con las citas, está en el informe privado.
+
+| Criterio | Resultado |
+|---|---|
+| Respuestas generadas (respondibles) | 7 de 8; 1 terminó en `chat_model_incompatible` (el modelo no devolvió el JSON) |
+| Correctas según los documentos | 7 de 7 |
+| Citas que apoyan su afirmación | 7 de 7 |
+| Completas | 5 de 7: a una le faltan datos importantes de la fuente y otra no contrasta con un documento relacionado |
+| Abstención en las consultas sin respuesta | 2 de 2 (`no_evidence`) |
+
+Ninguna respuesta revisada afirma algo falso ni cita fuera de contexto: lo que falla es la **exhaustividad** (lo que
+mide «fuentes esperadas citadas», 0,52–0,55) y, a veces, el formato con un modelo de 9B. Con esto se cierra el
+pendiente del `GO_CONDICIONAL`; los dos umbrales no alcanzados con `qwen3.5:9b` siguen sin alcanzarse.
 
 Siguiente paso: reordenación semántica o búsqueda híbrida (fase 15) para las 8 fuentes que pierde el orden, y decidir
 si el prompt puede depender del modelo.

@@ -122,5 +122,5 @@ mal recuperadas. `answer_v3` (más citas y regla 6 más estricta) se probó y se
 Pendientes para la siguiente versión:
 - Recuperación de preguntas naturales (variantes de palabra y sinónimos).
 - Probar solo la regla 6 de `answer_v3`, sin pedir más citas, con los dos modelos.
-- Revisión humana de una muestra de 10 respuestas (D4): no se hizo.
+- Revisión humana de una muestra de 10 respuestas (D4): hecha el 2026-12-06 para la 3.11.0 (ADR-019 §9): 7 de 7 correctas y con citas válidas, 5 de 7 completas, 2 de 2 abstenciones.
 - E2E específico del chat con IA contra el LiteLLM falso: no se hizo (cubierto por los tests de API).
