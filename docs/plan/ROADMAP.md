@@ -249,7 +249,7 @@ Especificación: [PROMPT_CHAT_DOCUMENTAL.md](PROMPT_CHAT_DOCUMENTAL.md) (v1.5, �
 | 11 | Inspección y línea base — **cerrada** (2026-12-04, 3.8.0; etiquetas revisadas por una persona) | 3.8.0 | — (consume 2.15.2) |
 | 12 | Consulta sin IA — **cerrada** (2026-12-05, 3.9.0) | 3.9.0 | — (consume 2.15.2; rodeos de G53–G57, G59, G62, G67 y G68) |
 | 13 | Consulta con IA — **cerrada** (2026-12-06, 3.10.0, `GO_CONDICIONAL`) | 3.10.0 | Tarea `answer` (G63), 3.0.0 (G70) |
-| 14 | Reutilización y entrega | — | — |
+| 14 | Reutilización y entrega — **cerrada** (2026-12-06, 3.11.0, `GO_CONDICIONAL`) | 3.11.0 | — (consume 3.0.0) |
 | 15 | Ampliaciones justificadas | — | Según el caso (G58, G60, G61, G66…) |
 
 ### Fase 11 — Inspección y línea base
@@ -314,6 +314,10 @@ Asistentes y plantillas personales y de proyecto, versionados; importación y ex
 administración; despliegue reversible. En la conversación, las tarjetas de cada consulta y respuesta se pueden
 **contraer y expandir** (accesibles con teclado y con el estado anunciado), para recorrer conversaciones largas.
 **Cierre**: primera versión obligatoria completa y verificable.
+
+> **Cerrada el 2026-12-06 (3.11.0)** con veredicto `GO_CONDICIONAL`: asistentes y plantillas versionados, importación y
+> exportación, tarjetas contraíbles y migración reversible `3005`. Pendiente: confirmar en CI el E2E del tema, que
+> falla en local sin relación con la fase.
 
 ### Fase 15 — Ampliaciones justificadas
 

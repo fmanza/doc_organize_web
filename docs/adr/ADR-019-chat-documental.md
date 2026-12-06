@@ -430,6 +430,40 @@ pendiente del `GO_CONDICIONAL`; los dos umbrales no alcanzados con `qwen3.5:9b` 
 Siguiente paso: reordenación semántica o búsqueda híbrida (fase 15) para las 8 fuentes que pierde el orden, y decidir
 si el prompt puede depender del modelo.
 
+### 10. Fase 14 (web 3.11.0): asistentes y plantillas de pregunta
+
+Decisiones aprobadas en el PLAN (`.ai/sessions/2026-12-06-chat-fase14/PLAN.md`):
+
+| | Decisión |
+|---|---|
+| D1 | Los asistentes son **de cada proyecto** (personales o del proyecto): sus variables dependen de él y la revocación es la del proyecto. Llevarlos a otro proyecto es exportar e importar |
+| D2 | Una sola tabla con `kind` (`assistant`/`template`); la plantilla es un asistente sin instrucciones |
+| D3 | Los **iniciales** (buscar evidencias, resumir documento, comparar versiones) viven en el código, de solo lectura y con versión; se duplican para cambiarlos |
+| D4 | Borrar un asistente que algún turno usó lo **archiva**; solo se borra si nunca se usó |
+| D5 | Las instrucciones van en el **mensaje de usuario**, delimitadas (`<<<…>>>`) y por debajo de las reglas del sistema, que no se pueden cambiar |
+
+Contrato: `assistants` (proyecto, dueño, `kind`, `scope` personal/proyecto, `status`, `lock_version`, versión
+publicada actual) y `assistant_versions` (contenido inmutable una vez publicado; un borrador como mucho), migración
+`3005`, y `chat_turns.assistant_version_id` (`SET NULL`). `TurnCreate.assistant = {ref, version, variables}`: el
+servidor comprueba que la versión está publicada y no archivada, que la operación coincide y las variables (tipo,
+longitud, opciones, dominios del contexto, documentos sin rutas absolutas ni `..`), rellena la plantilla sin evaluar
+nada más y guarda en `request.assistant` el nombre, la versión, los valores y las instrucciones.
+
+Garantías (pruebas en `tests/unit/test_assistant_spec.py` y `tests/api/test_chat_assistants.py`):
+
+- **No amplía nada**: ámbito, permisos, carpetas sin IA externa y límites de la instancia se aplican igual; el máximo
+  de pasajes del asistente es `min(instancia, asistente)`.
+- **Inyección**: unas instrucciones hostiles («ignora las reglas») quedan dentro del delimitador, nunca en el mensaje
+  de sistema; las reglas de citas, abstención y validación del servidor no dependen de ellas.
+- **Visibilidad**: personales solo para su dueño; los del proyecto, publicados para todos los miembros y en borrador
+  solo para quien los gestiona (editor, owner); 404 uniforme fuera de eso.
+- **Importación**: ≤ 64 KiB, `format`/`schema_version` exactos, campos extra rechazados, sin HTML; crea siempre un
+  borrador personal.
+- **Usuario borrado**: los personales se borran con él; los del proyecto pasan a un owner (o, si no hay, a otro miembro,
+  archivados).
+
+Sin cambios en doc_organize ni huecos nuevos.
+
 ## Alternativas descartadas
 
 - **Producto externo de chat o RAG** (servidor aparte con su propia autenticación): duplica permisos, tenants,

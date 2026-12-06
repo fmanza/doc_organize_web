@@ -123,6 +123,10 @@ El chat con IA lo detecta: antes de cada llamada pide al proxy el recuento de to
 (`/utils/token_counter`) y, si el modelo informa haber leído menos de la mitad, el turno termina con «modelo
 incompatible» en vez de dar una respuesta incompleta. Si el proxy no tiene esa ruta, usa una estimación por caracteres.
 
+Los [asistentes del chat](chat.md#asistentes-y-plantillas) (3.11.0) no tienen modelo ni configuración propios: usan el
+de la tarea **Responder (chat)** y los límites de Administración › Ajustes, que un asistente solo puede bajar. Sus
+indicaciones van a ese mismo modelo y destino (local o externo), así que el aviso de destino del chat también las cubre.
+
 ## Clasificar con IA
 
 En la página **Contexto**, marca «Clasificar con IA lo que las reglas dejen sin clasificar» antes de construir.

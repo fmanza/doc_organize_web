@@ -651,6 +651,10 @@ def delete_user(db: Session, user: User, *, actor: User, ctx: RequestContext) ->
             "memberships_removed": [{"id": p.id, "name": p.name, "role": p.role} for p in check.memberships],
         },
     )
+    # Fase 14: sus asistentes de proyecto pasan a otro miembro antes de que el CASCADE los borre.
+    from app.domain.chat.assistants import reassign_for_deleted_user
+
+    reassign_for_deleted_user(db, user)
     user_id = user.id
     db.flush()
     db.expunge(user)

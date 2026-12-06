@@ -13,11 +13,13 @@ import {
   Textarea,
   TextInput,
 } from '@mantine/core';
-import { useDebouncedValue } from '@mantine/hooks';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { type Assistant, usePublishedAssistants } from '../assistants/useAssistants';
 import { ROOT_FOLDER } from '../documents/useDocuments';
+import { AssistantFields } from './AssistantFields';
+import { type VariableValues, variablesBody, variablesComplete } from './assistantValues';
 import {
   AI_OPERATIONS,
   type AiOperation,
@@ -30,56 +32,14 @@ import {
   type SearchMode,
   type SearchOperation,
   type TurnCreate,
-  useDocumentChoices,
 } from './useChat';
+import { type DocumentChoice, DocumentPicker } from './DocumentPicker';
 
 const GROUP_BYS: GroupBy[] = ['domain', 'material_type', 'folder', 'classification', 'version'];
 const SEARCH_MODES: SearchMode[] = ['auto', 'words', 'phrase', 'code'];
 const LIST_FILTERS: ListFilter[] = ['all', 'domain', 'material_type', 'unclassified'];
 
 type ComposerMode = 'search' | 'ai';
-
-/** Documento convertido elegido con búsqueda por ruta en el servidor (nunca la lista entera). */
-function DocumentPicker({
-  projectId,
-  label,
-  value,
-  onChange,
-}: {
-  projectId: number;
-  label: string;
-  value: { value: string; label: string } | null;
-  onChange: (value: { value: string; label: string } | null) => void;
-}) {
-  const { t } = useTranslation();
-  const [search, setSearch] = useState('');
-  const [debounced] = useDebouncedValue(search, 300);
-  // Al elegir, Mantine pone la etiqueta en el buscador: esa búsqueda no se manda.
-  const query = value && search === value.label ? '' : debounced;
-  const choices = useDocumentChoices(projectId, query, true);
-  const found = (choices.data?.items ?? []).flatMap((item) =>
-    item.output_path
-      ? [{ value: item.output_path, label: item.folder ? `${item.folder}/${item.path}` : item.path }]
-      : [],
-  );
-  const data = value ? [value, ...found.filter((item) => item.value !== value.value)] : found;
-  return (
-    <Select
-      label={label}
-      placeholder={t('chat.composer.documentSearch')}
-      searchable
-      clearable
-      searchValue={search}
-      onSearchChange={setSearch}
-      filter={({ options }) => options}
-      nothingFoundMessage={choices.isFetching ? t('common.loading') : t('chat.composer.noDocuments')}
-      data={data}
-      value={value?.value ?? null}
-      onChange={(selected) => onChange(data.find((item) => item.value === selected) ?? null)}
-      style={{ flex: 1, minWidth: 220 }}
-    />
-  );
-}
 
 /** Aviso de destino antes de enviar (§10): qué sale, a qué modelo y si el servicio es local o externo. */
 function DestinationNotice({ ai, operation }: { ai: ChatAi; operation: AiOperation }) {
@@ -144,27 +104,48 @@ export function TurnComposer({
   const [text, setText] = useState('');
   const [question, setQuestion] = useState('');
   const [instructions, setInstructions] = useState('');
-  const [summaryDoc, setSummaryDoc] = useState<{ value: string; label: string } | null>(null);
-  const [versionA, setVersionA] = useState<{ value: string; label: string } | null>(null);
-  const [versionB, setVersionB] = useState<{ value: string; label: string } | null>(null);
+  const [summaryDoc, setSummaryDoc] = useState<DocumentChoice | null>(null);
+  const [versionA, setVersionA] = useState<DocumentChoice | null>(null);
+  const [versionB, setVersionB] = useState<DocumentChoice | null>(null);
   const [searchMode, setSearchMode] = useState<SearchMode>('auto');
   const [includeHidden, setIncludeHidden] = useState(false);
   const [groupBy, setGroupBy] = useState<GroupBy>('domain');
   const [listFilter, setListFilter] = useState<ListFilter>('all');
   const [listValue, setListValue] = useState<string | null>(null);
+  const [assistantRef, setAssistantRef] = useState<string | null>(null);
+  const [variables, setVariables] = useState<VariableValues>({});
+  const published = usePublishedAssistants(projectId, true);
+  // Solo los del modo elegido: «Buscar sin IA» usa plantillas de búsqueda; «Responder con IA», el resto.
+  const usable = (published.data?.items ?? []).filter(
+    (item) => item.current_version !== null && (item.spec.operation === 'search') === (mode === 'search'),
+  );
+  const assistant: Assistant | undefined = usable.find((item) => item.ref === assistantRef);
+  const hasTemplate = Boolean(assistant?.spec.template.trim());
+  const chooseAssistant = (ref: string | null) => {
+    setAssistantRef(ref);
+    setVariables({});
+    const chosen = usable.find((item) => item.ref === ref);
+    if (chosen?.spec.operation === 'search') setSearchOperation('search');
+    else if (chosen) setAiOperation(chosen.spec.operation as AiOperation);
+  };
 
   const needsValue = listFilter === 'domain' || listFilter === 'material_type';
   const valueOptions = (listFilter === 'domain' ? options?.domains : options?.material_types) ?? [];
   const sameVersions = versionA !== null && versionA.value === versionB?.value;
   const blockedByActive = mode === 'ai' && aiBusy;
+  const assistantReady = assistant !== undefined && variablesComplete(assistant, variables);
   const canSubmit =
     !pending &&
     !blockedByActive &&
-    (operation !== 'search' || text.trim() !== '') &&
+    (assistant === undefined || assistantReady) &&
+    (assistant === undefined || hasTemplate || operation !== 'answer' || question.trim() !== '') &&
+    (assistant !== undefined || operation !== 'search' || text.trim() !== '') &&
     (operation !== 'list' || !needsValue || listValue !== null) &&
-    (operation !== 'answer' || question.trim() !== '') &&
-    (operation !== 'summarize' || summaryDoc !== null) &&
-    (operation !== 'compare' || (versionA !== null && versionB !== null && !sameVersions));
+    (assistant !== undefined || operation !== 'answer' || question.trim() !== '') &&
+    (assistant !== undefined || operation !== 'summarize' || summaryDoc !== null) &&
+    (assistant !== undefined ||
+      operation !== 'compare' ||
+      (versionA !== null && versionB !== null && !sameVersions));
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -176,6 +157,19 @@ export function TurnComposer({
       group_by: groupBy,
       list_filter: listFilter,
     };
+    if (assistant && assistant.current_version !== null) {
+      onSubmit({
+        ...defaults,
+        operation: assistant.spec.operation,
+        text: hasTemplate ? null : question.trim() || null,
+        assistant: {
+          ref: assistant.ref,
+          version: assistant.current_version,
+          variables: variablesBody(variables),
+        },
+      });
+      return;
+    }
     if (operation === 'answer') {
       onSubmit({ ...defaults, operation, text: question.trim() });
     } else if (operation === 'summarize') {
@@ -232,7 +226,10 @@ export function TurnComposer({
         {mode === 'search' ? (
           <SegmentedControl
             value={searchOperation}
-            onChange={(value) => setSearchOperation(value as SearchOperation)}
+            onChange={(value) => {
+              setSearchOperation(value as SearchOperation);
+              setAssistantRef(null);
+            }}
             data={(['search', 'count', 'list'] as const).map((op) => ({
               value: op,
               label: t(`chat.operation.${op}`),
@@ -242,12 +239,38 @@ export function TurnComposer({
         ) : (
           <SegmentedControl
             value={aiOperation}
-            onChange={(value) => setAiOperation(value as AiOperation)}
+            onChange={(value) => {
+              setAiOperation(value as AiOperation);
+              setAssistantRef(null);
+            }}
             data={AI_OPERATIONS.map((op) => ({ value: op, label: t(`chat.operation.${op}`) }))}
             aria-label={t('chat.composer.aiOperation')}
           />
         )}
-        {operation === 'answer' && (
+        {usable.length > 0 && (
+          <Select
+            label={mode === 'search' ? t('chat.assistant.template') : t('chat.assistant.label')}
+            placeholder={t('chat.assistant.none')}
+            clearable
+            searchable
+            value={assistant?.ref ?? null}
+            onChange={chooseAssistant}
+            data={usable.map((item) => ({
+              value: item.ref,
+              label: t('chat.assistant.option', { name: item.spec.name, version: item.current_version }),
+            }))}
+          />
+        )}
+        {assistant && (
+          <AssistantFields
+            projectId={projectId}
+            assistant={assistant}
+            domains={(options?.domains ?? []).map((item) => ({ value: item.key, label: item.label }))}
+            values={variables}
+            onChange={setVariables}
+          />
+        )}
+        {operation === 'answer' && !hasTemplate && (
           <Textarea
             label={t('chat.composer.question')}
             description={t('chat.composer.questionHint', { max: QUESTION_MAX })}
@@ -257,7 +280,7 @@ export function TurnComposer({
             onChange={(event) => setQuestion(event.currentTarget.value)}
           />
         )}
-        {operation === 'summarize' && (
+        {operation === 'summarize' && !assistant && (
           <>
             <DocumentPicker
               projectId={projectId}
@@ -274,7 +297,7 @@ export function TurnComposer({
             />
           </>
         )}
-        {operation === 'compare' && (
+        {operation === 'compare' && !assistant && (
           <>
             <Group align="flex-start" wrap="wrap">
               <DocumentPicker
@@ -297,7 +320,7 @@ export function TurnComposer({
             )}
           </>
         )}
-        {operation === 'search' && (
+        {operation === 'search' && !assistant && (
           <Group align="flex-end" wrap="wrap">
             <TextInput
               label={t('chat.composer.text')}

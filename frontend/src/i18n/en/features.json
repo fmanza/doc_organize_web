@@ -2330,7 +2330,11 @@
       "label": "Query {{seq}}",
       "empty": "Make the first query with the form below.",
       "restricted": "This result depended on documents you can no longer see (exclusion or permissions). Run the query again.",
-      "error": "This query did not complete."
+      "error": "This query did not complete.",
+      "expand": "Expand",
+      "collapse": "Collapse",
+      "expandAll": "Expand all",
+      "collapseAll": "Collapse all"
     },
     "search": {
       "none": "No matches in this scope.",
@@ -2544,6 +2548,118 @@
       },
       "fileName": "ai-answer-{{id}}",
       "passages": "Passages sent: {{sent}} of {{total}}."
+    },
+    "assistant": {
+      "label": "Assistant",
+      "template": "Search template",
+      "none": "None (free query)",
+      "option": "{{name}} (v{{version}})",
+      "used": "Assistant {{name}} (v{{version}})",
+      "instructionsNote": "This assistant adds its instructions to the request; the citation and abstention rules still prevail.",
+      "manage": "Assistants and templates"
+    }
+  },
+  "assistants": {
+    "title": "Assistants and templates",
+    "back": "Back to chat",
+    "new": "New assistant",
+    "intro": "An assistant stores instructions, an operation and limits; a template, a question with variables. They never widen the scope or permissions: they apply within the user's. Built-in ones are read-only: duplicate them to adapt them.",
+    "empty": "No assistants match those filters.",
+    "versionShort": "v{{version}}",
+    "actionsFor": "Actions for {{name}}",
+    "kind": {
+      "label": "Type",
+      "assistant": "Assistant",
+      "template": "Question template",
+      "assistantHint": "Instructions, operation and limits to answer with AI (or a search).",
+      "templateHint": "A question or search with variables, without instructions."
+    },
+    "scope": {
+      "label": "Scope",
+      "hint": "Project ones are created and published by editors and owners; all members see them once published.",
+      "personal": "Personal",
+      "project": "Project",
+      "builtin": "Built-in"
+    },
+    "status": {
+      "draft": "Draft",
+      "published": "Published",
+      "archived": "Archived"
+    },
+    "filter": {
+      "search": "Search by name",
+      "status": "Status",
+      "any": "Any"
+    },
+    "field": {
+      "name": "Name",
+      "description": "Description",
+      "operation": "Operation",
+      "instructions": "Instructions",
+      "instructionsHint": "They reach the model delimited and below the application's rules (citations, abstention, scope).",
+      "template": "Template",
+      "templateHint": "Text of the question or search; use {{variable}} for text, option or domain variables. Empty: the user types the question.",
+      "unknownVariables": "The template uses variables that do not exist: {{names}}.",
+      "outputFormat": "Answer format",
+      "maxPassages": "Maximum passages",
+      "limitHint": "Never above the instance limit."
+    },
+    "outputFormat": {
+      "text": "Text",
+      "list": "List",
+      "table": "Table"
+    },
+    "variables": {
+      "title": "Variables",
+      "empty": "No variables.",
+      "name": "Name",
+      "label": "Label",
+      "type": "Type",
+      "options": "Options",
+      "required": "Required",
+      "add": "Add variable",
+      "remove": "Remove variable {{name}}",
+      "removeShort": "Remove",
+      "types": {
+        "text": "Text",
+        "enum": "Option from a list",
+        "domain": "Context domain",
+        "document": "Document (summarize)",
+        "version": "Version (compare)"
+      }
+    },
+    "preview": {
+      "title": "Preview",
+      "run": "See the result",
+      "hint": "Uses the saved draft; it does not call any model."
+    },
+    "editor": {
+      "new": "New assistant",
+      "edit": "Edit “{{name}}”",
+      "saveDraft": "Save draft",
+      "publish": "Publish version",
+      "publishHint": "Publishing creates a new version; published versions never change and turns keep the one they used."
+    },
+    "action": {
+      "duplicate": "Duplicate as personal",
+      "export": "Export JSON",
+      "archive": "Archive",
+      "unarchive": "Unarchive"
+    },
+    "delete": {
+      "title": "Delete “{{name}}”?",
+      "message": "If any turn used it, it is archived instead of deleted and the turns keep the version they used."
+    },
+    "import": {
+      "button": "Import JSON",
+      "notJson": "The file is not an assistant exported as JSON.",
+      "tooBig": "The file is larger than {{kib}} KiB."
+    },
+    "notice": {
+      "duplicated": "Duplicated as a personal draft.",
+      "deleted": "Deleted.",
+      "archivedInUse": "It had already been used in a turn: it was archived instead of deleted.",
+      "imported": "Imported as a personal draft."
     }
   }
 }

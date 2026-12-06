@@ -3,7 +3,8 @@
 El **Chat** de cada proyecto sirve para buscar en el contenido de los documentos convertidos, contar documentos y
 listarlos, guardando cada consulta en una conversación. Las consultas **sin IA** (buscar, contar, listar) no invocan
 ningún modelo. Desde la 3.10.0 también se puede **responder con IA**: un modelo redacta la respuesta a partir de
-pasajes del proyecto, con cada afirmación citada (ver [Responder con IA](#responder-con-ia)). Los documentos pueden
+pasajes del proyecto, con cada afirmación citada (ver [Responder con IA](#responder-con-ia)); y desde la 3.11.0, con
+[asistentes y plantillas](#asistentes-y-plantillas) guardados. Los documentos pueden
 contener texto que se obtuvo antes, al convertirlos, con OCR o con descripciones automáticas de imágenes.
 
 Lo abre cualquier miembro del proyecto desde **Chat**, en el menú del proyecto. Un administrador puede desactivarlo
@@ -139,6 +140,54 @@ El modo IA aparece deshabilitado, con el motivo, hasta que:
 
 En esa misma tarjeta, el propietario del proyecto puede marcar **Carpetas sin IA externa**: sus pasajes solo se envían
 a modelos locales. La decisión se describe en el [ADR-020](../adr/ADR-020-destino-de-la-ia.md).
+
+## Asistentes y plantillas
+
+Desde la 3.11.0, **Asistentes y plantillas** (enlace en la cabecera del chat) guarda consultas que se repiten:
+
+- Una **plantilla de pregunta** es el texto de una pregunta o búsqueda con variables (`{{tema}}`). Al usarla, el chat
+  pide el valor de cada variable y el servidor rellena el texto; no lleva indicaciones.
+- Un **asistente** añade **indicaciones** para el modelo («responde en tres frases», «céntrate en importes»), una
+  operación (preguntar, resumir, comparar o buscar), el formato de la respuesta y, si quieres, un máximo de pasajes.
+
+En el formulario de la consulta, el desplegable **Asistente** (con IA) o **Plantilla de búsqueda** (sin IA) ofrece los
+publicados. Al elegir uno, el formulario muestra sus variables: texto, una opción de una lista, un dominio del contexto
+o un documento (resumir) o dos versiones (comparar). El turno guarda qué asistente y qué versión se usó y lo muestra en
+su cabecera: «Asistente Resumir documento (v1)». **Reintentar** repite el turno con la misma versión.
+
+### Lo que un asistente no puede hacer
+
+- **No amplía nada**: el ámbito, los permisos, las carpetas «sin IA externa» y los límites de la instancia se aplican
+  igual. Un máximo de pasajes del asistente solo puede bajar el de la instancia.
+- **No cambia las reglas**: sus indicaciones llegan al modelo delimitadas y por debajo de las reglas de la aplicación
+  (citar cada afirmación, abstenerse sin evidencia). Si dicen lo contrario, mandan las reglas.
+- **No llama a ningún modelo** al editarlo: la **vista previa** solo rellena la plantilla.
+
+### Quién gestiona qué
+
+| | Lo ven | Lo crean y editan |
+|---|---|---|
+| **Iniciales** (Buscar evidencias, Resumir documento, Comparar versiones) | Todos los miembros | Nadie: son de solo lectura; **Duplicar como personal** crea una copia editable |
+| **Personales** | Solo su dueño | Cualquier miembro, los suyos |
+| **Del proyecto** | Todos los miembros, cuando están publicados | Editor y propietario del proyecto |
+
+### Versiones
+
+Guardar cambia el **borrador**; **Publicar versión** crea una versión nueva, que ya no cambia. Los turnos guardan la
+versión que usaron, así que editar un asistente no altera las respuestas anteriores. Si dos personas editan a la vez,
+la segunda recibe «ha cambiado desde que lo abriste» y tiene que volver a abrirlo.
+
+**Archivar** deja de ofrecerlo en el chat sin perder nada; **Desarchivar** lo devuelve. **Borrar** pide confirmación;
+si algún turno ya lo usó, no se borra: se archiva y lo dice.
+
+Si se borra un usuario, sus asistentes personales se borran con él; los del proyecto pasan a otro propietario del
+proyecto (o, si no queda ninguno, a otro miembro, archivados).
+
+### Importar y exportar
+
+**Exportar JSON** descarga la versión visible en un formato propio (`doc_organize_web.assistant`, versión 1), sin dueño
+ni datos del proyecto. **Importar JSON** valida el fichero (como mucho 64 KiB, formato, versión y cada campo; sin HTML)
+y lo crea como **borrador personal**: nunca se publica ni se comparte solo.
 
 ## La búsqueda del proyecto
 

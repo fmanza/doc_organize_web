@@ -111,6 +111,8 @@ class _State:
     max_calls: int
     deadline: float
     calls: int = 0
+    #: Tope de pasajes del asistente (fase 14): solo baja el ajuste.
+    max_passages: int | None = None
     prompt_tokens: int = 0
     completion_tokens: int = 0
     estimated: bool = False
@@ -286,6 +288,7 @@ def run(ctx: JobContext, params: ChatAnswerParams, project: Project | None) -> C
     state.phase("scope")
     try:
         loaded = _load(ctx, params, project)
+        _apply_limits(state, loaded)
         state.destination = loaded.availability.destination
         state.model = loaded.availability.model
         state.recheck = _rechecker(ctx, project.id, params.conversation_id, state.destination)
@@ -416,10 +419,32 @@ def _budget(state: _State, fixed: list[dict[str, str]]) -> int:
     return available
 
 
+def _instructions(loaded: _Loaded) -> str | None:
+    """Indicaciones del asistente del turno (fase 14), o ``None``."""
+    assistant = loaded.request.get("assistant")
+    text = str(assistant.get("instructions") or "").strip() if isinstance(assistant, dict) else ""
+    return text or None
+
+
+def _apply_limits(state: _State, loaded: _Loaded) -> None:
+    """Los límites del asistente solo bajan los del turno (nunca los suben)."""
+    assistant = loaded.request.get("assistant")
+    limits = assistant.get("limits") if isinstance(assistant, dict) else None
+    if not isinstance(limits, dict):
+        return
+    if isinstance(calls := limits.get("max_calls"), int) and calls > 0:
+        state.max_calls = min(state.max_calls, calls)
+    if isinstance(passages := limits.get("max_passages"), int) and passages > 0:
+        state.max_passages = passages
+
+
 def _passage_budget(state: _State) -> int:
-    """Pasajes como mucho: el ajuste o, si es menor, el presupuesto de la tarea ``answer`` (``budget_answer``)."""
+    """Pasajes como mucho: el ajuste o, si es menor, el presupuesto de la tarea ``answer`` (``budget_answer``) o el
+    tope del asistente."""
     raw = state.connection.values.get("budget_answer")
     limit = state.ctx.settings.chat_ai_max_passages
+    if state.max_passages is not None:
+        limit = min(limit, state.max_passages)
     return min(limit, int(raw)) if raw else limit
 
 
@@ -512,7 +537,9 @@ def _answer(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
             generation=retrieval.generation,
             extra={"local_only_removed": dropped},
         )
-    fixed = compose.messages_for("answer", request=question, sources=[], history=loaded.history)
+    fixed = compose.messages_for(
+        "answer", request=question, sources=[], history=loaded.history, instructions=_instructions(loaded)
+    )
     selection = compose.select_sources(
         passages, budget_tokens=_budget(state, fixed), max_passages=max_passages, redact=_redactor(state)
     )
@@ -521,7 +548,13 @@ def _answer(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
     if selection.dropped_budget:
         warnings.append("context_budget")
     state.passages = len(selection.sources)
-    messages = compose.messages_for("answer", request=question, sources=selection.sources, history=loaded.history)
+    messages = compose.messages_for(
+        "answer",
+        request=question,
+        sources=selection.sources,
+        history=loaded.history,
+        instructions=_instructions(loaded),
+    )
     checked = _generate_and_validate(state, messages, selection.sources)
     result = checked.validation.answer
     return _Outcome(
@@ -587,7 +620,7 @@ def _summarize(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
     sections = compose.sections_of(doc.passages)
     if not doc.passages:
         return _Outcome("no_evidence", [], [], None, {}, [*warnings, "no_passages"], generation=doc.generation)
-    fixed = compose.messages_for("summarize", request=instructions, sources=[])
+    fixed = compose.messages_for("summarize", request=instructions, sources=[], instructions=_instructions(loaded))
     budget = _budget(state, fixed)
     max_passages = _passage_budget(state)
     groups = compose.plan_groups(doc.passages, budget_tokens=budget, max_passages=max_passages)
@@ -607,7 +640,9 @@ def _summarize(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
             warnings.append("context_budget")
         if not selection.sources:
             continue
-        messages = compose.messages_for("summarize", request=instructions, sources=selection.sources)
+        messages = compose.messages_for(
+            "summarize", request=instructions, sources=selection.sources, instructions=_instructions(loaded)
+        )
         try:
             checked = _generate_and_validate(state, messages, selection.sources, soft=True)
         except _OutOfCalls:
@@ -672,7 +707,9 @@ def _compare(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
         status = "partial" if compose.has_coverage_warning(warnings) else "complete"
         return _Outcome(status, [], [], None, {}, [*warnings, "no_differences"], extra, doc_b.generation)
     describe = diff.describe()
-    fixed = compose.messages_for("compare", request=instructions, sources=[], extra=describe)
+    fixed = compose.messages_for(
+        "compare", request=instructions, sources=[], extra=describe, instructions=_instructions(loaded)
+    )
     budget = _budget(state, fixed)
     max_passages = _passage_budget(state)
     redact = _redactor(state)
@@ -693,7 +730,9 @@ def _compare(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
     if side_a.dropped_budget or side_b.dropped_budget:
         warnings.append("context_budget")
     state.passages = len(sources)
-    messages = compose.messages_for("compare", request=instructions, sources=sources, extra=describe)
+    messages = compose.messages_for(
+        "compare", request=instructions, sources=sources, extra=describe, instructions=_instructions(loaded)
+    )
     checked = _generate_and_validate(state, messages, sources, compare=True)
     result = checked.validation.answer
     status = result.status
