@@ -31,7 +31,7 @@ test('chat: buscar sin IA y abrir una fuente en el visor', async ({ page }) => {
   await page.getByRole('button', { name: 'Buscar', exact: true }).click();
 
   const turn = page.getByRole('article', { name: 'Consulta 1' });
-  await expect(turn.getByText(/documento con coincidencias/)).toBeVisible();
+  await expect(turn.getByText(/documentos? con coincidencias/)).toBeVisible();
   await expect(turn.getByText('Todos los convertidos', { exact: false })).toBeVisible();
   // El nombre de la conversación sale de la primera búsqueda.
   await expect(page.getByRole('heading', { name: 'sintetica' })).toBeVisible();
