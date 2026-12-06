@@ -5,6 +5,15 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.11.1] - 2026-12-06
+
+Actualizaciones de seguridad de dependencias; sin cambios funcionales.
+
+### Security
+
+- `dompurify` 3.5.0 (alerta alta: bypass de `SAFE_FOR_TEMPLATES`), `minimatch` 11.0.10 y `filelock` 4.3.3
+  (transitiva vía doc_organize); cierra las 32 alertas abiertas de Dependabot.
+
 ## [3.11.0] - 2026-12-06
 
 Chat documental, fase 14: asistentes y plantillas de pregunta ([ADR-019](docs/adr/ADR-019-chat-documental.md) §10,
