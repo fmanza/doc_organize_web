@@ -324,8 +324,36 @@ Lecturas:
    cobertura desconocida): es la puerta 4, no un fallo.
 4. `held_out` se comporta como `dev`: el ajuste del prompt no está sobreajustado a las consultas de desarrollo.
 
-Pendiente (motivo del `GO_CONDICIONAL`): medir con un modelo mayor (≥ 24 GB de VRAM) frente a los mismos umbrales, y la
-revisión humana de una muestra de 10 respuestas prevista en D4.
+**Medición con un modelo mayor** (2026-12-06, tras publicar la 3.10.0): `gpt-4.1` por GitHub Copilot
+(`github_copilot/gpt-4.1` en LiteLLM, destino `external` aceptado por el mantenedor), mismas 46 consultas, `answer_v2`:
+
+| Medida | `qwen3.5:9b` (local) | `gpt-4.1` (todas · `dev` · `held_out`) | Umbral D4 |
+|---|---|---|---|
+| Citas inválidas publicadas | 0 | **0** · 0 · 0 | 0 |
+| Abstención en consultas sin respuesta | 0,75 | **0,25** · 0,33 · 0,0 | ≥ 0,75 |
+| Fuentes esperadas citadas | 0,55 | **0,58** · 0,59 · 0,56 | ≥ 0,70 |
+| Afirmaciones retiradas o rebajadas | 0,25 | **0,19** · 0,19 · 0,17 | ≤ 0,20 |
+| Estados (todas) | 42 `partial`, 3 `no_evidence`, 1 error | 45 `partial`, 1 `no_evidence`, 0 errores | — |
+| Latencia por turno (p50 · p95) | 55 s · 79 s | 4 s · 8 s | registrada |
+
+Lecturas:
+
+5. Con un modelo mayor la validación retira menos afirmaciones (cumple el umbral) y no hay errores, pero **las fuentes
+   esperadas citadas apenas cambian** (0,55 → 0,58). Con dos modelos tan distintos, el límite parece estar en lo que
+   llega al contexto (12 pasajes con tope por documento, frente al recall@10 por documentos de la fase 12), no en el
+   modelo. Sin verificar todavía.
+6. **`gpt-4.1` responde 3 de las 4 consultas sin respuesta**: `answer_v2` («responde con lo que haya») le empuja a
+   contestar con pasajes relacionados. Son solo 4 consultas, pero es el riesgo que la abstención debe evitar.
+7. Claude Haiku 4.5 por Copilot no se pudo medir: ignora `response_format` y devuelve Markdown (hueco G71 en
+   `DOC_ORGANIZE_GAPS.md`).
+
+Pendiente (motivo del `GO_CONDICIONAL`), para la siguiente versión:
+
+- medir cuántas fuentes esperadas llegan al contexto del modelo (pasajes y tope por documento) antes de tocar el
+  prompt;
+- ajustar la regla 6 de `answer_v2` para que no responda con fuentes que solo están relacionadas con lo preguntado,
+  sin volver a la abstención sistemática de `answer_v1`, y medirlo con un modelo local y uno mayor;
+- la revisión humana de una muestra de 10 respuestas prevista en D4.
 
 ## Alternativas descartadas
 
