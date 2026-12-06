@@ -347,12 +347,34 @@ Lecturas:
 7. Claude Haiku 4.5 por Copilot no se pudo medir: ignora `response_format` y devuelve Markdown (hueco G71 en
    `DOC_ORGANIZE_GAPS.md`).
 
+**Diagnóstico y prueba de `answer_v3`** (2026-12-06, descartado):
+
+- **Contexto** (sin llamar al modelo, 42 consultas con respuesta y 69 fuentes esperadas): con 12 pasajes y 3 por
+  documento llegan al contexto el 80 % de las fuentes esperadas; con 20 pasajes, el 83 %; con 30, el 87–88 %. Subir
+  los tokens de contexto no cambia nada.
+- **Por consulta** (`dev`, `gpt-4.1`, 51 fuentes esperadas): 30 citadas; 10 fuera del contexto, todas de preguntas
+  naturales sobre documentos propios en las que la búsqueda trae guías externas parecidas; 8 en el contexto sin citar
+  por ser copias o versiones de una fuente ya citada; 1 versión antigua citada (la medición no aplica el filtro de
+  vigentes que sí aplica el ámbito por omisión del chat); 2 fallos del modelo.
+- **`answer_v3`** (regla 6 contra responder con fuentes solo relacionadas; citar todas las copias y versiones, hasta 4
+  citas por afirmación):
+
+  | Medida (todas) | `qwen3.5:9b` v2 → v3 | `gpt-4.1` v2 → v3 |
+  |---|---|---|
+  | Abstención en consultas sin respuesta | 0,75 → 0,75 | 0,25 → 0,50 |
+  | Fuentes esperadas citadas | 0,55 → 0,61 | 0,58 → 0,59 (`held_out` 0,56 → 0,50) |
+  | Retiradas o rebajadas | 0,25 → 0,28 | 0,19 → 0,17 |
+
+  La mejora en `dev` con `gpt-4.1` (fuentes citadas 0,59 → 0,63) no se sostiene en `held_out`, y con `qwen3.5:9b`
+  empeoran las retiradas. Se descarta. Tampoco mejoran: 20 pasajes por turno (fuentes citadas 0,59 en `dev`) ni 1
+  pasaje por documento (0,47: más documentos, pero muy poco de cada uno).
+
 Pendiente (motivo del `GO_CONDICIONAL`), para la siguiente versión:
 
-- medir cuántas fuentes esperadas llegan al contexto del modelo (pasajes y tope por documento) antes de tocar el
-  prompt;
-- ajustar la regla 6 de `answer_v2` para que no responda con fuentes que solo están relacionadas con lo preguntado,
-  sin volver a la abstención sistemática de `answer_v1`, y medirlo con un modelo local y uno mayor;
+- **recuperación de preguntas naturales** (variantes de palabra, como «teletrabajar» y «Teletrabajo», o sinónimos):
+  es donde se pierden las fuentes esperadas que no llegan al modelo, y el prompt ya no da más de sí;
+- probar solo la regla 6 de `answer_v3` (sin pedir más citas), que es la parte que mejoró la abstención con
+  `gpt-4.1`, midiéndola con los dos modelos;
 - la revisión humana de una muestra de 10 respuestas prevista en D4.
 
 ## Alternativas descartadas
