@@ -1,7 +1,9 @@
 """Consulta sin IA sobre la generación publicada del índice de pasajes (§6, §8.3; ADR-019 §5, lecturas 1 y 4).
 
-- **Palabras**: sin palabras vacías, con ``OR`` y ordenadas por BM25 (título y sección pesan más); prefijo solo desde
-  ``MIN_PREFIX`` letras. Ya no se exigen todas las palabras (causa del recall 0,18 en preguntas naturales).
+- **Palabras**: sin palabras vacías, con ``OR`` y ordenadas por BM25 (título y sección pesan más); cada una se busca
+  tal cual y por su raíz (``stem``: «teletrabajar» encuentra «teletrabajo»; la forma exacta puntúa más), como prefijo
+  solo desde ``MIN_PREFIX`` letras. Ya no
+  se exigen todas las palabras (causa del recall 0,18 en preguntas naturales).
 - **Frase exacta** (entre comillas o modo ``phrase``): sin prefijos.
 - **Código o referencia** (``PR-SEG-004``, ``op.exp.2``): frase de sus partes en los pasajes y subcadena en títulos y
   rutas (``titles``, trigram); obligatorio.
@@ -27,7 +29,7 @@ from typing import Final, Literal
 
 from app.domain.passages.model import HIDDEN_KINDS
 from app.domain.passages.store import current_generation, is_building
-from app.domain.passages.text import code_key, fold, highlight, is_stopword, quote_of, words
+from app.domain.passages.text import code_key, fold, highlight, is_stopword, quote_of, stem, words
 from app.domain.search.errors import SearchTooBroadError
 
 SearchMode = Literal["auto", "words", "phrase", "code"]
@@ -90,8 +92,10 @@ def compile_query(text: str, mode: SearchMode = "auto") -> CompiledQuery:
     tokens = [token for token in tokens if _HAS_ALNUM.search(token)]
     meaningful = [token for token in tokens if not is_stopword(token) and len(token) >= 2]
     chosen = meaningful or ([] if required else [token for token in tokens if len(token) >= 2])
-    optional = [f'"{token}"*' if len(token) >= MIN_PREFIX else f'"{token}"' for token in chosen]
-    terms += [fold(token) for token in chosen]
+    # La palabra tal cual y su raíz: la forma exacta suma dos veces en BM25 y la familia no se pierde.
+    keys = list(dict.fromkeys(key for token in chosen for key in (fold(token), stem(token))))
+    optional = [f'"{key}"*' if len(key) >= MIN_PREFIX else f'"{key}"' for key in keys]
+    terms += keys
     parts = list(required)
     if optional:
         parts.append("(" + " OR ".join(optional) + ")")

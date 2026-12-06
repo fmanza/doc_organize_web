@@ -5,6 +5,17 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+Recuperación por raíz de la palabra y modelo incompatible en el chat con IA
+([ADR-019](docs/adr/ADR-019-chat-documental.md) §9).
+
+### Changed
+
+- **backend**: la búsqueda por palabras (Buscar en el contenido, el chat sin IA y los pasajes que recibe la IA) busca
+  cada palabra tal cual y por su raíz: «teletrabajar» encuentra «teletrabajo», y la forma exacta puntúa más. Sin
+  reindexar.
+- **backend**: si el modelo de respuestas no devuelve el JSON pedido (p. ej. un proveedor que ignora `response_format`,
+  G71), el turno termina con «modelo no compatible» (`chat_model_incompatible`) en vez de un error genérico.
+
 ## [3.10.0] - 2026-12-06
 
 Chat documental, fase 13: consulta con IA ([ADR-019](docs/adr/ADR-019-chat-documental.md) §8,

@@ -71,6 +71,37 @@ def is_stopword(word: str) -> bool:
     return fold(word) in STOPWORDS
 
 
+#: Terminaciones flexivas y derivativas del español (plegadas), de la más larga a la más corta. Lista fija: cambiarla
+#: cambia los resultados de la búsqueda por palabras (medido en la 3.11.0 con el juego de consultas de la fase 11).
+_SUFFIXES: Final = tuple(
+    sorted(
+        """
+        amientos imientos amiento imiento aciones uciones adoras adores ancias encias
+        acion ucion adora ador ancia encia mente idades idad ivas ivos iva ivo ables ibles able ible
+        ando iendo ados idas idos ada ido ida ado ar er ir as es os a e o s
+        """.split(),
+        key=len,
+        reverse=True,
+    )
+)
+#: Letras mínimas que deja la raíz (con menos, la palabra se busca entera).
+MIN_STEM: Final = 4
+
+
+def stem(word: str) -> str:
+    """Raíz ligera de una palabra para buscarla como prefijo: plegada y sin la terminación más larga que deje
+    ``MIN_STEM`` letras. No es un lematizador: solo acerca formas de la misma familia.
+
+    >>> stem("Teletrabajar"), stem("teletrabajo"), stem("valoración"), stem("datos"), stem("usar")
+    ('teletrabaj', 'teletrabaj', 'valor', 'dato', 'usar')
+    """
+    folded = fold(nfc(word))
+    for suffix in _SUFFIXES:
+        if folded.endswith(suffix) and len(folded) - len(suffix) >= MIN_STEM:
+            return folded[: -len(suffix)]
+    return folded
+
+
 def highlight(text: str, terms: list[str], *, width: int = 220) -> str:
     """Fragmento de ``text`` alrededor de la primera coincidencia, con las coincidencias entre marcas.
 

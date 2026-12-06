@@ -289,7 +289,7 @@ def test_failed_update_keeps_the_published_generation(corpus: tuple[Path, Path])
 def test_compile_query_drops_stopwords_and_requires_codes() -> None:
     compiled = compile_query("¿Cuál es el procedimiento PR-SEG-004 de accesos?")
     assert compiled.codes == ["PR-SEG-004"]
-    assert compiled.match == '"PR SEG 004" AND ("procedimiento"* OR "accesos"*)'
+    assert compiled.match == '"PR SEG 004" AND ("procedimiento"* OR "proced"* OR "accesos"* OR "acces"*)'
     assert compile_query('"revisión de accesos"').match == '"revisión de accesos"'
     assert compile_query("de la").match == '("de" OR "la")'
     assert compile_query("CCN-STIC 817").codes == ["CCN-STIC 817"]
@@ -387,6 +387,13 @@ def test_pointer_outside_the_directory_is_ignored(tmp_path: Path) -> None:
     assert current_generation(tmp_path) is None
 
 
+def test_words_match_other_forms_of_the_same_family(indexed: Path) -> None:
+    """«controlar» no es prefijo de «Control»: se busca por la raíz (3.11.0, preguntas naturales)."""
+    assert compile_query("controlar").match == '("controlar"* OR "control"*)'
+    result = search_passages(indexed, "controlar", limit=5, offset=0)
+    assert "corpus/procedimiento.md" in [hit.output for hit in result.hits]
+
+
 def test_stopword_only_query_still_searches(indexed: Path) -> None:
     result = search_passages(indexed, "de la", limit=5, offset=0)
     assert result.status == "ready"
@@ -410,8 +417,8 @@ def test_unknown_conversion_errors_keep_the_previous_ones(corpus: tuple[Path, Pa
 
 
 def test_codes_and_phrases_without_letters_or_digits_are_ignored() -> None:
-    assert compile_query("____ seguridad").match == '("seguridad"*)'
-    assert compile_query('"--" seguridad').match == '("seguridad"*)'
+    assert compile_query("____ seguridad").match == '("seguridad"* OR "segur"*)'
+    assert compile_query('"--" seguridad').match == '("seguridad"* OR "segur"*)'
 
 
 def test_folders_are_compared_in_nfc() -> None:
