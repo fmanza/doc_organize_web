@@ -419,3 +419,61 @@ def test_folders_are_compared_in_nfc() -> None:
     assert folder_of(f"{nfd}/x.md", ["Año"]) == "Año"
     assert in_project(f"{nfd}/x.md", ["Año"]) and not in_project("viejo/x.md", ["Año"])
     assert in_project("viejo/x.md", ["", "Año"])
+
+
+# --- Formato 2 de doc_organize 2.17.0 (L-23…L-27) -----------------------------------------------------------------
+
+
+def test_format_2_json_is_read_with_identity_labels_and_inventory() -> None:
+    from app.integrations.doc_organize.conversion_json import parse_conversion_json
+    from tests.conversion_v2 import payload_v2, payload_xlsx_v2
+
+    record = parse_conversion_json(payload_v2())
+    sheets = parse_conversion_json(payload_xlsx_v2())
+
+    assert (record.format_version, record.format_number, record.document_title, record.page_total) == (
+        "2",
+        2,
+        "Informe anual 2026",
+        6,
+    )
+    assert record.chunks[0].id == "#/texts/0" and record.chunks[0].labels == ("title",)
+    assert [c.sheet_name for c in sheets.chunks] == ["Ingresos", "Gastos"] and all(c.is_table for c in sheets.chunks)
+    assert sheets.page_total is None and sheets.document_title is None
+
+
+def test_format_version_that_is_not_an_integer_is_ignored() -> None:
+    from app.integrations.doc_organize.conversion_json import parse_conversion_json
+
+    record = parse_conversion_json({"chunks": [], "conversion": {"format_version": "2", "pages": {"total": True}}})
+
+    assert record.format_version is None and record.format_number is None and record.page_total is None
+
+
+def test_format_2_passages_come_from_labels_without_markdown() -> None:
+    from app.integrations.doc_organize.conversion_json import parse_conversion_json
+    from tests.conversion_v2 import WATERMARK, payload_v2
+
+    record = parse_conversion_json(payload_v2())
+    built = build_document(record.chunks, "", format_version=record.format_number)
+    kinds = [p.kind for p in built.passages]
+
+    assert kinds[:3] == ["text", "index", "repeated"]
+    assert sum(p.text == WATERMARK for p in built.passages) == 1
+    generated = next(p for p in built.passages if p.kind == "generated")
+    assert generated.text == "A bar chart with five bars." and generated.section == "2. Datos"
+    tables = [p for p in built.passages if p.kind == "table"]
+    assert len(tables) > 1 and all(p.structured for p in tables)
+    assert all("| Partida | Importe | Variación |\n| - | - | - |" in p.text for p in tables)
+    assert tables[0].text.startswith("Tabla 2. Gasto") and all(len(p.text) <= WINDOW_CHARS for p in tables)
+    intro = next(p for p in built.passages if p.section == "1. Introducción")
+    assert intro.kind == "text" and "superávit" in intro.text and "plantilla" in intro.text
+
+
+def test_format_1_json_keeps_the_heuristic_rules() -> None:
+    """Sin ``format_version`` las etiquetas no cuentan: una tabla en tripletas sigue asociándose con el Markdown."""
+    chunk = Chunk("Enero, Importe = 100. Febrero, Importe = 200.", labels=("table",))
+
+    built = build_document([chunk], "", format_version=None)
+
+    assert [(p.kind, p.structured) for p in built.passages] == [("table", False)]

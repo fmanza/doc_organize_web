@@ -1,8 +1,9 @@
 """Lector del JSON de conversión de doc_organize (capa anticorrupción; fase 12 del chat, G54–G57).
 
-``parse_conversion_document`` de la librería reduce cada fragmento a ``text`` y ``headings`` (G55), así que la web lee
-el JSON con este lector propio, que conserva ``page_numbers``, ``captions`` e ``image_descriptions``. No importa
-doc_organize: solo conoce el formato que escribe su conversor (2.15.x, ``converter/converter.py``) y los anteriores.
+La web lee el JSON con este lector propio (sin importar doc_organize, que no está en el proceso de la API): conserva
+``page_numbers``, ``captions`` e ``image_descriptions`` y, desde el formato 2 (doc_organize 2.17.0, G53–G57, G68,
+G69), el ``id`` y las ``labels`` de cada fragmento, el ordinal y la hoja de las tablas, ``document_title`` y el
+inventario de páginas del bloque ``conversion``. Conoce ese formato y los anteriores.
 
 Lo que falta en un JSON antiguo se trata como desconocido (``degraded``), sin reconvertir nada.
 """
@@ -23,13 +24,25 @@ _DRIVE: Final = re.compile(r"^[A-Za-z]:/")
 
 @dataclass(frozen=True)
 class Chunk:
-    """Fragmento tal como viene en el JSON de conversión (doc_organize 2.15.x, ``HierarchicalChunker``)."""
+    """Fragmento tal como viene en el JSON de conversión (``HierarchicalChunker`` de doc_organize).
+
+    ``id``, ``labels``, ``table_ordinal`` y ``sheet_name`` solo llegan en el formato 2 (doc_organize ≥ 2.17.0).
+    """
 
     text: str
     headings: tuple[str, ...] = ()
     page_numbers: tuple[int, ...] = ()
     captions: tuple[str, ...] = ()
     image_descriptions: tuple[str, ...] = ()
+    id: str | None = None
+    labels: tuple[str, ...] = ()
+    table_ordinal: int | None = None
+    sheet_name: str | None = None
+
+    @property
+    def is_table(self) -> bool:
+        """Fragmento de tabla según Docling (formato 2; en los anteriores no se sabe y es ``False``)."""
+        return "table" in self.labels
 
 
 @dataclass(frozen=True)
@@ -47,6 +60,15 @@ class ConversionRecord:
     degraded: str | None = None
     format_version: str | None = None
     converter_version: str | None = None
+    #: Título del documento según Docling (formato 2), distinto de ``title`` (nombre del fichero).
+    document_title: str | None = None
+    #: Páginas del PDF o imagen según el inventario del formato 2 (``conversion.pages.total``).
+    page_total: int | None = None
+
+    @property
+    def format_number(self) -> int | None:
+        """``format_version`` como entero (``None`` en los JSON anteriores al formato 2)."""
+        return int(self.format_version) if self.format_version and self.format_version.isdigit() else None
 
 
 def nfc(text: str) -> str:
@@ -83,6 +105,14 @@ def _pages(value: object) -> tuple[int, ...]:
     return tuple(sorted({item for item in value if isinstance(item, int) and not isinstance(item, bool) and item > 0}))
 
 
+def _positive(value: object) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else None
+
+
+def _text(value: object) -> str | None:
+    return nfc(value.strip()) if isinstance(value, str) and value.strip() else None
+
+
 def _chunk(raw: Any) -> Chunk | None:
     if not isinstance(raw, dict) or not isinstance(raw.get("text"), str):
         return None
@@ -92,6 +122,10 @@ def _chunk(raw: Any) -> Chunk | None:
         page_numbers=_pages(raw.get("page_numbers")),
         captions=_strings(raw.get("captions")),
         image_descriptions=_strings(raw.get("image_descriptions")),
+        id=_text(raw.get("id")),
+        labels=_strings(raw.get("labels")),
+        table_ordinal=_positive(raw.get("table_ordinal")),
+        sheet_name=_text(raw.get("sheet")),
     )
 
 
@@ -109,6 +143,9 @@ def parse_conversion_json(payload: Any) -> ConversionRecord:
         missing.append("page_numbers")
     raw_block = payload.get("conversion")
     block: dict[str, Any] = raw_block if isinstance(raw_block, dict) else {}
+    raw_version = block.get("format_version")
+    version = raw_version if isinstance(raw_version, int) and not isinstance(raw_version, bool) else None
+    raw_pages = block.get("pages")
     sha = payload.get("sha256_hash")
     title = payload.get("title")
     return ConversionRecord(
@@ -117,8 +154,10 @@ def parse_conversion_json(payload: Any) -> ConversionRecord:
         title=nfc(title) if isinstance(title, str) and title.strip() else None,
         chunks=chunks,
         degraded=",".join(missing) or None,
-        format_version=str(block["format_version"]) if block.get("format_version") is not None else None,
+        format_version=str(version) if version is not None else None,
         converter_version=str(block["doc_organize"]) if block.get("doc_organize") is not None else None,
+        document_title=_text(block.get("document_title")),
+        page_total=_positive(raw_pages.get("total")) if isinstance(raw_pages, dict) else None,
     )
 
 

@@ -28,6 +28,14 @@ ADR-019).
 
 ### Changed
 
+- **backend**: doc_organize 2.17.0 (formato de conversión 2, L-23…L-27; trae docling 2.156 y docling-core 2.109).
+  Resuelve G53–G57, G59, G62 y G67–G69. Con los JSON del formato 2 (`conversion.format_version >= 2`), el índice de
+  pasajes usa las `labels` de Docling y las tablas en Markdown con su cabecera en vez de las heurísticas de tripletas,
+  toma las descripciones automáticas de `image_descriptions`, el título de `document_title` y el número de páginas
+  del inventario sin abrir el original. Los JSON anteriores siguen las reglas de la fase 12. Las reglas cambian
+  (`BUILD_VERSION = 2`): el índice se rehace entero en el siguiente escaneo o con «Actualizar la búsqueda». El
+  recuento de páginas de los PDF anteriores usa `doc_organize.count_pages` en vez del cerrojo interno de Docling, y
+  `pypdfium2` deja de ser dependencia directa. Un test de integración compara los pasajes con `doc_organize.iter_passages`.
 - **backend**: prompt `answer_v2` del chat con IA. Responde con lo que digan las fuentes aunque sea en parte y deja en
   «gaps» lo que falte; con `answer_v1` los modelos locales pequeños se abstenían aunque la fuente esperada respondiera.
   El esquema enviado limita la respuesta a 8 afirmaciones y 2 citas por afirmación, para que quepa en el tope de

@@ -219,15 +219,20 @@ def _index_document(
             record, markdown_text = None, ""
             row["reason"] = getattr(exc, "reason", "unreadable")
         if record is not None:
-            built = build_document(record.chunks, markdown_text)
+            built = build_document(record.chunks, markdown_text, format_version=record.format_number)
             passages = built.passages
-            page_count = None
-            if page_counter is not None and record.source_path and record.source_path.lower().endswith(".pdf"):
+            page_count = record.page_total  # inventario del formato 2: sin abrir el original
+            if (
+                page_count is None
+                and page_counter is not None
+                and record.source_path
+                and record.source_path.lower().endswith(".pdf")
+            ):
                 page_count = page_counter(folder, record.source_path)
             row.update(
                 source=record.source_path,
                 context_key=context_key(folder, record.source_path),
-                title=markdown_title(markdown_text) or record.title or title,
+                title=record.document_title or markdown_title(markdown_text) or record.title or title,
                 sha256=record.sha256,
                 format_version=record.format_version,
                 converter_version=record.converter_version,

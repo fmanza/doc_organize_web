@@ -15,16 +15,14 @@ dependencies = [
     "sqlalchemy>=2.1",
     "alembic>=1.16",
     "pwdlib[argon2]>=0.3",  # Argon2id para contraseñas (ADR-003)
-    # doc_organize fijado por versión (ADR-006): wheel de la release v3.0.0 en GitHub (tarea answer, respuestas
-    # fundamentadas y capacidades del modelo para el chat: G63–G65; recuento de tokens: G70),
+    # doc_organize fijado por versión (ADR-006): wheel de la release v3.0.0 en GitHub (incluye la 2.17.0: formato de
+    # conversión 2 e iter_passages, G53–G57, G59, G62, G67–G69; tarea answer: G63–G65; recuento de tokens: G70),
     # hash en uv.lock. El extra export (openpyxl, L-7) es de la Fase 5 y site
     # (zensical, L-8) de la Fase 7. rapidocr ya viene en sus dependencias base.
     "doc_organize[ai,context,export,site]==3.0.0",
     # Seguridad (Fase 4): 13.0.0 corrige 41 alertas (5 críticas) al leer JPEG, TIFF, FlashPix y PDF de usuarios.
     "pillow>=13.0.0",
     "cryptography>=50.0.2",  # MultiFernet para las credenciales IA de ai_settings (Fase 8, ADR-004)
-    # Páginas de los PDF originales para la cobertura del índice de pasajes (fase 12, G67); ya llegaba con docling.
-    "pypdfium2>=5.14",
 ]
 
 [dependency-groups]

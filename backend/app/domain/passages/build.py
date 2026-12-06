@@ -9,6 +9,12 @@ Puro y sin E/S. Orden de las reglas:
 4. Índices (tabla de contenido): pasaje ``index``.
 5. Ventanas: rachas de fragmentos con el mismo título fusionadas hasta ``WINDOW_CHARS``; lo que pasa del tope se parte
    por párrafos (o por filas en las tablas, repitiendo la cabecera).
+
+Formato 2 (doc_organize ≥ 2.17.0, ``format_version >= 2``): las descripciones ya no van en ``text`` (cada una es un
+pasaje ``generated``), los índices llevan la etiqueta ``document_index`` y los fragmentos de tabla (etiqueta
+``table``) traen la tabla en Markdown con su cabecera, así que no hace falta asociarlos con el Markdown (regla 3) ni
+adivinar índices en tripletas. Mismas reglas que ``doc_organize.iter_passages``, que el dominio no importa: un test
+de integración compara las dos (``tests/integration/test_passages_vs_library.py``).
 """
 
 from __future__ import annotations
@@ -24,7 +30,8 @@ from app.domain.passages.model import BuiltDocument, Chunk, Passage, PassageKind
 from app.domain.passages.text import fold, nfc, squash
 
 #: Versión de las reglas de construcción: cambiarla obliga a una generación nueva completa.
-BUILD_VERSION: Final = 1
+#: 2: formato 2 de doc_organize 2.17.0 (etiquetas y tablas en Markdown).
+BUILD_VERSION: Final = 2
 #: Tope de ventana: 768 tokens (≈ 4 caracteres por token), fijado en la fase 11.
 WINDOW_CHARS: Final = 768 * 4
 #: Texto que se indexa por documento (como el índice anterior): más allá, el documento se marca truncado.
@@ -50,6 +57,10 @@ _NUMBERED_ENTRY: Final = re.compile(r"^\s*\d{1,2}(\.\d{1,2})*\.?\s+\S")
 _PAGE_COLUMN: Final = re.compile(r"(?i)\b(p[aá]g(ina)?s?|page|pp?)\b\.?")
 _TABLE_LINE: Final = re.compile(r"^\s*\|.*\|\s*$")
 _TABLE_SEPARATOR: Final = re.compile(r"^\s*\|?\s*:?-{3,}")
+#: Separador de cabecera del Markdown que escribe doc_organize 2.17.0 (``| - | - |``, guiones sueltos).
+_MD_SEPARATOR: Final = re.compile(r"^\s*\|(\s*:?-+:?\s*\|)+\s*$")
+#: Primer formato del JSON de conversión con etiquetas y tablas en Markdown.
+FORMAT_WITH_LABELS: Final = 2
 
 
 @dataclass
@@ -206,6 +217,74 @@ def split_table(lines: list[str], limit: int) -> list[str]:
     return parts
 
 
+def split_table_text(text: str, limit: int) -> list[str]:
+    """Fragmento de tabla del formato 2 partido por filas repitiendo la cabecera (pie en la primera parte, notas en la
+    última); ``[text]`` si cabe, y por párrafos si no tiene separador de cabecera."""
+    if len(text) <= limit:
+        return [text]
+    lines = text.split("\n")
+    separator = next((i for i, line in enumerate(lines) if _MD_SEPARATOR.match(line)), None)
+    if not separator:
+        return _split_paragraphs(text, limit)
+    start = separator - 1
+    while start > 0 and lines[start - 1].lstrip().startswith("|"):
+        start -= 1
+    end = separator + 1
+    while end < len(lines) and lines[end].lstrip().startswith("|"):
+        end += 1
+    prefix, header, suffix = lines[:start], lines[start : separator + 1], lines[end:]
+    head_len = sum(len(line) + 1 for line in header)
+    groups: list[list[str]] = []
+    current: list[str] = []
+    size = head_len
+    for row in lines[separator + 1 : end]:
+        if current and size + len(row) + 1 > limit:
+            groups.append(current)
+            current, size = [], head_len
+        current.append(row)
+        size += len(row) + 1
+    groups.append(current)
+    parts = []
+    for n, group in enumerate(groups):
+        part = header + group
+        if n == 0:
+            part = prefix + part
+        if n == len(groups) - 1:
+            part = part + suffix
+        parts.append("\n".join(part).strip("\n"))
+    return parts
+
+
+def _labelled_pieces(chunks: Sequence[Chunk]) -> list[_Piece]:
+    """Reglas 1, 2, 4 y tablas para el formato 2: lo dicen las etiquetas, sin heurísticas sobre tripletas."""
+    pieces: list[_Piece] = []
+    texts = [squash(chunk.text) for chunk in chunks]
+    counts = Counter(text for text in texts if len(text) > REPEATED_MIN_CHARS)
+    repeated = {text for text, n in counts.items() if n >= REPEATED_MIN_COUNT}
+    seen_repeated: set[str] = set()
+    for chunk, key in zip(chunks, texts, strict=True):
+        section = _section(chunk.headings)
+        for description in chunk.image_descriptions:
+            pieces.append(_Piece("generated", section, description, chunk.page_numbers, atomic=True))
+        if not key:
+            continue
+        text = chunk.text.strip() if "\n" in chunk.text else key
+        if key in repeated:
+            if key not in seen_repeated:
+                seen_repeated.add(key)
+                pieces.append(_Piece("repeated", section, text, chunk.page_numbers, atomic=True))
+            continue
+        sheet = chunk.page_numbers[0] if len(chunk.page_numbers) == 1 else None
+        if "document_index" in chunk.labels:
+            pieces.append(_Piece("index", section, text, chunk.page_numbers, atomic=True))
+        elif chunk.is_table:
+            for part in split_table_text(text, WINDOW_CHARS):
+                pieces.append(_Piece("table", section, part, chunk.page_numbers, sheet=sheet, atomic=True))
+        else:
+            pieces.append(_Piece("text", section, text, chunk.page_numbers))
+    return pieces
+
+
 def _pieces(chunks: Sequence[Chunk], markdown: str) -> list[_Piece]:
     """Aplica las reglas 1–4 y devuelve las piezas en orden del documento."""
     tables = associate_tables(chunks, markdown)
@@ -282,9 +361,14 @@ def passage_id(ordinal: int, text: str) -> str:
     return f"{ordinal}-{hashlib.sha1(text.encode('utf-8'), usedforsecurity=False).hexdigest()[:12]}"
 
 
-def build_document(chunks: Sequence[Chunk], markdown: str) -> BuiltDocument:
-    """Pasajes de un documento. Si el texto pasa de ``MAX_DOCUMENT_CHARS``, se indexa el comienzo y se marca."""
-    pieces = _windows(_pieces(chunks, markdown))
+def build_document(chunks: Sequence[Chunk], markdown: str, *, format_version: int | None = None) -> BuiltDocument:
+    """Pasajes de un documento. Si el texto pasa de ``MAX_DOCUMENT_CHARS``, se indexa el comienzo y se marca.
+
+    ``format_version``: el del JSON de conversión (``None`` en los anteriores al formato 2, que siguen las reglas
+    heurísticas de la fase 12).
+    """
+    labelled = format_version is not None and format_version >= FORMAT_WITH_LABELS
+    pieces = _windows(_labelled_pieces(chunks) if labelled else _pieces(chunks, markdown))
     passages: list[Passage] = []
     total = 0
     truncated = False

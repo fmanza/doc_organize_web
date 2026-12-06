@@ -13,6 +13,16 @@ espera, y el resto de dependencias sigue con la regla. Sustituyen a las excepcio
 había que retirar el 2026-11-19 y el 2026-11-24. Riesgo aceptado: una versión comprometida recién publicada de esos
 tres paquetes entraría en el siguiente `uv lock`; el lock sigue con hash y cada subida pasa por PR y CI.
 
+**Exenciones de Docling (2026-12-05, histórico: la regla se retiró ese mismo día)**: `docling`, `docling-core`,
+`docling-slim` y `docling-parse` también están exentos. doc_organize fija su cota mínima de Docling por motivos de
+corrección: 2.17.0 exige `docling>=2.156` y `docling-core>=2.109`, porque con la cota anterior pip podía mezclar
+docling 2.146 o anterior con docling-core 2.106 o posterior, y esa mezcla pega palabras con formato en DOCX y HTML.
+Una release de doc_organize no podría entrar en la web hasta que su Docling cumpliera las 2 semanas.
+`docling-slim` y `docling-parse` van con `docling`: `docling` 2.156 exige `docling-slim==2.156` y este,
+`docling-parse>=7.28`. Riesgo aceptado: el mismo que en las exenciones anteriores, para la familia de Docling, que el
+worker ejecuta sobre ficheros de usuarios. Las dependencias transitivas (torch, rapidocr, transformers…) siguen con la
+regla.
+
 **Excepción (1.4.6, 2026-11-14; sustituida por la exención)**: `zensical` 0.1.1 y `zensical-ui` 0.0.42 (publicados el
 2026-11-10), con fecha tope fija `2026-11-11` en `exclude-newer-package`. doc_organize 1.4.0 exige `zensical>=0.1.1`:
 con 0.0.71–0.0.74 el índice de búsqueda limitaba cada sección por bytes y el sitio de contexto de un proyecto real no
