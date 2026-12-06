@@ -369,13 +369,50 @@ Lecturas:
   empeoran las retiradas. Se descarta. Tampoco mejoran: 20 pasajes por turno (fuentes citadas 0,59 en `dev`) ni 1
   pasaje por documento (0,47: más documentos, pero muy poco de cada uno).
 
-Pendiente (motivo del `GO_CONDICIONAL`), para la siguiente versión:
+Pendiente (motivo del `GO_CONDICIONAL`): la revisión humana de una muestra de 10 respuestas prevista en D4. Lo demás
+se midió para la 3.11.0 (abajo).
 
-- **recuperación de preguntas naturales** (variantes de palabra, como «teletrabajar» y «Teletrabajo», o sinónimos):
-  es donde se pierden las fuentes esperadas que no llegan al modelo, y el prompt ya no da más de sí;
-- probar solo la regla 6 de `answer_v3` (sin pedir más citas), que es la parte que mejoró la abstención con
-  `gpt-4.1`, midiéndola con los dos modelos;
-- la revisión humana de una muestra de 10 respuestas prevista en D4.
+### 9. Web 3.11.0: recuperación por raíz y regla 6, medidas
+
+Diagnóstico de las 10 fuentes esperadas que no llegaban a los 12 pasajes (`dev`): **2** por variantes de palabra
+(«teletrabajar» no es prefijo de «teletrabajo») y **8** por el orden: el documento contiene los términos, pero BM25 con
+`OR` lo deja entre el puesto 10 y el 68, por detrás de los que repiten palabras comunes.
+
+Variantes medidas (fuentes esperadas en los 12 pasajes, `dev`, 51 fuentes):
+
+| Variante | Cobertura |
+|---|---|
+| Actual (3.10.0) | 0,80 |
+| Solo la raíz | 0,82 |
+| Palabra **y** raíz (elegida) | 0,82 |
+| Reordenar por términos distintos cubiertos | 0,75–0,78 |
+| Reordenar con embeddings (`qwen3-embedding:0.6b`, RRF sobre 60 pasajes) | 0,86 |
+| Igual con `bge-m3` | 0,84 |
+
+- **Raíz** (`passages.text.stem`): se quita la terminación más larga de una lista fija del español dejando al menos
+  4 letras, y cada palabra se busca **tal cual y por su raíz**, como prefijo. Buscar solo la raíz bajaba recall@10 de
+  las consultas de normas de 0,95 a 0,83; con las dos formas, la exacta suma dos veces en BM25. Búsqueda sin IA en
+  `dev`: recall@1 0,53 → 0,56, @5 0,77 → 0,79, @10 0,886 → 0,881, MRR 0,75 → 0,77. No hay que reindexar.
+- **Embeddings**: +3 fuentes de 51 (cerca del ruido con 33 consultas) a cambio de unos 60 embeddings por turno y una
+  dependencia más. Se aplaza a la fase 15 (búsqueda híbrida).
+- **Regla 6 de `answer_v3`** («si las fuentes solo tratan temas relacionados, `no_evidence`»), con la raíz:
+
+| Modelo y prompt | Abstención | Fuentes citadas | Retiradas o rebajadas |
+|---|---|---|---|
+| `gpt-4.1`, `answer_v2` (3.10.0) | 0,25 | 0,58 | 0,19 |
+| `gpt-4.1`, regla 6 + raíz | 0,75 | 0,62 | 0,17 |
+| `qwen3.5:9b`, `answer_v2` (3.10.0) | 0,75 | 0,55 | 0,25 |
+| `qwen3.5:9b`, `answer_v2` + raíz | 0,75 | 0,52 | 0,26 |
+| `qwen3.5:9b`, regla 6 + raíz | 0,75 | 0,55 | 0,29 |
+
+  Con `gpt-4.1` cumple tres de los cuatro umbrales; con `qwen3.5:9b` no mejora la abstención y sube las retiradas.
+  Con la regla acordada (publicar solo si no empeora con ninguno de los dos modelos) **no se publica**: la 3.11.0
+  sigue con `answer_v2`. La diferencia entre modelos apunta a un prompt por modelo o familia, que no se decide aquí.
+- **G71 en la web**: si el modelo no devuelve el JSON pedido (`AiResponseError`), el turno termina con
+  `chat_model_incompatible` en vez de `ai_error`. Saltó una vez con `qwen3.5:9b` en la medición.
+
+Siguiente paso: reordenación semántica o búsqueda híbrida (fase 15) para las 8 fuentes que pierde el orden, y decidir
+si el prompt puede depender del modelo.
 
 ## Alternativas descartadas
 

@@ -65,8 +65,9 @@ Desde la 3.9.0:
 **Buscar en el contenido** encuentra documentos convertidos con **alguna** de las palabras que escribas, y los que
 tienen más (y más raras) aparecen antes, sin distinguir mayúsculas ni tildes («reunion» encuentra «Reunión»). Muestra
 un fragmento con las coincidencias resaltadas. Las palabras de 4 letras o más cuentan también como principio de
-palabra: «fact» encuentra «factura». Una frase entre comillas o un código (`ISO-27001`) son obligatorios. Para
-contar o listar documentos, o para guardar las búsquedas, usa el [Chat](chat.md).
+palabra («fact» encuentra «factura») y se busca también su raíz («teletrabajar» encuentra «teletrabajo»). Una frase
+entre comillas o un código (`ISO-27001`) son obligatorios. Para contar o listar documentos, o para guardar las
+búsquedas, usa el [Chat](chat.md).
 
 La búsqueda se pone al día sola al terminar cada escaneo. Para un proyecto escaneado antes de esta versión, un editor
 pulsa **Actualizar la búsqueda** una vez (es una ejecución; tarda según el número de documentos).

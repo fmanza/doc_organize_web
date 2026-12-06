@@ -111,6 +111,11 @@ class Validation:
     answer: Answer
 
 
+class AnswerFormatError(Exception):
+    """El modelo respondió, pero no con el JSON pedido (``AiResponseError``): p. ej. un proveedor que ignora
+    ``response_format`` sin rechazarlo y devuelve Markdown (G71). Es un problema del modelo elegido, no del servicio."""
+
+
 @dataclass(frozen=True)
 class Generation:
     """Una llamada a la tarea ``answer``: la respuesta (sin validar) y lo que se sabe de la llamada."""
@@ -289,7 +294,8 @@ def generate(
     cada petición HTTP real (reintentos incluidos).
 
     Raises:
-        AiServiceError: Falló la llamada o la respuesta no cumple el contrato (código sin detalle).
+        AnswerFormatError: La respuesta no es el JSON pedido (G71).
+        AiServiceError: Falló la llamada (código sin detalle).
     """
     from doc_organize import AiError, GroundedAnswer, LlmClient
 
@@ -303,8 +309,13 @@ def generate(
                 schema_name="grounded_answer",
             )
 
+    from doc_organize.core.exceptions import AiResponseError  # no es público en 3.0.0 (G71)
+
     try:
         result = asyncio.run(_call())
+    except AiResponseError:
+        logger.warning("El modelo de respuestas no devolvió el JSON pedido", extra={"task": TASK})
+        raise AnswerFormatError from None
     except AiError as exc:
         error = _ai_error(exc)
         logger.warning(

@@ -833,3 +833,19 @@ def test_service_error_is_stored_without_details(
     assert run.status == "failed" and stored["state"] == "error"
     assert stored["ai"]["error_code"] == run.error_code
     assert KEY not in json.dumps(stored) and KEY not in (run.error_message or "")
+
+
+def test_model_ignoring_the_json_format_is_incompatible(
+    user_client: TestClient, ready: str, db: Session, litellm: FakeLiteLLM
+) -> None:
+    """Un proveedor que ignora ``response_format`` sin rechazarlo y devuelve Markdown (G71): el modelo no sirve."""
+    litellm.answers["answer"] = lambda _body: chat_response("## Respuesta\n\nEl corte de luz duró dos horas.")
+    turn = _ask(user_client, ready, "turno-ia-g71", operation="answer", text="luz")
+
+    run = _execute(db, turn["run_id"])
+    stored = _get_turn(user_client, ready, turn["id"])
+
+    assert run.status == "failed"
+    assert run.error_code == "chat_model_incompatible"
+    assert stored["state"] == "error"
+    assert stored["ai"]["error_code"] == "chat_model_incompatible"

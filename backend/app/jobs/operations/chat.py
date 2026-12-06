@@ -12,7 +12,7 @@ cerrar el run, ``end``:
 5. **Recuento y truncado** (G70): antes de llamar, el proxy cuenta los tokens de la petición (``/utils/token_counter``,
    no facturable, en ``info_requests``); si no caben en la ventana del modelo, ``chat_model_incompatible`` sin llamar.
    Tras la llamada, ``prompt_tokens`` < 0,5 × recuento (o la estimación por caracteres si el proxy no sabe contar) →
-   ``chat_model_incompatible`` (sin respuesta).
+   ``chat_model_incompatible`` (sin respuesta). También si el modelo no devuelve el JSON pedido (G71).
 6. **Validar** (``validate_citations``) y, si se retiró una afirmación ``documented`` por no tener cita válida, **un**
    reintento; después, ``partial``. Sin bucles.
 7. **Componer** el texto visible en el servidor y guardar el turno (resultado, fuentes citadas con su cita, modelo,
@@ -73,8 +73,9 @@ MESSAGES: Final[dict[str, str]] = {
     "chat_scope_empty": "El ámbito ya no tiene documentos.",
     "search_too_broad": "La pregunta es demasiado amplia: concreta más.",
     CHAT_MODEL_INCOMPATIBLE: (
-        "El modelo no es compatible con el chat: leyó menos texto del enviado (ventana pequeña) o su ventana no admite "
-        "el contexto mínimo. Un administrador debe revisar el modelo de respuestas."
+        "El modelo no es compatible con el chat: leyó menos texto del enviado (ventana pequeña), su ventana no admite "
+        "el contexto mínimo o no devuelve la respuesta en el formato pedido. Un administrador debe revisar el modelo "
+        "de respuestas."
     ),
     "chat_turn_timeout": "La respuesta superó el tiempo máximo del turno.",
     "chat_turn_budget": "La respuesta agotó las llamadas al modelo del turno.",
@@ -204,6 +205,9 @@ class _State:
             generation = library.generate(
                 self.bounded(self.max_calls - self.calls, remaining_time), messages, on_request=self._count
             )
+        except library.AnswerFormatError:
+            self.calls = max(self.calls, before + 1)
+            raise _TurnFailed(CHAT_MODEL_INCOMPATIBLE) from None
         except AiServiceError as exc:
             self.calls = max(self.calls, before + 1)
             raise _TurnFailed(exc.code) from None

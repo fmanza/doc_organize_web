@@ -35,7 +35,8 @@ Cada consulta se hace con el formulario de abajo y se elige su **operación**:
   (`ISO-27001`, `PR-SEG-004`, `RD 311/2022`) también es obligatorio.
 - **Palabras**, **Frase exacta** y **Código o referencia** fuerzan una de esas formas.
 - No distingue mayúsculas ni tildes, y las palabras de 4 letras o más cuentan también como principio de palabra
-  («fact» encuentra «factura»; «fac», no). Las palabras muy comunes («de», «la», «the») no cuentan.
+  («fact» encuentra «factura»; «fac», no). Desde la 3.11.0 también se busca la raíz de cada palabra («teletrabajar»
+  encuentra «teletrabajo»), aunque la forma exacta pesa más. Las palabras muy comunes («de», «la», «the») no cuentan.
 - Por omisión no salen los **índices** (tablas de contenido) ni el **texto repetido** en muchas páginas (marcas de
   agua, cabeceras). Se incluyen marcando la casilla correspondiente.
 
