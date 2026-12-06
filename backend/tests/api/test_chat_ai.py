@@ -849,3 +849,29 @@ def test_model_ignoring_the_json_format_is_incompatible(
     assert run.error_code == "chat_model_incompatible"
     assert stored["state"] == "error"
     assert stored["ai"]["error_code"] == "chat_model_incompatible"
+
+
+def test_call_cut_by_the_turn_deadline_is_a_timeout(
+    user_client: TestClient, ready: str, db: Session, litellm: FakeLiteLLM, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """La llamada se acota al tiempo del turno: si se corta por eso, la librería da un error de conexión, pero el turno
+    debe decir que se agotó su tiempo (resumir con un modelo local lento), no que no hay conexión."""
+    from app.integrations.doc_organize.ai import AiServiceError
+    from app.jobs.operations import chat as chat_op
+
+    clock = {"late": 0.0}
+    real = chat_op.time.monotonic
+
+    def cut(*_args: Any, **_kwargs: Any) -> Any:
+        clock["late"] = 10_000.0  # la llamada consumió todo el tiempo del turno
+        raise AiServiceError("ai_connection")
+
+    monkeypatch.setattr(chat_op.time, "monotonic", lambda: real() + clock["late"])
+    monkeypatch.setattr(chat_op.library, "generate", cut)
+    turn = _ask(user_client, ready, "turno-ia-plazo", operation="answer", text="luz")
+
+    run = _execute(db, turn["run_id"])
+    stored = _get_turn(user_client, ready, turn["id"])
+
+    assert run.error_code == "chat_turn_timeout"
+    assert stored["ai"]["error_code"] == "chat_turn_timeout"

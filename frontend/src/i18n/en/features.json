@@ -367,6 +367,26 @@
         "label": "Document chat",
         "hint": "When on, project members can search, count and list documents from the chat. Without AI nothing is sent anywhere."
       },
+      "chat_ai_max_passages": {
+        "label": "Passages per AI answer",
+        "hint": "Maximum passages sent to the model in one turn."
+      },
+      "chat_ai_context_tokens": {
+        "label": "Context tokens per answer",
+        "hint": "Cap on the context sent to the model; if its window allows less, the window wins."
+      },
+      "chat_ai_max_calls": {
+        "label": "Calls per turn",
+        "hint": "Maximum model calls in one turn, including the validation retry and the calls of a summary in parts."
+      },
+      "chat_ai_turn_timeout_seconds": {
+        "label": "Time per turn (s)",
+        "hint": "After this time the turn stops. Summarising a long document with a small local model may need 600 s or more."
+      },
+      "chat_ai_user_concurrency": {
+        "label": "AI answers at once per user",
+        "hint": "AI turns running at once per user; also, only one per conversation."
+      },
       "chat_retention_days": {
         "label": "Conversation retention (days)",
         "hint": "Conversations with no activity for this long are deleted. 0 = never deleted."
@@ -2517,7 +2537,7 @@
       },
       "errorCode": {
         "chat_model_incompatible": "The configured model does not accept such a large context and the answer was discarded. An administrator can choose another model or reduce the context tokens.",
-        "chat_turn_timeout": "The answer took too long and was stopped. Try a narrower question or scope.",
+        "chat_turn_timeout": "The answer exceeded the turn time limit and was stopped. Try a narrower question or scope; if you were summarising a document with a local model, an administrator can raise “Time per turn (s)” in Settings.",
         "ai_auth": "The AI service rejected the key: tell an administrator.",
         "ai_connection": "Could not connect to the AI service. Try again later.",
         "ai_error": "The AI service could not answer. Try again later."
