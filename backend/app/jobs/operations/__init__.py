@@ -16,6 +16,7 @@ from app.jobs.context import JobContext
 from app.jobs.operations import (
     agents,
     ai,
+    chat,
     context,
     dedup,
     delivery,
@@ -53,4 +54,5 @@ REGISTRY: Final[dict[str, Operation]] = {
     "taxonomy_check": agents.run_check,
     "context_review_agent": agents.run_review,
     "context_audit": agents.run_audit,
+    "chat_answer": chat.run,
 }

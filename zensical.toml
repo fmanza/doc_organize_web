@@ -60,6 +60,7 @@ nav = [
       "adr/ADR-017-exclusion-efectiva.md",
       "adr/ADR-018-linea-base-de-migraciones.md",
       "adr/ADR-019-chat-documental.md",
+      "adr/ADR-020-destino-de-la-ia.md",
     ] },
     { "Plan" = [
       "plan/README.md",

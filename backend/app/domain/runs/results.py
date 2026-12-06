@@ -539,6 +539,28 @@ class ContextAuditResult(RunResult):
     audit: TaxonomyAudit | None = None
 
 
+# --- chat con IA (fase 13) --------------------------------------------------------------------------------------------
+
+
+class ChatAnswerResult(RunResult):
+    """Resultado de un turno del chat con IA **sin texto** (ni pregunta, ni respuesta, ni citas): el run lo ven todos
+    los miembros del proyecto y la conversación es privada de su autor. Lo que se responde va al turno."""
+
+    turn_status: str | None = None
+    answer_status: str | None = None
+    error_code: str | None = None
+    model: str | None = None
+    served_model: str | None = None
+    destination: str | None = None
+    calls: int | None = None
+    passages: int | None = None
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
+    tokens_estimated: bool | None = None
+    info_requests: int | None = None
+    phases_ms: dict[str, int] | None = None
+
+
 #: Modelo del resultado de cada operación (las mismas claves que ``OPERATIONS``).
 RESULT_MODELS: Final[dict[str, type[RunResult]]] = {
     "noop": NoopResult,
@@ -562,6 +584,7 @@ RESULT_MODELS: Final[dict[str, type[RunResult]]] = {
     "taxonomy_check": TaxonomyCheckResult,
     "context_review_agent": ContextReviewAgentResult,
     "context_audit": ContextAuditResult,
+    "chat_answer": ChatAnswerResult,
 }
 
 

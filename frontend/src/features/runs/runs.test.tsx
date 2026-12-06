@@ -90,13 +90,13 @@ describe('RunsPage', () => {
     expect(operation.compareDocumentPosition(status) & follows).toBeTruthy();
 
     await user.click(operation);
-    // Antes solo había cuatro (las de mantenimiento): ahora las 21 del contrato.
+    // Antes solo había cuatro (las de mantenimiento): ahora las 22 del contrato.
     const listbox = await waitFor(() => {
       const element = document.getElementById(operation.getAttribute('aria-controls') ?? '');
       expect(element).not.toBeNull();
       return element as HTMLElement;
     });
-    expect(within(listbox).getAllByRole('option', { hidden: true })).toHaveLength(21);
+    expect(within(listbox).getAllByRole('option', { hidden: true })).toHaveLength(22);
     await user.click(screen.getByRole('option', { name: 'Escaneo', hidden: true }));
     await waitFor(() =>
       expect(

@@ -11,6 +11,7 @@ from pydantic.json_schema import SkipJsonSchema
 from app.api.v1.schemas._common import _Out
 from app.api.v1.schemas.projects import Operation, RunStatus
 from app.domain.runs.operations import (
+    ChatAnswerParams,
     ContextAuditParams,
     ContextBuildParams,
     ContextDeleteParams,
@@ -33,6 +34,7 @@ from app.domain.runs.operations import (
     TaxonomyDraftParams,
 )
 from app.domain.runs.results import (
+    ChatAnswerResult,
     ContextAuditResult,
     ContextBuildResult,
     ContextDeleteResult,
@@ -218,6 +220,12 @@ class ContextAuditParamsOut(ContextAuditParams):
     model_config = _OUT_CONFIG
 
 
+class ChatAnswerParamsOut(ChatAnswerParams):
+    """Parámetros de un turno del chat con IA (fase 13): solo los ids; el texto es privado del autor del turno."""
+
+    model_config = _OUT_CONFIG
+
+
 #: Modelo de los parámetros devueltos de cada operación.
 PARAMS_OUT_MODELS: Final[dict[str, type[BaseModel]]] = {
     "noop": NoopParamsOut,
@@ -241,6 +249,7 @@ PARAMS_OUT_MODELS: Final[dict[str, type[BaseModel]]] = {
     "taxonomy_check": TaxonomyCheckParamsOut,
     "context_review_agent": ContextReviewAgentParamsOut,
     "context_audit": ContextAuditParamsOut,
+    "chat_answer": ChatAnswerParamsOut,
 }
 
 
@@ -251,7 +260,7 @@ class _RunOutBase(BaseModel):
     project_id: int | None
     project_name: str | None
     operation: Operation
-    queue: Literal["cpu", "gpu"]
+    queue: Literal["cpu", "gpu", "chat"]
     status: RunStatus
     is_write: bool
     params: BaseModel
@@ -400,6 +409,12 @@ class ContextAuditRunOut(_RunOutBase):
     result: ContextAuditResult | None
 
 
+class ChatAnswerRunOut(_RunOutBase):
+    operation: Literal["chat_answer"]
+    params: ChatAnswerParamsOut
+    result: ChatAnswerResult | None
+
+
 #: Modelo de la respuesta de cada operación (las mismas claves que ``RESULT_MODELS``).
 RUN_OUT_MODELS: Final[dict[str, type[_RunOutBase]]] = {
     "noop": NoopRunOut,
@@ -423,6 +438,7 @@ RUN_OUT_MODELS: Final[dict[str, type[_RunOutBase]]] = {
     "taxonomy_check": TaxonomyCheckRunOut,
     "context_review_agent": ContextReviewAgentRunOut,
     "context_audit": ContextAuditRunOut,
+    "chat_answer": ChatAnswerRunOut,
 }
 
 RunOutVariant = Annotated[
@@ -446,7 +462,8 @@ RunOutVariant = Annotated[
     | TaxonomyAgentRunOut
     | TaxonomyCheckRunOut
     | ContextReviewAgentRunOut
-    | ContextAuditRunOut,
+    | ContextAuditRunOut
+    | ChatAnswerRunOut,
     Field(discriminator="operation"),
 ]
 

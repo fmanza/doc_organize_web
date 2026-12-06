@@ -605,6 +605,21 @@
       "systemOff": "System folders are not excluded.",
       "locationTitle": "The source location also excludes these patterns",
       "editLabel": "Edit the project exclusions"
+    },
+    "chatAi": {
+      "title": "AI chat",
+      "intro": "Which models this project's AI chat may send passages to.",
+      "external": "Allows external models",
+      "externalHelp": "Allows answering with a model classified as external: passages leave the organisation.",
+      "externalAdminOnly": "Only an instance administrator can change it.",
+      "folders": "Folders without external AI",
+      "foldersHelp": "Their passages are only sent to local models. The project owner marks them.",
+      "none": "None",
+      "editLabel": "Edit the folders without external AI",
+      "editHint": "Tick the source folders whose passages are never sent to an external model. They must be inside one of the project's folders; at most {{max}}.",
+      "toggle": "No external AI: {{name}}",
+      "tag": "no external AI",
+      "tooMany": "At most {{max}} folders."
     }
   },
   "runs": {
@@ -664,7 +679,8 @@
       "taxonomy_agent": "Design taxonomy with AI",
       "taxonomy_check": "Check manifest",
       "context_review_agent": "Reviewer proposals (AI)",
-      "context_audit": "Auditor report"
+      "context_audit": "Auditor report",
+      "chat_answer": "AI chat answer"
     },
     "phases": {
       "noop": "Test",
@@ -705,7 +721,11 @@
       "site_build": "Building the offline site",
       "site_check": "Checking the site",
       "agent_corpus": "Reading the documents",
-      "agent_run": "The agent is working"
+      "agent_run": "The agent is working",
+      "scope": "Preparing the scope",
+      "retrieve": "Retrieving passages",
+      "generate": "Generating the answer",
+      "validate": "Checking the citations"
     },
     "fields": {
       "operation": "Operation",
@@ -1850,7 +1870,8 @@
         "test": "Test",
         "testAll": "Test all models",
         "editLabel": "Edit {{task}}",
-        "needsOwnModel": "Configure its own model first"
+        "needsOwnModel": "Configure its own model first",
+        "destination": "Destination"
       },
       "toast": {
         "okModel": "{{label}}: the model responds",
@@ -1861,6 +1882,15 @@
         "dimension_one": "{{count}} dimension",
         "dimension_other": "{{count}} dimensions",
         "elapsed": "{{ms}} ms"
+      },
+      "destination": {
+        "label": "Model destination",
+        "help": "Local: the service runs on your own network. External: data leaves the organisation.",
+        "local": "Local",
+        "external": "External",
+        "unclassified": "Unclassified",
+        "stale": "Unclassified (review)",
+        "staleHelp": "Review destination: it was classified with another model, URL or key and no longer applies. Choose it again and save it."
       }
     },
     "families": {
@@ -1890,7 +1920,10 @@
       "budget_classify": "Maximum documents to classify per run",
       "budget_enrich": "Maximum documents to describe per run",
       "model_dedup": "Duplicates embeddings model",
-      "virtual_key_dedup": "Own key for duplicates"
+      "virtual_key_dedup": "Own key for duplicates",
+      "model_answer": "Model for answering in the chat",
+      "virtual_key_answer": "Own key for the chat",
+      "budget_answer": "Maximum passages per answer"
     },
     "usage": {
       "title": "AI usage",
@@ -1966,7 +1999,8 @@
       "taxonomy_design": "Design the taxonomy (manifest draft)",
       "agent": "Agents",
       "embed": "Embeddings (semantic)",
-      "dedup": "Duplicates by content"
+      "dedup": "Duplicates by content",
+      "answer": "Answer (chat)"
     },
     "tasksShort": {
       "classify": "Classify",
@@ -1982,7 +2016,8 @@
       "taxonomy_design": "Taxonomy › Create or improve with AI (manifest draft)",
       "agent": "taxonomy and review agents",
       "embed": "semantic sub-phase of the context (projects with “semantic” enabled)",
-      "dedup": "Duplicates › Similar content (AI)"
+      "dedup": "Duplicates › Similar content (AI)",
+      "answer": "Chat › Answer with AI (ask, summarise and compare)"
     }
   },
   "info": {
@@ -2198,12 +2233,30 @@
       "mode": "Search type",
       "includeHidden": "Include indexes and repeated text (watermarks, headers)",
       "groupBy": "Count by",
-      "listFilter": "What to list"
+      "listFilter": "What to list",
+      "kind": "Mode",
+      "kinds": {
+        "search": "Search without AI",
+        "ai": "Answer with AI"
+      },
+      "aiOperation": "AI operation",
+      "question": "Question",
+      "questionHint": "Up to {{max}} characters. The chat finds the most relevant passages in the scope and the model answers citing each statement.",
+      "document": "Document",
+      "versionA": "Version A",
+      "versionB": "Version B",
+      "instructions": "Instructions (optional)",
+      "documentSearch": "Type part of the path",
+      "noDocuments": "No converted document matches.",
+      "sameDocument": "Choose two different documents."
     },
     "operation": {
       "search": "Search",
       "count": "Count",
-      "list": "List"
+      "list": "List",
+      "answer": "Ask",
+      "summarize": "Summarise a document",
+      "compare": "Compare two versions"
     },
     "mode": {
       "auto": "Automatic",
@@ -2286,7 +2339,8 @@
         "table": "Table",
         "generated": "Automatic image description",
         "index": "Index",
-        "repeated": "Repeated text"
+        "repeated": "Repeated text",
+        "aggregate": "Aggregate from the context"
       }
     },
     "count": {
@@ -2340,6 +2394,136 @@
         "not_converted_other": "{{formatted}} context documents are not converted yet."
       }
     },
-    "disabled": "Chat is turned off in this installation. An administrator can turn it on in Settings."
+    "disabled": "Chat is turned off in this installation. An administrator can turn it on in Settings.",
+    "ai": {
+      "unavailable": "“Answer with AI” is not available.",
+      "reason": {
+        "not_configured": "An administrator must configure the “Answer (chat)” task in Administration › AI.",
+        "not_classified": "An administrator must classify the destination of “Answer (chat)” as local or external in Administration › AI.",
+        "external_not_allowed": "The answer model is external and this project does not allow external models: an administrator can enable “Allows external models” in the project.",
+        "local_only_folder": "The document is in a “no external AI” folder and the answer model is external: choose another document."
+      },
+      "destination": {
+        "local": "local service (on your own network)",
+        "external": "external service"
+      },
+      "notice": {
+        "answer_one": "At most {{count}} passage from the scope is sent to {{model}}, {{destination}}.",
+        "answer_other": "Up to {{count}} passages from the scope are sent to {{model}}, {{destination}}.",
+        "summarize": "The document's sections are sent to {{model}}, {{destination}}.",
+        "compare": "The differences and passages of both versions are sent to {{model}}, {{destination}}.",
+        "localOnly_one": "Passages from {{count}} “no external AI” folder are not sent.",
+        "localOnly_other": "Passages from {{count}} “no external AI” folders are not sent."
+      },
+      "stopHint": "“Stop” cancels the answer; whatever was already sent to the provider may still be billed.",
+      "state": {
+        "queued": "Queued",
+        "searching": "Searching",
+        "generating": "Generating",
+        "validating": "Validating",
+        "completed": "Completed",
+        "partial": "Partial",
+        "cancelled": "Cancelled",
+        "interrupted": "Interrupted",
+        "error": "Error"
+      },
+      "announce": "AI answer: {{state}}.",
+      "stop": "Stop",
+      "retry": "Retry",
+      "cancelled": "Answer cancelled. Whatever was already sent to the provider may still be billed.",
+      "interrupted": "The answer was interrupted because the service restarted: it is not a final answer. Try again.",
+      "generated": "AI-generated",
+      "status": {
+        "complete": "Complete answer",
+        "partial": "Partial answer",
+        "no_evidence": "No evidence in this scope",
+        "needs_clarification": "Needs clarification"
+      },
+      "clarification": "The model asks for clarification",
+      "claims": "Statements",
+      "gaps": "What the documents do not make clear",
+      "inference": "Inference",
+      "fromDescription": "according to an automatic description",
+      "version": {
+        "A": "Version A",
+        "B": "Version B",
+        "AB": "Both versions"
+      },
+      "citation": "{{label}}: open “{{title}}” at the quote",
+      "citationMissing": "{{label}}: the source is no longer available",
+      "checkHint": "Each reference was checked against the passage sent: the quote exists, but that does not ensure the statement is true. Review the sources.",
+      "warningsTitle": "Warnings",
+      "warnings": {
+        "coverage": "Partial coverage: {{reason}}.",
+        "local_only_removed_one": "{{count}} passage from “no external AI” folders was not sent to the external model.",
+        "local_only_removed_other": "{{count}} passages from “no external AI” folders were not sent to the external model.",
+        "context_budget_one": "{{count}} relevant passage did not fit in the model's context.",
+        "context_budget_other": "{{count}} relevant passages did not fit in the model's context.",
+        "claims_removed_one": "{{count}} statement without a valid citation was removed.",
+        "claims_removed_other": "{{count}} statements without a valid citation were removed.",
+        "validation_retry": "The model had to correct invalid citations (one retry).",
+        "no_passages": "There are no relevant passages in this scope: the model was not called.",
+        "summary_budget": "The call budget was not enough for the whole document.",
+        "no_differences": "The two versions have no text differences.",
+        "downgraded_one": "{{count}} statement became an inference: its citation was not enough.",
+        "downgraded_other": "{{count}} statements became inferences: their citations were not enough.",
+        "other_version_removed_one": "{{count}} statement was removed because it relied only on the other version.",
+        "other_version_removed_other": "{{count}} statements were removed because they relied only on the other version."
+      },
+      "coverage": {
+        "not_indexed": "some documents in the scope are not indexed",
+        "truncated": "some documents are so long that only their beginning was used",
+        "unknown_coverage": "for some documents it is unknown whether the conversion captured every page",
+        "updating": "the search is being updated",
+        "excluded": "some documents are excluded from the project",
+        "superseded_hidden": "superseded versions are left out",
+        "passages_not_sent": "not every passage of the document was sent",
+        "summary_budget": "the call budget was not enough for the whole document",
+        "context_budget": "some passages did not fit in the model's context",
+        "local_only_removed": "passages from “no external AI” folders were not sent"
+      },
+      "sections": "Sections summarised: {{summarized}} of {{total}}.",
+      "groups_one": "Summarised in {{count}} part.",
+      "groups_other": "Summarised in {{count}} parts.",
+      "diff": {
+        "title": "Text differences (computed without AI)",
+        "summary": "{{added}} sections added, {{removed}} removed, {{changed}} changed and {{unchanged}} unchanged.",
+        "added": "Added",
+        "removed": "Removed",
+        "changed": "Changed"
+      },
+      "meta": {
+        "model": "Model: {{model}}",
+        "modelServed": "Model: {{model}} → {{served}}",
+        "destination": "Destination: {{destination}}",
+        "usageMeasured_one": "Measured usage: {{prompt}} tokens sent and {{completion}} generated in {{count}} call",
+        "usageMeasured_other": "Measured usage: {{prompt}} tokens sent and {{completion}} generated in {{count}} calls",
+        "usageEstimated_one": "Estimated usage: {{prompt}} tokens sent and {{completion}} generated in {{count}} call",
+        "usageEstimated_other": "Estimated usage: {{prompt}} tokens sent and {{completion}} generated in {{count}} calls"
+      },
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyFailed": "Could not copy: use “Export Markdown”.",
+      "exportMarkdown": "Export Markdown",
+      "exportJson": "Export JSON",
+      "export": {
+        "answer": "Answer"
+      },
+      "errors": {
+        "chat_turn_active": "There is already an answer in progress in this conversation: wait for it to finish or stop it.",
+        "chat_ai_busy": "You have too many AI answers in progress: wait for one to finish.",
+        "chat_document_not_found": "That document is not in the scope or cannot be queried yet: check the scope or choose another one.",
+        "chat_turn_conflict": "This query matches one already sent in the other mode. Send it again: it will go as a new query."
+      },
+      "errorCode": {
+        "chat_model_incompatible": "The configured model does not accept such a large context and the answer was discarded. An administrator can choose another model or reduce the context tokens.",
+        "chat_turn_timeout": "The answer took too long and was stopped. Try a narrower question or scope.",
+        "ai_auth": "The AI service rejected the key: tell an administrator.",
+        "ai_connection": "Could not connect to the AI service. Try again later.",
+        "ai_error": "The AI service could not answer. Try again later."
+      },
+      "fileName": "ai-answer-{{id}}",
+      "passages": "Passages sent: {{sent}} of {{total}}."
+    }
   }
 }

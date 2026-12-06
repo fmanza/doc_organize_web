@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 from app.db.models import AiUsageRecord, Project, Run
 from app.domain.runs.results import (
     AiPhaseResult,
+    ChatAnswerResult,
     ContextBuildResult,
     ContextDryRunResult,
     ContextReviewAgentResult,
@@ -165,6 +166,17 @@ def rows_from_result(
         )
     elif isinstance(parsed, TaxonomyAgentResult | ContextReviewAgentResult):
         found.append(_agent_row(parsed))
+    elif isinstance(parsed, ChatAnswerResult):
+        found.append(
+            _row(
+                "answer",
+                model=parsed.model,
+                calls=parsed.calls,
+                prompt_tokens=parsed.prompt_tokens,
+                completion_tokens=parsed.completion_tokens,
+                tokens_estimated=parsed.tokens_estimated,
+            )
+        )
     elif isinstance(parsed, ContextDryRunResult) and parsed.ai is not None and parsed.ai.scope not in (None, "off"):
         ai = parsed.ai
         found.append(

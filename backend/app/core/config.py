@@ -39,7 +39,8 @@ class Settings(BaseSettings):
         location_latency_degraded_ms: Latencia de ``stat`` a partir de la que una ubicación está ``degraded``.
         location_min_free_gb: Espacio libre por debajo del que una ubicación está ``degraded`` (0 = no se comprueba).
         location_probe_interval_minutes: Cada cuánto sondea el worker las ubicaciones (0 = nunca; Fase 3).
-        worker_queues: Colas que atiende el worker, separadas por comas (``cpu``, ``gpu``; ADR-002).
+        worker_queues: Colas que atiende el worker, separadas por comas (``cpu``, ``gpu``; ADR-002; ``chat`` para los
+            turnos del chat con IA, fase 13).
         worker_concurrency: Jobs simultáneos por worker (Docling consume mucha memoria).
         worker_heartbeat_seconds: Intervalo del latido del worker y de sus runs.
         job_timeout_seconds: Duración máxima de un run; después se termina su subproceso.
@@ -50,6 +51,12 @@ class Settings(BaseSettings):
         chat_enabled: Chat documental disponible para los miembros de los proyectos (fase 12; sin IA no envía
             nada fuera).
         chat_retention_days: Días sin actividad tras los que se borra una conversación del chat (0 = nunca).
+        chat_ai_max_passages: Pasajes como mucho que se envían al modelo en un turno con IA (fase 13, D2).
+        chat_ai_context_tokens: Tokens de contexto (fuentes y prompt, estimados) como mucho por llamada (D2); si el
+            modelo dice una ventana menor, manda la del modelo.
+        chat_ai_max_calls: Llamadas al modelo como mucho por turno, reintento de validación y resumen incluidos (D2).
+        chat_ai_turn_timeout_seconds: Duración máxima de un turno con IA; pasado, no se hace ninguna llamada más (D2).
+        chat_ai_user_concurrency: Turnos con IA en cola o en marcha a la vez por usuario (D2; 429 si se pasa).
         user_quota_mb: Espacio máximo de artefactos por usuario en el workspace (0 = sin límite).
         context_site_timeout_seconds: Tiempo máximo de ``zensical build`` al construir el contexto (Fase 7); si se
             pasa, el contexto queda sin sitio y con un aviso.
@@ -101,7 +108,7 @@ class Settings(BaseSettings):
     location_latency_degraded_ms: int = Field(default=500, ge=10, le=60_000)
     location_min_free_gb: int = Field(default=5, ge=0, le=100_000)
     location_probe_interval_minutes: int = Field(default=5, ge=0, le=24 * 60)
-    worker_queues: str = Field(default="cpu", pattern=r"^(cpu|gpu)(,(cpu|gpu))*$")
+    worker_queues: str = Field(default="cpu", pattern=r"^(cpu|gpu|chat)(,(cpu|gpu|chat))*$")
     worker_concurrency: int = Field(default=1, ge=1, le=8)
     worker_heartbeat_seconds: int = Field(default=10, ge=2, le=60)
     job_timeout_seconds: int = Field(default=21_600, ge=60, le=7 * 24 * 3600)
@@ -110,6 +117,11 @@ class Settings(BaseSettings):
     run_retention_days: int = Field(default=30, ge=1, le=3650)
     chat_enabled: bool = True
     chat_retention_days: int = Field(default=0, ge=0, le=3650)
+    chat_ai_max_passages: int = Field(default=12, ge=1, le=50)
+    chat_ai_context_tokens: int = Field(default=12_000, ge=1_000, le=200_000)
+    chat_ai_max_calls: int = Field(default=6, ge=1, le=30)
+    chat_ai_turn_timeout_seconds: int = Field(default=180, ge=10, le=3600)
+    chat_ai_user_concurrency: int = Field(default=2, ge=1, le=10)
     user_quota_mb: int = Field(default=0, ge=0, le=10_000_000)
     context_site_timeout_seconds: int = Field(default=600, ge=10, le=24 * 3600)
     ai_timeout_seconds: int = Field(default=120, ge=5, le=300)

@@ -22,6 +22,7 @@ from app.api.v1.schemas import (
     MemberOut,
     MemberUpdate,
     ProjectAiSettingsIn,
+    ProjectChatAiIn,
     ProjectCreate,
     ProjectExclusionPathOut,
     ProjectExclusionsOut,
@@ -41,8 +42,8 @@ from app.api.v1.schemas import (
     ScannedFolderRemoved,
 )
 from app.db.models import Project, ProjectMember, Run
+from app.domain.projects import chat_ai, service
 from app.domain.projects import exclusions as project_exclusions
-from app.domain.projects import service
 from app.domain.projects.service import ProjectAccess, ProjectChanges
 from app.domain.runs import service as runs
 from app.domain.runs.operations import RunParams
@@ -77,6 +78,8 @@ def project_out(access: ProjectAccess, last_run: Run | None = None, *, active_ru
         context_versions_across_extensions=p.context_versions_across_extensions,
         context_semantic=p.context_semantic,
         context_semantic_threshold=p.context_semantic_threshold,
+        ai_external_allowed=p.ai_external_allowed,
+        ai_local_only_folders=list(p.ai_local_only_folders or []),
         created_at=p.created_at,
         updated_at=p.updated_at,
         last_run=RunBrief.model_validate(last_run) if last_run else None,
@@ -178,6 +181,35 @@ def put_ai_settings(
     editor, con el destino de lectura y escritura; auditado con el valor anterior y el nuevo."""
     access = service.get_access(db, project_id, user, min_role="editor")
     service.update_ai_settings(db, access, body.model_dump(exclude_none=True), actor=user, ctx=ctx)
+    return get_project(project_id, user, db)
+
+
+@router.put(
+    "/{project_id}/chat-ai",
+    response_model=ProjectOut,
+    summary="Destino de la IA del chat",
+    responses={
+        **_ERRORS,
+        400: {"description": "Ruta con sintaxis no válida («Ruta no válida»)"},
+        422: {"description": "Carpeta fuera del proyecto, enlace o demasiadas (invalid_exclusion)"},
+        503: {"description": "La ubicación de origen no responde"},
+    },
+)
+def put_chat_ai(
+    project_id: int, body: ProjectChatAiIn, user: CurrentUser, db: DbSession, settings: SettingsDep, ctx: Context
+) -> ProjectOut:
+    """Si el proyecto admite modelos externos en el chat con IA (solo un admin de instancia) y sus carpetas «sin IA
+    externa» (solo el owner). Auditado con el valor anterior y el nuevo (ADR-020)."""
+    access = service.get_access(db, project_id, user)
+    chat_ai.update(
+        db,
+        access,
+        external_allowed=body.ai_external_allowed,
+        local_only_folders=body.ai_local_only_folders,
+        settings=settings,
+        actor=user,
+        ctx=ctx,
+    )
     return get_project(project_id, user, db)
 
 

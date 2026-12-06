@@ -21,19 +21,6 @@ conflicts = [[
     { package = "doc-organize-web", group = "gpu" },
 ]]
 
-[options]
-exclude-newer = "0001-01-01T00:00:00Z" # This has no effect and is included for backwards compatibility when using relative exclude-newer values.
-exclude-newer-span = "P2W"
-
-[options.exclude-newer-package]
-docling = false
-docling-core = false
-docling-parse = false
-docling-slim = false
-soupsieve = false
-zensical = false
-zensical-ui = false
-
 [[package]]
 name = "accelerate"
 version = "1.15.0"
@@ -45,9 +32,9 @@ dependencies = [
     { name = "psutil" },
     { name = "pyyaml" },
     { name = "safetensors" },
-    { name = "torch", version = "2.14.1", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "torch", version = "2.14.1", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
     { name = "torch", version = "2.14.1", source = { registry = "https://pypi.org/simple" }, marker = "(extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (extra != 'group-16-doc-organize-web-cpu' and extra != 'group-16-doc-organize-web-gpu')" },
-    { name = "torch", version = "2.14.1+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "torch", version = "2.14.1+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
     { name = "torch", version = "2.14.1+cu130", source = { registry = "https://download.pytorch.org/whl/cu130" }, marker = "extra == 'group-16-doc-organize-web-gpu'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/f5/b5/1d3ed029ac71d3f2961346829a268da923698e9fd63f218f78841f216bfd/accelerate-1.15.0.tar.gz", hash = "sha256:5654f8c5eaa0d4fa68b33e287a97765da6849bf6d51dcac874e73fbbddfb6134", size = 422615, upload-time = "2026-09-09T13:04:49.078Z" }
@@ -432,7 +419,7 @@ name = "cuda-bindings"
 version = "13.4.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "cuda-pathfinder", marker = "(platform_machine != 'arm64' and sys_platform == 'darwin' and extra != 'group-16-doc-organize-web-cpu') or (platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-gpu') or (platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform == 'emscripten' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform == 'win32' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "cuda-pathfinder", marker = "(platform_machine != 'arm64' and sys_platform == 'darwin' and extra != 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/d7/38/87909f62598d02d9e5c536326aed1755f6bfa190285507b962bb601e0005/cuda_bindings-13.4.4-cp312-cp312-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:b346bfe1dda49537537c06cc4727b2210d949d8aee883cb591bca46581629d00", size = 6488222, upload-time = "2026-10-14T12:35:20.703Z" },
@@ -518,8 +505,8 @@ wheels = [
 
 [[package]]
 name = "doc-organize"
-version = "2.17.0"
-source = { url = "https://github.com/fmanza/doc_organize/releases/download/v2.17.0/doc_organize-2.17.0-py3-none-any.whl" }
+version = "3.0.0"
+source = { url = "https://github.com/fmanza/doc_organize/releases/download/v3.0.0/doc_organize-3.0.0-py3-none-any.whl" }
 dependencies = [
     { name = "aiofiles" },
     { name = "aiosqlite" },
@@ -537,7 +524,7 @@ dependencies = [
     { name = "tzdata" },
 ]
 wheels = [
-    { url = "https://github.com/fmanza/doc_organize/releases/download/v2.17.0/doc_organize-2.17.0-py3-none-any.whl", hash = "sha256:fd2279f93ac59b195cb687670357ff2e4f653ab644641b2239254471d30ba7f1" },
+    { url = "https://github.com/fmanza/doc_organize/releases/download/v3.0.0/doc_organize-3.0.0-py3-none-any.whl", hash = "sha256:0f0180102dd159353b21aac95638ebc003c452a84386d577efc1606297723478" },
 ]
 
 [package.optional-dependencies]
@@ -608,7 +595,7 @@ provides-extras = ["dev", "docs", "export", "site", "ocr-gpu", "av", "ai", "cont
 
 [[package]]
 name = "doc-organize-web"
-version = "3.9.0"
+version = "3.10.0"
 source = { virtual = "." }
 default-groups = ["cpu", "dev"]
 dependencies = [
@@ -629,10 +616,10 @@ av = [
     { name = "doc-organize", extra = ["av"] },
 ]
 cpu = [
-    { name = "torch", version = "2.14.1", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
-    { name = "torch", version = "2.14.1+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
-    { name = "torchvision", version = "0.29.1", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
-    { name = "torchvision", version = "0.29.1+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "torch", version = "2.14.1", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "torch", version = "2.14.1+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "torchvision", version = "0.29.1", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "torchvision", version = "0.29.1+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
 ]
 dev = [
     { name = "httpx" },
@@ -655,7 +642,7 @@ gpu = [
 requires-dist = [
     { name = "alembic", specifier = ">=1.16" },
     { name = "cryptography", specifier = ">=50.0.2" },
-    { name = "doc-organize", extras = ["ai", "context", "export", "site"], url = "https://github.com/fmanza/doc_organize/releases/download/v2.17.0/doc_organize-2.17.0-py3-none-any.whl" },
+    { name = "doc-organize", extras = ["ai", "context", "export", "site"], url = "https://github.com/fmanza/doc_organize/releases/download/v3.0.0/doc_organize-3.0.0-py3-none-any.whl" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "pillow", specifier = ">=13.0.0" },
     { name = "pwdlib", extras = ["argon2"], specifier = ">=0.3" },
@@ -666,7 +653,7 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
-av = [{ name = "doc-organize", extras = ["av"], url = "https://github.com/fmanza/doc_organize/releases/download/v2.17.0/doc_organize-2.17.0-py3-none-any.whl" }]
+av = [{ name = "doc-organize", extras = ["av"], url = "https://github.com/fmanza/doc_organize/releases/download/v3.0.0/doc_organize-3.0.0-py3-none-any.whl" }]
 cpu = [
     { name = "torch", specifier = ">=2.2.2,<3", index = "https://download.pytorch.org/whl/cpu", conflict = { package = "doc-organize-web", group = "cpu" } },
     { name = "torchvision", specifier = ">=0.17,<1", index = "https://download.pytorch.org/whl/cpu", conflict = { package = "doc-organize-web", group = "cpu" } },
@@ -681,7 +668,7 @@ dev = [
 ]
 docs = [{ name = "zensical", specifier = ">=0.1.1" }]
 gpu = [
-    { name = "doc-organize", extras = ["ocr-gpu"], url = "https://github.com/fmanza/doc_organize/releases/download/v2.17.0/doc_organize-2.17.0-py3-none-any.whl" },
+    { name = "doc-organize", extras = ["ocr-gpu"], url = "https://github.com/fmanza/doc_organize/releases/download/v3.0.0/doc_organize-3.0.0-py3-none-any.whl" },
     { name = "torch", specifier = ">=2.2.2,<3", index = "https://download.pytorch.org/whl/cu130", conflict = { package = "doc-organize-web", group = "gpu" } },
     { name = "torchvision", specifier = ">=0.17,<1", index = "https://download.pytorch.org/whl/cu130", conflict = { package = "doc-organize-web", group = "gpu" } },
 ]
@@ -764,13 +751,13 @@ dependencies = [
     { name = "numpy" },
     { name = "pillow" },
     { name = "safetensors", extra = ["torch"] },
-    { name = "torch", version = "2.14.1", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "torch", version = "2.14.1", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
     { name = "torch", version = "2.14.1", source = { registry = "https://pypi.org/simple" }, marker = "(extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (extra != 'group-16-doc-organize-web-cpu' and extra != 'group-16-doc-organize-web-gpu')" },
-    { name = "torch", version = "2.14.1+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "torch", version = "2.14.1+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
     { name = "torch", version = "2.14.1+cu130", source = { registry = "https://download.pytorch.org/whl/cu130" }, marker = "extra == 'group-16-doc-organize-web-gpu'" },
-    { name = "torchvision", version = "0.29.1", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "torchvision", version = "0.29.1", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
     { name = "torchvision", version = "0.29.1", source = { registry = "https://pypi.org/simple" }, marker = "(extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (extra != 'group-16-doc-organize-web-cpu' and extra != 'group-16-doc-organize-web-gpu')" },
-    { name = "torchvision", version = "0.29.1+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "torchvision", version = "0.29.1+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
     { name = "torchvision", version = "0.29.1+cu130", source = { registry = "https://download.pytorch.org/whl/cu130" }, marker = "extra == 'group-16-doc-organize-web-gpu'" },
     { name = "transformers" },
 ]
@@ -857,13 +844,13 @@ standard = [
     { name = "rich" },
     { name = "rtree" },
     { name = "scipy" },
-    { name = "torch", version = "2.14.1", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "torch", version = "2.14.1", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
     { name = "torch", version = "2.14.1", source = { registry = "https://pypi.org/simple" }, marker = "(extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (extra != 'group-16-doc-organize-web-cpu' and extra != 'group-16-doc-organize-web-gpu')" },
-    { name = "torch", version = "2.14.1+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "torch", version = "2.14.1+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
     { name = "torch", version = "2.14.1+cu130", source = { registry = "https://download.pytorch.org/whl/cu130" }, marker = "extra == 'group-16-doc-organize-web-gpu'" },
-    { name = "torchvision", version = "0.29.1", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "torchvision", version = "0.29.1", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
     { name = "torchvision", version = "0.29.1", source = { registry = "https://pypi.org/simple" }, marker = "(extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (extra != 'group-16-doc-organize-web-cpu' and extra != 'group-16-doc-organize-web-gpu')" },
-    { name = "torchvision", version = "0.29.1+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "torchvision", version = "0.29.1+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
     { name = "torchvision", version = "0.29.1+cu130", source = { registry = "https://download.pytorch.org/whl/cu130" }, marker = "extra == 'group-16-doc-organize-web-gpu'" },
     { name = "typer" },
     { name = "websockets" },
@@ -1393,7 +1380,7 @@ wheels = [
 
 [[package]]
 name = "mlx-audio"
-version = "0.6.7"
+version = "0.6.9"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
@@ -1413,9 +1400,9 @@ dependencies = [
     { name = "transformers", extra = ["chat-template"], marker = "(platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
     { name = "urllib3", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/89/41/27f00f70ed41426b357695ee007a6aee4306c8555af0bd33bdd6e98a4eaa/mlx_audio-0.6.7.tar.gz", hash = "sha256:5b22c94a7ffd4512a90f533e062b8344469a5f35d8ecd0a8467c27ef9cd162f1", size = 2321084, upload-time = "2026-11-19T16:51:43.49Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b3/a2/ff9fda8d6b4f4d50b8f09f15b4b9a507b8e6951dad57de53dae11dd5439c/mlx_audio-0.6.9.tar.gz", hash = "sha256:ab4fd64c8262bb4819088378038570be6f47823f3956eeff2266cb3c3cc31ec0", size = 2373331, upload-time = "2026-11-30T20:22:36.807Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/7d/fd/45df0ef1d0709bb3b69881d62cbeea6ca1dca65a1c54cb831de031c8e52b/mlx_audio-0.6.7-py3-none-any.whl", hash = "sha256:ed7c2abc5d20d9eadf33086e222ce51bf3c4be77384dc55a8c5729485bbc1b56", size = 2790482, upload-time = "2026-11-19T16:51:41.347Z" },
+    { url = "https://files.pythonhosted.org/packages/3a/5c/797e7bbe5cf3dc91f29b13aafb585a5dc3f5c89af3a42cc540a8f65de2d5/mlx_audio-0.6.9-py3-none-any.whl", hash = "sha256:e65bf2b932695dec97e31c4da9e0801d8a9134b6505a81e5b48a05dd5eeeb7b4", size = 2852006, upload-time = "2026-11-30T20:22:34.954Z" },
 ]
 
 [[package]]
@@ -1608,7 +1595,7 @@ name = "nvidia-cublas"
 version = "13.1.1.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine != 'arm64' and sys_platform == 'darwin' and extra != 'group-16-doc-organize-web-cpu') or (platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-gpu') or (platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform == 'emscripten' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform == 'win32' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine != 'arm64' and sys_platform == 'darwin' and extra != 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a7/a1/0bd24ee8c8d03adac032fd2909426a00c88f8c57961b1277ded97f91119f/nvidia_cublas-13.1.1.3-py3-none-manylinux_2_27_aarch64.whl", hash = "sha256:b7a210458267ac818974c53038fbec2e969d5c99f305ab15c72522fa9f001dd5", size = 542848918, upload-time = "2026-04-08T18:46:22.985Z" },
@@ -1651,7 +1638,7 @@ name = "nvidia-cudnn-cu13"
 version = "9.24.0.43"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cublas", marker = "(platform_machine != 'arm64' and sys_platform == 'darwin' and extra != 'group-16-doc-organize-web-cpu') or (platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-gpu') or (platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform == 'emscripten' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform == 'win32' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "nvidia-cublas", marker = "(platform_machine != 'arm64' and sys_platform == 'darwin' and extra != 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/ca/30/7c257e3d5cb4fecb147b93895c66e29c93f8e76d74b45bb418ff0587c4ec/nvidia_cudnn_cu13-9.24.0.43-py3-none-manylinux_2_27_aarch64.whl", hash = "sha256:a6812a554a1ff0413e9c52b84c26c050380649ab9615f9c16bded368ce9f421f", size = 650976863, upload-time = "2026-07-02T16:23:39.248Z" },
@@ -1664,7 +1651,7 @@ name = "nvidia-cufft"
 version = "12.0.0.61"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-nvjitlink", marker = "(platform_machine != 'arm64' and sys_platform == 'darwin' and extra != 'group-16-doc-organize-web-cpu') or (platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-gpu') or (platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform == 'emscripten' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform == 'win32' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine != 'arm64' and sys_platform == 'darwin' and extra != 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/8b/ae/f417a75c0259e85c1d2f83ca4e960289a5f814ed0cea74d18c353d3e989d/nvidia_cufft-12.0.0.61-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:2708c852ef8cd89d1d2068bdbece0aa188813a0c934db3779b9b1faa8442e5f5", size = 214053554, upload-time = "2025-09-04T08:31:38.196Z" },
@@ -1696,9 +1683,9 @@ name = "nvidia-cusolver"
 version = "12.0.4.66"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cublas", marker = "(platform_machine != 'arm64' and sys_platform == 'darwin' and extra != 'group-16-doc-organize-web-cpu') or (platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-gpu') or (platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform == 'emscripten' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform == 'win32' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
-    { name = "nvidia-cusparse", marker = "(platform_machine != 'arm64' and sys_platform == 'darwin' and extra != 'group-16-doc-organize-web-cpu') or (platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-gpu') or (platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform == 'emscripten' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform == 'win32' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine != 'arm64' and sys_platform == 'darwin' and extra != 'group-16-doc-organize-web-cpu') or (platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-gpu') or (platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform == 'emscripten' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform == 'win32' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "nvidia-cublas", marker = "(platform_machine != 'arm64' and sys_platform == 'darwin' and extra != 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "nvidia-cusparse", marker = "(platform_machine != 'arm64' and sys_platform == 'darwin' and extra != 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine != 'arm64' and sys_platform == 'darwin' and extra != 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/c8/c3/b30c9e935fc01e3da443ec0116ed1b2a009bb867f5324d3f2d7e533e776b/nvidia_cusolver-12.0.4.66-py3-none-manylinux_2_27_aarch64.whl", hash = "sha256:02c2457eaa9e39de20f880f4bd8820e6a1cfb9f9a34f820eb12a155aa5bc92d2", size = 223467760, upload-time = "2025-09-04T08:33:04.222Z" },
@@ -1711,7 +1698,7 @@ name = "nvidia-cusparse"
 version = "12.6.3.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-nvjitlink", marker = "(platform_machine != 'arm64' and sys_platform == 'darwin' and extra != 'group-16-doc-organize-web-cpu') or (platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-gpu') or (platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform == 'emscripten' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform == 'win32' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine != 'arm64' and sys_platform == 'darwin' and extra != 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/f8/94/5c26f33738ae35276672f12615a64bd008ed5be6d1ebcb23579285d960a9/nvidia_cusparse-12.6.3.3-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:80bcc4662f23f1054ee334a15c72b8940402975e0eab63178fc7e670aa59472c", size = 162155568, upload-time = "2025-09-04T08:33:42.864Z" },
@@ -1816,9 +1803,9 @@ dependencies = [
     { name = "numba" },
     { name = "numpy" },
     { name = "tiktoken" },
-    { name = "torch", version = "2.14.1", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "torch", version = "2.14.1", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
     { name = "torch", version = "2.14.1", source = { registry = "https://pypi.org/simple" }, marker = "(extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (extra != 'group-16-doc-organize-web-cpu' and extra != 'group-16-doc-organize-web-gpu')" },
-    { name = "torch", version = "2.14.1+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "torch", version = "2.14.1+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
     { name = "torch", version = "2.14.1+cu130", source = { registry = "https://download.pytorch.org/whl/cu130" }, marker = "extra == 'group-16-doc-organize-web-gpu'" },
     { name = "tqdm" },
     { name = "triton", marker = "(platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine != 'x86_64' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or sys_platform == 'linux2' or (sys_platform != 'linux' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
@@ -2556,9 +2543,9 @@ wheels = [
 [package.optional-dependencies]
 torch = [
     { name = "numpy" },
-    { name = "torch", version = "2.14.1", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "torch", version = "2.14.1", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
     { name = "torch", version = "2.14.1", source = { registry = "https://pypi.org/simple" }, marker = "(extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (extra != 'group-16-doc-organize-web-cpu' and extra != 'group-16-doc-organize-web-gpu')" },
-    { name = "torch", version = "2.14.1+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "torch", version = "2.14.1+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
     { name = "torch", version = "2.14.1+cu130", source = { registry = "https://download.pytorch.org/whl/cu130" }, marker = "extra == 'group-16-doc-organize-web-gpu'" },
 ]
 
@@ -2845,16 +2832,15 @@ version = "2.14.1"
 source = { registry = "https://download.pytorch.org/whl/cpu" }
 resolution-markers = [
     "platform_machine == 'arm64' and sys_platform == 'darwin'",
-    "platform_machine != 'arm64' and sys_platform == 'darwin'",
 ]
 dependencies = [
-    { name = "filelock", marker = "(sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
-    { name = "fsspec", marker = "(sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
-    { name = "jinja2", marker = "(sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
-    { name = "networkx", marker = "(sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
-    { name = "setuptools", marker = "(sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
-    { name = "sympy", marker = "(sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
-    { name = "typing-extensions", marker = "(sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "filelock", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "fsspec", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "jinja2", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "networkx", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "setuptools", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "sympy", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "typing-extensions", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
 ]
 wheels = [
     { url = "https://download-r2.pytorch.org/whl/cpu/torch-2.14.1-cp312-cp312-macosx_14_0_arm64.whl", hash = "sha256:9cf3082d25560efb1eef921871595227c0cf305abb7761ca45b6b988ef6cdd45", upload-time = "2026-09-30T19:50:32Z" },
@@ -2901,15 +2887,16 @@ resolution-markers = [
     "sys_platform == 'win32'",
     "sys_platform == 'emscripten'",
     "sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "platform_machine != 'arm64' and sys_platform == 'darwin'",
 ]
 dependencies = [
-    { name = "filelock", marker = "(sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
-    { name = "fsspec", marker = "(sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
-    { name = "jinja2", marker = "(sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
-    { name = "networkx", marker = "(sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
-    { name = "setuptools", marker = "(sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
-    { name = "sympy", marker = "(sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
-    { name = "typing-extensions", marker = "(sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "filelock", marker = "(platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "fsspec", marker = "(platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "jinja2", marker = "(platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "networkx", marker = "(platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "setuptools", marker = "(platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "sympy", marker = "(platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "typing-extensions", marker = "(platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
 ]
 wheels = [
     { url = "https://download-r2.pytorch.org/whl/cpu/torch-2.14.1%2Bcpu-cp312-cp312-linux_s390x.whl", hash = "sha256:6b06a7f6275c5fdecaf1dbf5546f0820b024a97785575bb99e3d9930d83cd86b", upload-time = "2026-09-30T19:47:30Z" },
@@ -2956,9 +2943,9 @@ name = "torchaudio"
 version = "2.11.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "torch", version = "2.14.1", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "torch", version = "2.14.1", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
     { name = "torch", version = "2.14.1", source = { registry = "https://pypi.org/simple" }, marker = "(extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (extra != 'group-16-doc-organize-web-cpu' and extra != 'group-16-doc-organize-web-gpu')" },
-    { name = "torch", version = "2.14.1+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "torch", version = "2.14.1+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
     { name = "torch", version = "2.14.1+cu130", source = { registry = "https://download.pytorch.org/whl/cu130" }, marker = "extra == 'group-16-doc-organize-web-gpu'" },
 ]
 wheels = [
@@ -2974,12 +2961,11 @@ version = "0.29.1"
 source = { registry = "https://download.pytorch.org/whl/cpu" }
 resolution-markers = [
     "platform_machine == 'arm64' and sys_platform == 'darwin'",
-    "platform_machine != 'arm64' and sys_platform == 'darwin'",
 ]
 dependencies = [
-    { name = "numpy", marker = "(sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
-    { name = "pillow", marker = "(sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
-    { name = "torch", version = "2.14.1", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "numpy", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "pillow", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "torch", version = "2.14.1", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
 ]
 wheels = [
     { url = "https://download-r2.pytorch.org/whl/cpu/torchvision-0.29.1-cp312-cp312-macosx_14_0_arm64.whl", hash = "sha256:3b6eb9d2f8fe9b93d9d37637749df361efeed133d96ddd503184a1b5b12bb27f", upload-time = "2026-09-30T15:46:12Z" },
@@ -3015,11 +3001,12 @@ resolution-markers = [
     "sys_platform == 'win32'",
     "sys_platform == 'emscripten'",
     "sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "platform_machine != 'arm64' and sys_platform == 'darwin'",
 ]
 dependencies = [
-    { name = "numpy", marker = "(sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
-    { name = "pillow", marker = "(sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
-    { name = "torch", version = "2.14.1+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "numpy", marker = "(platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "pillow", marker = "(platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "torch", version = "2.14.1+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
 ]
 wheels = [
     { url = "https://download-r2.pytorch.org/whl/cpu/torchvision-0.29.1%2Bcpu-cp312-cp312-manylinux_2_28_aarch64.whl", hash = "sha256:3058f855e65089330ec987b8cac1ccf5e7a26cd475f8cab20597b5577ddc8767", upload-time = "2026-09-30T15:46:11Z" },
@@ -3336,9 +3323,8 @@ dependencies = [
     { name = "platformdirs", marker = "platform_machine != 'arm64' or sys_platform != 'darwin' or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
     { name = "requests", marker = "platform_machine != 'arm64' or sys_platform != 'darwin' or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
     { name = "tokenizers", marker = "platform_machine != 'arm64' or sys_platform != 'darwin' or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
-    { name = "torch", version = "2.14.1", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(platform_machine != 'arm64' and sys_platform == 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (platform_machine == 'arm64' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
     { name = "torch", version = "2.14.1", source = { registry = "https://pypi.org/simple" }, marker = "(platform_machine != 'arm64' and extra != 'group-16-doc-organize-web-cpu' and extra != 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and extra != 'group-16-doc-organize-web-cpu' and extra != 'group-16-doc-organize-web-gpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
-    { name = "torch", version = "2.14.1+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
+    { name = "torch", version = "2.14.1+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-cpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-cpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
     { name = "torch", version = "2.14.1+cu130", source = { registry = "https://download.pytorch.org/whl/cu130" }, marker = "(platform_machine != 'arm64' and extra == 'group-16-doc-organize-web-gpu') or (sys_platform != 'darwin' and extra == 'group-16-doc-organize-web-gpu') or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
     { name = "tqdm", marker = "platform_machine != 'arm64' or sys_platform != 'darwin' or (extra == 'group-16-doc-organize-web-cpu' and extra == 'group-16-doc-organize-web-gpu')" },
 ]

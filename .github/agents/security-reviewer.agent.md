@@ -36,7 +36,7 @@ Tu trabajo es identificar vulnerabilidades explotables y riesgos de seguridad co
 10. Cabeceras: CSP estricta, `X-Content-Type-Options`, `Referrer-Policy`, HSTS tras proxy TLS.
 11. Contenedor: no root, `read_only`, `cap_drop: ALL`, secretos por Docker secrets, imágenes fijadas, modelos
     offline (`HF_HUB_OFFLINE=1`).
-12. Dependencias y repositorio público: lockfiles, `exclude-newer` / `--before`, avisos de seguridad conocidos; sin
+12. Dependencias y repositorio público: lockfiles con hash y versiones exactas, avisos de seguridad conocidos; sin
     secretos, rutas internas ni documentos reales versionados.
 
 ## Output contract

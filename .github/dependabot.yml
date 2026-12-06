@@ -1,14 +1,11 @@
 version: 2
-# Una vez al mes, PR agrupados contra develop, solo con versiones publicadas hace al menos 14 días (`cooldown`, regla
-# de ADR-001 §6; vigente desde la Fase 10, 2026-11-05).
+# Una vez al mes, PR agrupados contra develop (sin plazo mínimo desde la publicación: ADR-001 §6, 2026-12-05).
 updates:
   - package-ecosystem: uv
     directory: /backend
     target-branch: develop
     schedule:
       interval: monthly
-    cooldown:
-      default-days: 14
     open-pull-requests-limit: 2
     ignore:
       # doc_organize se sube a mano con su release (ADR-006); torch/torchvision siguen a docling.
@@ -23,8 +20,6 @@ updates:
     target-branch: develop
     schedule:
       interval: monthly
-    cooldown:
-      default-days: 14
     open-pull-requests-limit: 2
     ignore:
       # ADR-001: openapi-typescript 7.x exige TypeScript ^5 y typescript-eslint 8.x <6.1.
@@ -38,16 +33,12 @@ updates:
     target-branch: develop
     schedule:
       interval: monthly
-    cooldown:
-      default-days: 14
     open-pull-requests-limit: 1
   - package-ecosystem: github-actions
     directory: /
     target-branch: develop
     schedule:
       interval: monthly
-    cooldown:
-      default-days: 14
     open-pull-requests-limit: 1
     groups:
       github-actions:

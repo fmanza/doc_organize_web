@@ -170,6 +170,7 @@ def test_status_is_visible_to_every_user(admin_api: TestClient, user_client: Tes
     assert status.json()["tasks"] == {
         **dict.fromkeys(("classify", "enrich", "taxonomy_design", "agent", "embed"), True),
         "dedup": False,
+        "answer": True,  # fase 13: la tarea del chat con IA, con el alias por defecto
     }
 
 

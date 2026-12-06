@@ -45,6 +45,11 @@ ADMIN_KEYS: Final[tuple[str, ...]] = (
     "ai_draft_retries",
     "chat_enabled",
     "chat_retention_days",
+    "chat_ai_max_passages",
+    "chat_ai_context_tokens",
+    "chat_ai_max_calls",
+    "chat_ai_turn_timeout_seconds",
+    "chat_ai_user_concurrency",
 )
 
 Source = Literal["db", "env", "default"]
@@ -73,6 +78,11 @@ SETTING_GROUPS: Final[dict[str, SettingGroup]] = {
     "ai_draft_retries": "ai",
     "chat_enabled": "chat",
     "chat_retention_days": "chat",
+    "chat_ai_max_passages": "chat",
+    "chat_ai_context_tokens": "chat",
+    "chat_ai_max_calls": "chat",
+    "chat_ai_turn_timeout_seconds": "chat",
+    "chat_ai_user_concurrency": "chat",
 }
 
 

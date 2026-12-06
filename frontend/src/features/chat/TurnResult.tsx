@@ -21,6 +21,7 @@ import { Link } from 'react-router';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { formatCount, formatDateTime } from '../../components/format';
 import { snippetParts } from '../documents/useDocuments';
+import { sourceLabel } from './aiExport';
 import {
   type CountResult,
   LIST_PAGE,
@@ -75,9 +76,10 @@ function Coverage({
   );
 }
 
-function SourceCard({ projectId, source }: { projectId: number; source: Source }) {
+/** Fuente con su localizador y el enlace al visor en la cita (búsquedas y respuestas con IA: `S3`, `A1`…). */
+export function SourceCard({ projectId, source }: { projectId: number; source: Source }) {
   const { t } = useTranslation();
-  const label = `S${source.ordinal}`;
+  const label = sourceLabel(source);
   return (
     <Card withBorder padding="sm" component="li" style={{ listStyle: 'none' }}>
       <Group gap="xs" wrap="nowrap" align="baseline">
@@ -102,6 +104,11 @@ function SourceCard({ projectId, source }: { projectId: number; source: Source }
         {source.kind === 'generated' && (
           <Badge variant="light" color="violet">
             {t('chat.sources.kind.generated')}
+          </Badge>
+        )}
+        {source.kind === 'aggregate' && (
+          <Badge variant="light" color="gray">
+            {t('chat.sources.kind.aggregate')}
           </Badge>
         )}
         {(source.kind === 'index' || source.kind === 'repeated') && (

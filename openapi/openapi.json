@@ -1,6 +1,123 @@
 {
   "components": {
     "schemas": {
+      "AiCitationOut": {
+        "properties": {
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "quote"
+        ],
+        "title": "AiCitationOut",
+        "type": "object"
+      },
+      "AiClaimOut": {
+        "description": "Afirmación conservada tras validar las citas (nunca «verificada»: se comprobó que la cita está en la fuente).",
+        "properties": {
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/AiCitationOut"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "generated": {
+            "description": "Sale solo de descripciones automáticas de imagen («según una descripción…»)",
+            "title": "Generated",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "documented",
+              "inference"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "enum": [
+                  "A",
+                  "B",
+                  "AB"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "compare: de qué versión habla la afirmación",
+            "title": "Version"
+          }
+        },
+        "required": [
+          "text",
+          "kind",
+          "generated",
+          "version",
+          "citations"
+        ],
+        "title": "AiClaimOut",
+        "type": "object"
+      },
+      "AiDiffOut": {
+        "properties": {
+          "added": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Added",
+            "type": "array"
+          },
+          "changed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed",
+            "type": "array"
+          },
+          "removed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Removed",
+            "type": "array"
+          },
+          "unchanged": {
+            "title": "Unchanged",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "added",
+          "removed",
+          "changed",
+          "unchanged"
+        ],
+        "title": "AiDiffOut",
+        "type": "object"
+      },
       "AiFamilyOut": {
         "properties": {
           "configured": {
@@ -109,6 +226,12 @@
             "title": "Source",
             "type": "string"
           },
+          "stale": {
+            "default": false,
+            "description": "destination_<tarea>: el destino se clasificó con otro modelo, otra URL u otra clave y ya no vale (la tarea queda sin clasificar hasta que un admin lo confirme otra vez)",
+            "title": "Stale",
+            "type": "boolean"
+          },
           "task": {
             "anyOf": [
               {
@@ -118,7 +241,8 @@
                   "taxonomy_design",
                   "agent",
                   "embed",
-                  "dedup"
+                  "dedup",
+                  "answer"
                 ],
                 "type": "string"
               },
@@ -126,7 +250,7 @@
                 "type": "null"
               }
             ],
-            "description": "Tarea del campo en la familia litellm (modelo, clave o presupuesto); null = de todas",
+            "description": "Tarea del campo en la familia litellm (modelo, clave, presupuesto o destino local/external); null = de todas",
             "title": "Task"
           },
           "undecryptable": {
@@ -214,6 +338,24 @@
           "budget_reset_at"
         ],
         "title": "AiKeyBudgetOut",
+        "type": "object"
+      },
+      "AiPassagesOut": {
+        "properties": {
+          "sent": {
+            "title": "Sent",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sent",
+          "total"
+        ],
+        "title": "AiPassagesOut",
         "type": "object"
       },
       "AiPhaseResult": {
@@ -367,6 +509,24 @@
         "title": "AiPhaseResult",
         "type": "object"
       },
+      "AiSectionsOut": {
+        "properties": {
+          "summarized": {
+            "title": "Summarized",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "summarized",
+          "total"
+        ],
+        "title": "AiSectionsOut",
+        "type": "object"
+      },
       "AiSettingsOut": {
         "description": "Configuración de IA de la instancia, sin ningún secreto.",
         "properties": {
@@ -452,7 +612,8 @@
               "taxonomy_design",
               "agent",
               "embed",
-              "dedup"
+              "dedup",
+              "answer"
             ],
             "title": "Task",
             "type": "string"
@@ -566,7 +727,8 @@
                   "taxonomy_design",
                   "agent",
                   "embed",
-                  "dedup"
+                  "dedup",
+                  "answer"
                 ],
                 "type": "string"
               },
@@ -592,6 +754,301 @@
           "tested_at"
         ],
         "title": "AiTestOut",
+        "type": "object"
+      },
+      "AiTurnOut": {
+        "description": "Resultado de un turno con IA (``mode=ai``), generado con IA. ``status``: estado de la respuesta (``complete``\nnunca con avisos de cobertura). ``error_code`` en los turnos ``error`` (``chat_model_incompatible``,\n``chat_turn_timeout``, ``ai_auth``, ``ai_connection``, ``ai_error``…). ``text``: compuesto en el servidor (texto\nplano). ``warnings``: ``coverage:<motivo>``, ``local_only_removed``, ``context_budget``, ``claims_removed``,\n``validation_retry``, ``no_passages``, ``summary_budget``, ``no_differences``.",
+        "properties": {
+          "ai_generated": {
+            "default": true,
+            "title": "Ai Generated",
+            "type": "boolean"
+          },
+          "budget_dropped": {
+            "default": 0,
+            "description": "Pasajes que no cupieron en el contexto del modelo",
+            "title": "Budget Dropped",
+            "type": "integer"
+          },
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/AiClaimOut"
+            },
+            "title": "Claims",
+            "type": "array"
+          },
+          "clarification": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clarification"
+          },
+          "coverage": {
+            "anyOf": [
+              {
+                "enum": [
+                  "complete",
+                  "partial"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage"
+          },
+          "destination": {
+            "anyOf": [
+              {
+                "enum": [
+                  "local",
+                  "external"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination"
+          },
+          "diff": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiDiffOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "compare: diferencias por secciones (por código)"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "gaps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "groups": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "summarize: partes en que se repartió el documento",
+            "title": "Groups"
+          },
+          "local_only_removed": {
+            "default": 0,
+            "description": "Pasajes de carpetas «sin IA externa» que no se enviaron (destino externo)",
+            "title": "Local Only Removed",
+            "type": "integer"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "other_version_removed": {
+            "default": 0,
+            "description": "compare: afirmaciones retiradas por apoyarse solo en la otra versión",
+            "title": "Other Version Removed",
+            "type": "integer"
+          },
+          "passages": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiPassagesOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "summarize: pasajes del documento enviados al modelo / total"
+          },
+          "phases_ms": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Phases Ms",
+            "type": "object"
+          },
+          "prompt_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Version"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "sections": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiSectionsOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "summarize: secciones resumidas / total"
+          },
+          "served_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Served Model"
+          },
+          "sources_supplied": {
+            "default": 0,
+            "description": "Fuentes enviadas al modelo (solo se guardan las citadas)",
+            "title": "Sources Supplied",
+            "type": "integer"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "complete",
+                  "partial",
+                  "no_evidence",
+                  "needs_clarification"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiTurnUsageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "validation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiValidationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "title": "AiTurnOut",
+        "type": "object"
+      },
+      "AiTurnUsageOut": {
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "completion_tokens": {
+            "title": "Completion Tokens",
+            "type": "integer"
+          },
+          "info_requests": {
+            "default": 0,
+            "description": "Consultas de la ventana del modelo (/model/info), aparte de las llamadas",
+            "title": "Info Requests",
+            "type": "integer"
+          },
+          "measured": {
+            "description": "false: el proxy no informó los tokens y van estimados",
+            "title": "Measured",
+            "type": "boolean"
+          },
+          "prompt_tokens": {
+            "title": "Prompt Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "calls",
+          "prompt_tokens",
+          "completion_tokens",
+          "measured"
+        ],
+        "title": "AiTurnUsageOut",
         "type": "object"
       },
       "AiUsageDayOut": {
@@ -1184,6 +1641,32 @@
           "tokens_estimated"
         ],
         "title": "AiUsageTotalsOut",
+        "type": "object"
+      },
+      "AiValidationOut": {
+        "properties": {
+          "downgraded": {
+            "description": "Afirmaciones que pasaron a inferencia",
+            "title": "Downgraded",
+            "type": "integer"
+          },
+          "removed": {
+            "description": "Afirmaciones retiradas (sin cita válida o apoyadas solo en la otra versión)",
+            "title": "Removed",
+            "type": "integer"
+          },
+          "retried": {
+            "description": "Hubo un reintento por citas no válidas",
+            "title": "Retried",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "removed",
+          "downgraded",
+          "retried"
+        ],
+        "title": "AiValidationOut",
         "type": "object"
       },
       "ArtifactOut": {
@@ -1941,6 +2424,454 @@
         "title": "CatalogEntryOut",
         "type": "object"
       },
+      "ChatAiOut": {
+        "description": "Modo IA del chat en el proyecto (sin claves ni URL). ``reason`` si no está disponible: ``not_configured``,\n``not_classified`` o ``external_not_allowed``.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "destination": {
+            "anyOf": [
+              {
+                "enum": [
+                  "local",
+                  "external"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination"
+          },
+          "local_only_folders": {
+            "description": "Carpetas «sin IA externa» del proyecto",
+            "title": "Local Only Folders",
+            "type": "integer"
+          },
+          "max_passages": {
+            "description": "Pasajes que se envían como mucho por turno (aviso antes de enviar)",
+            "title": "Max Passages",
+            "type": "integer"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "not_configured",
+                  "not_classified",
+                  "external_not_allowed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "available",
+          "reason",
+          "model",
+          "destination",
+          "max_passages",
+          "local_only_folders"
+        ],
+        "title": "ChatAiOut",
+        "type": "object"
+      },
+      "ChatAnswerParamsOut": {
+        "additionalProperties": true,
+        "description": "Parámetros de un turno del chat con IA (fase 13): solo los ids; el texto es privado del autor del turno.",
+        "properties": {
+          "conversation_id": {
+            "minimum": 1.0,
+            "title": "Conversation Id",
+            "type": "integer"
+          },
+          "operation": {
+            "const": "chat_answer",
+            "default": "chat_answer",
+            "title": "Operation",
+            "type": "string"
+          },
+          "turn_id": {
+            "minimum": 1.0,
+            "title": "Turn Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "conversation_id",
+          "turn_id"
+        ],
+        "title": "ChatAnswerParamsOut",
+        "type": "object"
+      },
+      "ChatAnswerResult": {
+        "additionalProperties": true,
+        "description": "Resultado de un turno del chat con IA **sin texto** (ni pregunta, ni respuesta, ni citas): el run lo ven todos\nlos miembros del proyecto y la conversación es privada de su autor. Lo que se responde va al turno.",
+        "properties": {
+          "answer_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer Status"
+          },
+          "calls": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calls"
+          },
+          "completion_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completion Tokens"
+          },
+          "destination": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "info_requests": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Info Requests"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "passages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passages"
+          },
+          "phases_ms": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phases Ms"
+          },
+          "prompt_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Tokens"
+          },
+          "served_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Served Model"
+          },
+          "tokens_estimated": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens Estimated"
+          },
+          "turn_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn Status"
+          }
+        },
+        "title": "ChatAnswerResult",
+        "type": "object"
+      },
+      "ChatAnswerRunOut": {
+        "properties": {
+          "ai_usage": {
+            "description": "Consumo de IA por tarea (solo en el detalle de una ejecución; 2.1)",
+            "items": {
+              "$ref": "#/components/schemas/AiUsageRowOut"
+            },
+            "title": "Ai Usage",
+            "type": "array"
+          },
+          "artifacts": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactOut"
+            },
+            "title": "Artifacts",
+            "type": "array"
+          },
+          "can_cancel": {
+            "title": "Can Cancel",
+            "type": "boolean"
+          },
+          "cancel_requested": {
+            "title": "Cancel Requested",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Username"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_write": {
+            "title": "Is Write",
+            "type": "boolean"
+          },
+          "operation": {
+            "const": "chat_answer",
+            "title": "Operation",
+            "type": "string"
+          },
+          "params": {
+            "$ref": "#/components/schemas/ChatAnswerParamsOut"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunProgress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "project_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Name"
+          },
+          "queue": {
+            "enum": [
+              "cpu",
+              "gpu",
+              "chat"
+            ],
+            "title": "Queue",
+            "type": "string"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatAnswerResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "workspace_purged": {
+            "title": "Workspace Purged",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "project_name",
+          "operation",
+          "queue",
+          "status",
+          "is_write",
+          "params",
+          "progress",
+          "result",
+          "error_code",
+          "error_message",
+          "cancel_requested",
+          "created_by_username",
+          "created_at",
+          "started_at",
+          "finished_at",
+          "workspace_purged",
+          "artifacts",
+          "can_cancel"
+        ],
+        "title": "ChatAnswerRunOut",
+        "type": "object"
+      },
       "ChatScopeIn": {
         "additionalProperties": false,
         "description": "Ámbito del turno (§5). Por defecto, el contexto organizado y solo versiones vigentes. ``domains`` admite ``\"\"``\npara «sin clasificar».",
@@ -2005,8 +2936,11 @@
         "type": "object"
       },
       "ChatScopeOptions": {
-        "description": "Opciones del ámbito y estado del índice de pasajes.",
+        "description": "Opciones del ámbito, estado del índice de pasajes y modo IA.",
         "properties": {
+          "ai": {
+            "$ref": "#/components/schemas/ChatAiOut"
+          },
           "axes": {
             "items": {
               "$ref": "#/components/schemas/ScopeAxisOut"
@@ -2073,7 +3007,8 @@
           "axes",
           "index_status",
           "indexed_at",
-          "updating"
+          "updating",
+          "ai"
         ],
         "title": "ChatScopeOptions",
         "type": "object"
@@ -2248,7 +3183,8 @@
           "queue": {
             "enum": [
               "cpu",
-              "gpu"
+              "gpu",
+              "chat"
             ],
             "title": "Queue",
             "type": "string"
@@ -2944,7 +3880,8 @@
           "queue": {
             "enum": [
               "cpu",
-              "gpu"
+              "gpu",
+              "chat"
             ],
             "title": "Queue",
             "type": "string"
@@ -3350,7 +4287,8 @@
           "queue": {
             "enum": [
               "cpu",
-              "gpu"
+              "gpu",
+              "chat"
             ],
             "title": "Queue",
             "type": "string"
@@ -4223,7 +5161,8 @@
           "queue": {
             "enum": [
               "cpu",
-              "gpu"
+              "gpu",
+              "chat"
             ],
             "title": "Queue",
             "type": "string"
@@ -4490,7 +5429,8 @@
           "queue": {
             "enum": [
               "cpu",
-              "gpu"
+              "gpu",
+              "chat"
             ],
             "title": "Queue",
             "type": "string"
@@ -5213,7 +6153,8 @@
           "queue": {
             "enum": [
               "cpu",
-              "gpu"
+              "gpu",
+              "chat"
             ],
             "title": "Queue",
             "type": "string"
@@ -6026,7 +6967,8 @@
           "queue": {
             "enum": [
               "cpu",
-              "gpu"
+              "gpu",
+              "chat"
             ],
             "title": "Queue",
             "type": "string"
@@ -6559,7 +7501,8 @@
           "queue": {
             "enum": [
               "cpu",
-              "gpu"
+              "gpu",
+              "chat"
             ],
             "title": "Queue",
             "type": "string"
@@ -7712,7 +8655,8 @@
           "queue": {
             "enum": [
               "cpu",
-              "gpu"
+              "gpu",
+              "chat"
             ],
             "title": "Queue",
             "type": "string"
@@ -8071,7 +9015,8 @@
           "queue": {
             "enum": [
               "cpu",
-              "gpu"
+              "gpu",
+              "chat"
             ],
             "title": "Queue",
             "type": "string"
@@ -8347,7 +9292,8 @@
           "queue": {
             "enum": [
               "cpu",
-              "gpu"
+              "gpu",
+              "chat"
             ],
             "title": "Queue",
             "type": "string"
@@ -8618,7 +9564,8 @@
           "queue": {
             "enum": [
               "cpu",
-              "gpu"
+              "gpu",
+              "chat"
             ],
             "title": "Queue",
             "type": "string"
@@ -9230,7 +10177,8 @@
           "queue": {
             "enum": [
               "cpu",
-              "gpu"
+              "gpu",
+              "chat"
             ],
             "title": "Queue",
             "type": "string"
@@ -10760,7 +11708,8 @@
           "queue": {
             "enum": [
               "cpu",
-              "gpu"
+              "gpu",
+              "chat"
             ],
             "title": "Queue",
             "type": "string"
@@ -11065,6 +12014,43 @@
           }
         },
         "title": "ProjectAiSettingsIn",
+        "type": "object"
+      },
+      "ProjectChatAiIn": {
+        "additionalProperties": false,
+        "description": "Destino de la IA del chat (ADR-020). Ausente = no se toca. ``ai_external_allowed`` solo un admin de instancia;\n``ai_local_only_folders`` solo el owner (se sustituye la lista entera).",
+        "properties": {
+          "ai_external_allowed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Admitir modelos externos en el chat con IA (solo admin de instancia)",
+            "title": "Ai External Allowed"
+          },
+          "ai_local_only_folders": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 4096,
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Carpetas cuyos pasajes nunca se envían a un modelo externo: una carpeta de origen o una ruta dentro de ellas, relativas a la ubicación de origen (solo owner)",
+            "title": "Ai Local Only Folders"
+          }
+        },
+        "title": "ProjectChatAiIn",
         "type": "object"
       },
       "ProjectCreate": {
@@ -11435,7 +12421,8 @@
           "queue": {
             "enum": [
               "cpu",
-              "gpu"
+              "gpu",
+              "chat"
             ],
             "title": "Queue",
             "type": "string"
@@ -11947,7 +12934,8 @@
           "queue": {
             "enum": [
               "cpu",
-              "gpu"
+              "gpu",
+              "chat"
             ],
             "title": "Queue",
             "type": "string"
@@ -12022,6 +13010,20 @@
             "default": false,
             "title": "Active Run",
             "type": "boolean"
+          },
+          "ai_external_allowed": {
+            "default": false,
+            "description": "El chat con IA admite modelos clasificados «external» (ADR-020; lo cambia un admin de instancia)",
+            "title": "Ai External Allowed",
+            "type": "boolean"
+          },
+          "ai_local_only_folders": {
+            "description": "Carpetas «sin IA externa» (relativas a la ubicación de origen; las marca el owner)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Ai Local Only Folders",
+            "type": "array"
           },
           "ai_redact_credentials": {
             "default": true,
@@ -13136,7 +14138,8 @@
               "taxonomy_agent",
               "taxonomy_check",
               "context_review_agent",
-              "context_audit"
+              "context_audit",
+              "chat_answer"
             ],
             "title": "Operation",
             "type": "string"
@@ -13167,6 +14170,7 @@
         "description": "Ejecución con su estado, progreso, resultado y artefactos; ``params`` y ``result`` según ``operation`` (3.0).",
         "discriminator": {
           "mapping": {
+            "chat_answer": "#/components/schemas/ChatAnswerRunOut",
             "context_audit": "#/components/schemas/ContextAuditRunOut",
             "context_build": "#/components/schemas/ContextBuildRunOut",
             "context_delete": "#/components/schemas/ContextDeleteRunOut",
@@ -13254,6 +14258,9 @@
           },
           {
             "$ref": "#/components/schemas/ContextAuditRunOut"
+          },
+          {
+            "$ref": "#/components/schemas/ChatAnswerRunOut"
           }
         ],
         "title": "RunOut"
@@ -14179,7 +15186,8 @@
           "queue": {
             "enum": [
               "cpu",
-              "gpu"
+              "gpu",
+              "chat"
             ],
             "title": "Queue",
             "type": "string"
@@ -14694,7 +15702,8 @@
           "queue": {
             "enum": [
               "cpu",
-              "gpu"
+              "gpu",
+              "chat"
             ],
             "title": "Queue",
             "type": "string"
@@ -15160,7 +16169,8 @@
               "table",
               "generated",
               "index",
-              "repeated"
+              "repeated",
+              "aggregate"
             ],
             "title": "Kind",
             "type": "string"
@@ -15198,6 +16208,18 @@
             "description": "Fragmento; las coincidencias van entre U+0002 y U+0003 (texto, nunca HTML)",
             "title": "Snippet",
             "type": "string"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Id de la fuente en un turno con IA (S3; A1/B2 al comparar); null sin IA",
+            "title": "Source Id"
           },
           "state": {
             "enum": [
@@ -15778,7 +16800,8 @@
           "queue": {
             "enum": [
               "cpu",
-              "gpu"
+              "gpu",
+              "chat"
             ],
             "title": "Queue",
             "type": "string"
@@ -16121,7 +17144,8 @@
           "queue": {
             "enum": [
               "cpu",
-              "gpu"
+              "gpu",
+              "chat"
             ],
             "title": "Queue",
             "type": "string"
@@ -16479,7 +17503,8 @@
           "queue": {
             "enum": [
               "cpu",
-              "gpu"
+              "gpu",
+              "chat"
             ],
             "title": "Queue",
             "type": "string"
@@ -17007,7 +18032,7 @@
       },
       "TurnCreate": {
         "additionalProperties": false,
-        "description": "Turno sin IA. ``search``: ``text`` y ``search_mode``; ``count``: ``group_by``; ``list``: ``list_filter`` y\n``list_value``. ``client_turn_id`` hace el envío idempotente (el mismo id devuelve el turno ya guardado).",
+        "description": "Turno. Sin IA (respuesta inmediata, 201): ``search`` (``text`` ≤ 200 y ``search_mode``), ``count``\n(``group_by``) y ``list`` (``list_filter`` y ``list_value``). Con IA (fase 13, 202: se encola): ``answer``\n(``text``: la pregunta, ≤ 2000), ``summarize`` (``output``: el Markdown del documento; ``text`` opcional con\nindicaciones) y ``compare`` (``outputs``: versión A y versión B). ``client_turn_id`` hace el envío idempotente (el\nmismo id devuelve el turno ya guardado).",
         "properties": {
           "client_turn_id": {
             "maxLength": 64,
@@ -17061,10 +18086,46 @@
             "enum": [
               "search",
               "count",
-              "list"
+              "list",
+              "answer",
+              "summarize",
+              "compare"
             ],
             "title": "Operation",
             "type": "string"
+          },
+          "output": {
+            "anyOf": [
+              {
+                "maxLength": 4096,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "summarize: Markdown relativo a Conversión/",
+            "title": "Output"
+          },
+          "outputs": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 4096,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "compare: [versión A, versión B] (relativos a Conversión/)",
+            "title": "Outputs"
           },
           "scope": {
             "$ref": "#/components/schemas/ChatScopeIn"
@@ -17083,7 +18144,7 @@
           "text": {
             "anyOf": [
               {
-                "maxLength": 200,
+                "maxLength": 2000,
                 "type": "string"
               },
               {
@@ -17101,8 +18162,19 @@
         "type": "object"
       },
       "TurnOut": {
-        "description": "Turno revalidado. ``state=restricted``: depende de documentos que ya no se pueden ver (sin resultado ni\nfuentes). ``result`` depende de la operación (ver la guía); en todas lleva ``coverage`` y ``reasons``.",
+        "description": "Turno revalidado. ``state``: ``completed``/``partial``/``error`` finales; ``queued``/``running`` (con IA, sigue\nal run ``run_id``: progreso por ``GET /runs/{id}/events``, detener con ``POST /runs/{id}/cancel``); ``cancelled``;\n``interrupted`` (el worker se cortó: no es una respuesta final); ``restricted`` (depende de documentos que ya no se\npueden ver: sin resultado ni fuentes). ``result`` depende de la operación (ver la guía); en los turnos con IA,\n``ai`` lo da tipado.",
         "properties": {
+          "ai": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiTurnOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Resultado tipado de un turno con IA (null sin IA)"
+          },
           "client_turn_id": {
             "title": "Client Turn Id",
             "type": "string"
@@ -17127,11 +18199,23 @@
             "title": "Id",
             "type": "integer"
           },
+          "mode": {
+            "default": "search",
+            "enum": [
+              "search",
+              "ai"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
           "operation": {
             "enum": [
               "search",
               "count",
-              "list"
+              "list",
+              "answer",
+              "summarize",
+              "compare"
             ],
             "title": "Operation",
             "type": "string"
@@ -17153,6 +18237,17 @@
             ],
             "title": "Result"
           },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
           "scope_changed": {
             "description": "El ámbito cambió respecto al turno anterior",
             "title": "Scope Changed",
@@ -17171,9 +18266,14 @@
           },
           "state": {
             "enum": [
+              "queued",
+              "running",
               "completed",
-              "restricted",
-              "error"
+              "partial",
+              "error",
+              "cancelled",
+              "interrupted",
+              "restricted"
             ],
             "title": "State",
             "type": "string"
@@ -17895,7 +18995,7 @@
   },
   "info": {
     "title": "doc_organize_web",
-    "version": "3.9.0"
+    "version": "3.10.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -19908,6 +21008,67 @@
           }
         },
         "summary": "Ajustes de IA del proyecto",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/chat-ai": {
+      "put": {
+        "description": "Si el proyecto admite modelos externos en el chat con IA (solo un admin de instancia) y sus carpetas «sin IA\nexterna» (solo el owner). Auditado con el valor anterior y el nuevo (ADR-020).",
+        "operationId": "put_chat_ai_api_v1_projects__project_id__chat_ai_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectChatAiIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "Ruta con sintaxis no válida («Ruta no válida»)"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Rol insuficiente en el proyecto o token CSRF no válido"
+          },
+          "404": {
+            "description": "Proyecto no encontrado (o sin acceso)"
+          },
+          "422": {
+            "description": "Carpeta fuera del proyecto, enlace o demasiadas (invalid_exclusion)"
+          },
+          "503": {
+            "description": "La ubicación de origen no responde"
+          }
+        },
+        "summary": "Destino de la IA del chat",
         "tags": [
           "projects"
         ]
@@ -22350,7 +23511,7 @@
         ]
       },
       "post": {
-        "description": "Ejecuta el turno en la misma petición y lo guarda. Repetir el mismo ``client_turn_id`` devuelve el guardado.",
+        "description": "Sin IA, ejecuta el turno en la misma petición y lo guarda (201). Con IA (``answer``, ``summarize``,\n``compare``), lo encola y responde 202 con el turno ``queued`` y su ``run_id``. Repetir el mismo ``client_turn_id``\ndevuelve el guardado.",
         "operationId": "create_turn_api_v1_projects__project_id__conversations__conversation_id__turns_post",
         "parameters": [
           {
@@ -22393,23 +23554,36 @@
             },
             "description": "Successful Response"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TurnOut"
+                }
+              }
+            },
+            "description": "Turno con IA encolado (queued) con su run_id"
+          },
           "401": {
             "description": "No autenticado"
           },
           "403": {
-            "description": "Chat desactivado por un administrador (chat_disabled)"
+            "description": "Chat desactivado (chat_disabled) o modo IA no disponible (chat_ai_disabled, con reason: not_configured, not_classified, external_not_allowed o local_only_folder)"
           },
           "404": {
-            "description": "Proyecto o conversación no encontrados (o sin acceso: las conversaciones son privadas)"
+            "description": "Proyecto, conversación o documento a resumir o comparar no encontrados (conversation_not_found, chat_document_not_found)"
           },
           "409": {
-            "description": "No hay índice de búsqueda publicado (chat_index_unavailable)"
+            "description": "No hay índice de búsqueda publicado (chat_index_unavailable), ya hay un turno con IA en curso en la conversación (chat_turn_active) o el client_turn_id ya es de un turno del otro modo (chat_turn_conflict)"
           },
           "422": {
             "description": "Ámbito sin documentos (chat_scope_empty), búsqueda demasiado amplia (search_too_broad), carpeta ajena (folder_not_saved) o datos no válidos"
+          },
+          "429": {
+            "description": "Demasiados turnos con IA en curso del usuario (chat_ai_busy)"
           }
         },
-        "summary": "Buscar, contar o listar sin IA",
+        "summary": "Buscar, contar o listar sin IA, o preguntar, resumir o comparar con IA",
         "tags": [
           "chat"
         ]
@@ -24549,7 +25723,8 @@
                     "taxonomy_agent",
                     "taxonomy_check",
                     "context_review_agent",
-                    "context_audit"
+                    "context_audit",
+                    "chat_answer"
                   ],
                   "type": "string"
                 },

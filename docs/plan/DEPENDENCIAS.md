@@ -1,19 +1,19 @@
 # Librerías y dependencias
 
-Política (≈ util_bbdd_web): `uv.lock` con `exclude-newer` (≥ 2 semanas, excepciones justificadas en
-`pyproject.toml`), npm con versiones exactas e instalación `--before=<fecha>`, imágenes base con versión exacta.
-La regla de ≥ 2 semanas estuvo suspendida del 2026-11-01 a la Fase 10, que la reactiva (2026-11-05):
-`exclude-newer = "2 weeks"`, `npm run safe` (`--before`) y `cooldown` de 14 días en Dependabot. Grupo nuevo `av`
+Política: `uv.lock` y `package-lock.json` con versiones exactas y hash, imágenes base con versión exacta. **Sin plazo
+mínimo desde la publicación** desde el 2026-12-05 (ADR-001 §6): se retiran `exclude-newer`, sus exenciones, `npm run
+safe` (`--before`) y el `cooldown` de Dependabot. La regla de ≥ 2 semanas estuvo suspendida del 2026-11-01 a la Fase 10
+y vigente del 2026-11-05 al 2026-12-05; lo de abajo sobre exenciones y excepciones es histórico. Grupo `av`
 (`doc_organize[av]`: Whisper y sus dependencias), solo en la imagen con `WITH_AV=true`.
 Las versiones concretas se fijan en la Fase 0 a partir de las de util_bbdd_web 1.10.1 para no divergir.
 
-**Exenciones permanentes (desde 2026-11-14, decisión del mantenedor)**: `zensical`, `zensical-ui` y `soupsieve`
+**Exenciones permanentes (2026-11-14 a 2026-12-05, histórico)**: `zensical`, `zensical-ui` y `soupsieve`
 están exentos de la regla de 2 semanas (`exclude-newer-package = { … = false }`): reciben cualquier versión nueva sin
 espera, y el resto de dependencias sigue con la regla. Sustituyen a las excepciones con fecha tope de abajo, que
 había que retirar el 2026-11-19 y el 2026-11-24. Riesgo aceptado: una versión comprometida recién publicada de esos
 tres paquetes entraría en el siguiente `uv lock`; el lock sigue con hash y cada subida pasa por PR y CI.
 
-**Exenciones permanentes de Docling (desde 2026-12-05, decisión del mantenedor)**: `docling`, `docling-core`,
+**Exenciones de Docling (2026-12-05, histórico: la regla se retiró ese mismo día)**: `docling`, `docling-core`,
 `docling-slim` y `docling-parse` también están exentos. doc_organize fija su cota mínima de Docling por motivos de
 corrección: 2.17.0 exige `docling>=2.156` y `docling-core>=2.109`, porque con la cota anterior pip podía mezclar
 docling 2.146 o anterior con docling-core 2.106 o posterior, y esa mezcla pega palabras con formato en DOCX y HTML.

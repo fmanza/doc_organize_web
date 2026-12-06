@@ -182,3 +182,83 @@ def test_3001_drops_the_legacy_columns_and_logs_the_projects_with_collisions(
     with get_engine().connect() as conn:
         assert conn.exec_driver_sql("SELECT collision FROM context_documents WHERE project_id = 7").scalar() == 0
         assert conn.exec_driver_sql("SELECT sum(collisions_count) FROM project_contexts").scalar() == 0
+
+
+def test_3004_downgrade_with_ai_turns_and_chat_runs(settings: Settings) -> None:
+    """La bajada de ``3004`` con datos: un turno con IA con su run (eventos, artefacto, uso de IA) y sus fuentes, y un
+    turno sin IA que se conserva. No quedan filas huérfanas ni referencias a runs borrados."""
+    from sqlalchemy import text
+    from sqlalchemy.orm import Session
+
+    from app.db import models
+
+    config = _config()
+    command.upgrade(config, "head")
+    with Session(get_engine()) as db:
+        role_id = db.execute(text("SELECT id FROM roles LIMIT 1")).scalar_one()
+        user = models.User(username="ana", display_name="Ana", password_hash="x", role_id=role_id)
+        project = models.Project(
+            tenant_id=1, name="Proyecto", source_subpaths=[], destination_subpath="", status="deleted"
+        )
+        db.add_all([user, project])
+        db.flush()
+        run = models.Run(id="r-chat", project_id=project.id, operation="chat_answer", queue="chat", params={})
+        kept_run = models.Run(id="r-cpu", project_id=project.id, operation="noop", queue="cpu", params={})
+        db.add_all([run, kept_run])
+        db.flush()
+        conversation = models.Conversation(project_id=project.id, owner_id=user.id, title="Conversación")
+        db.add(conversation)
+        db.flush()
+        ai_turn = models.ChatTurn(
+            conversation_id=conversation.id,
+            seq=2,
+            client_turn_id="turno-ia-1",
+            mode="ai",
+            operation="answer",
+            request={},
+            result={},
+            status="completed",
+            run_id=run.id,
+        )
+        search_turn = models.ChatTurn(
+            conversation_id=conversation.id,
+            seq=1,
+            client_turn_id="turno-0001",
+            operation="search",
+            request={},
+            result={},
+        )
+        db.add_all([ai_turn, search_turn])
+        db.flush()
+        db.add_all(
+            [
+                models.RunEvent(run_id=run.id, seq=1, type="status", data={"status": "queued"}),
+                models.Artifact(run_id=run.id, name="run.log", kind="log", rel_path="logs/run.log", content_type="x"),
+                models.AiUsageRecord(run_id=run.id, operation="chat_answer", task="answer"),
+                models.ChatTurnSource(
+                    turn_id=ai_turn.id,
+                    ordinal=1,
+                    source_id="S1",
+                    output="a.md",
+                    title="A",
+                    passage_id="p1",
+                    section="",
+                    kind="text",
+                    quote="q",
+                    snippet="q",
+                    content_hash="h",
+                ),
+            ]
+        )
+        db.commit()
+
+    command.downgrade(config, "3003")
+
+    with get_engine().connect() as conn:
+        assert conn.exec_driver_sql("SELECT id FROM runs").scalars().all() == ["r-cpu"]
+        assert conn.exec_driver_sql("SELECT client_turn_id FROM chat_turns").scalars().all() == ["turno-0001"]
+        for table in ("run_events", "artifacts", "chat_turn_sources"):
+            assert conn.exec_driver_sql(f"SELECT count(*) FROM {table}").scalar() == 0, table  # noqa: S608 - tablas fijas
+        assert conn.exec_driver_sql("SELECT run_id FROM ai_usage").scalars().all() == [None]
+        assert conn.exec_driver_sql("PRAGMA foreign_key_check").all() == []
+    command.upgrade(config, "head")

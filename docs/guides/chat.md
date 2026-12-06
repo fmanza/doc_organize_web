@@ -1,9 +1,10 @@
 # Chat
 
 El **Chat** de cada proyecto sirve para buscar en el contenido de los documentos convertidos, contar documentos y
-listarlos, guardando cada consulta en una conversación. Desde la 3.9.0 funciona en modo **«Buscar sin IA»**: ninguna
-consulta invoca un modelo, ni para interpretar la pregunta ni para ordenar ni resumir los resultados. Los documentos sí
-pueden contener texto que se obtuvo antes, al convertirlos, con OCR o con descripciones automáticas de imágenes.
+listarlos, guardando cada consulta en una conversación. Las consultas **sin IA** (buscar, contar, listar) no invocan
+ningún modelo. Desde la 3.10.0 también se puede **responder con IA**: un modelo redacta la respuesta a partir de
+pasajes del proyecto, con cada afirmación citada (ver [Responder con IA](#responder-con-ia)). Los documentos pueden
+contener texto que se obtuvo antes, al convertirlos, con OCR o con descripciones automáticas de imágenes.
 
 Lo abre cualquier miembro del proyecto desde **Chat**, en el menú del proyecto. Un administrador puede desactivarlo
 para toda la instancia (ver [Ajustes](#ajustes)).
@@ -96,6 +97,48 @@ Las consultas guardadas se revisan cada vez que abres la conversación, con los 
 - un recuento o listado se restringe entero si cambiaron las exclusiones del proyecto;
 - en ambos casos, vuelve a lanzar la consulta.
 
+## Responder con IA
+
+En el editor de la consulta, **Responder con IA** ofrece tres operaciones:
+
+- **Preguntar**: el chat busca los pasajes más relevantes del ámbito, se los envía al modelo y este responde citando
+  cada afirmación.
+- **Resumir un documento**: recorre el documento por secciones; si el presupuesto no alcanza, el resumen dice qué parte
+  cubre.
+- **Comparar dos versiones**: calcula las diferencias de texto y pide al modelo que las interprete, atribuyendo cada
+  afirmación a su versión.
+
+Antes de enviar, el chat dice cuántos pasajes como mucho saldrán, a qué modelo y si es **local** (servido en la propia
+red) o **externo**. La respuesta tarda unos segundos: el turno muestra si está buscando, generando o validando, y
+**Detener** lo cancela (lo ya enviado al proveedor puede facturarse igualmente).
+
+### Cómo leer la respuesta
+
+- Cada afirmación lleva sus referencias (`S1`, `S2`…); al pulsarlas se abre el documento en la cita.
+- Las **inferencias** del modelo se marcan como tales, y lo que solo se apoya en una descripción automática de imagen
+  lleva «según una descripción automática».
+- El servidor comprueba que cada cita existe en un pasaje enviado en ese turno. Una afirmación sin cita válida se
+  retira y la respuesta queda **parcial**, con el aviso. Esta comprobación asegura que las referencias son reales, no
+  que la afirmación sea cierta: revisa las fuentes.
+- Si no hay pasajes relevantes, la respuesta queda «Sin evidencia en este ámbito» y no se llama al modelo. Si la
+  pregunta es ambigua, el modelo puede pedir una aclaración.
+- Una respuesta no es **completa** si el ámbito tiene documentos sin indexar o truncados, si la búsqueda se está
+  actualizando o si se quitaron pasajes de carpetas «sin IA externa».
+- Cada respuesta muestra el modelo, su destino y el consumo (medido o estimado). **Copiar**, **Exportar Markdown** y
+  **Exportar JSON** incluyen la marca «Generado con IA».
+
+### Cuándo está disponible
+
+El modo IA aparece deshabilitado, con el motivo, hasta que:
+
+1. un administrador configura la tarea **Responder (chat)** en **Administración › IA › Configuración** y elige su
+   **Destino del modelo** (Local o Externo);
+2. si el destino es externo, un administrador activa **Admite modelos externos** en la tarjeta **Chat con IA** de la
+   página del proyecto.
+
+En esa misma tarjeta, el propietario del proyecto puede marcar **Carpetas sin IA externa**: sus pasajes solo se envían
+a modelos locales. La decisión se describe en el [ADR-020](../adr/ADR-020-destino-de-la-ia.md).
+
 ## La búsqueda del proyecto
 
 El chat y [Buscar en el contenido](documentos.md#buscar-en-el-contenido) usan la misma búsqueda, que se pone al día al
@@ -110,5 +153,10 @@ En **Administración › Ajustes**, sección **Chat documental**:
 |---|---|---|
 | Chat documental | Activado | Desactivado, el chat responde «Chat desactivado» en todos los proyectos |
 | Retención de conversaciones (días) | 0 | Las conversaciones sin actividad durante ese plazo se borran una vez al día; 0 = no se borran |
+| Pasajes por respuesta con IA | 12 | Pasajes que como mucho se envían al modelo en un turno |
+| Tokens de contexto por respuesta | 12 000 | Tope del contexto enviado; si el modelo admite menos, manda su ventana |
+| Llamadas por turno | 6 | Incluye el reintento de validación y las llamadas de un resumen |
+| Tiempo por turno (s) | 180 | Pasado ese tiempo, el turno se detiene |
+| Respuestas con IA a la vez por usuario | 2 | Además, solo una en curso por conversación |
 
 Vaciar el histórico de un proyecto o borrarlo borra también sus conversaciones.

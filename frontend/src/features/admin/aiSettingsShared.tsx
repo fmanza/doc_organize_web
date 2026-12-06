@@ -3,7 +3,7 @@ import type { TFunction } from 'i18next';
 import { ApiError } from '../../api/client';
 import { problemTitle } from '../../components/problem';
 import { type Toast } from '../../components/useToasts';
-import { type AiTask, type AiTestResult } from './useAi';
+import { type AiField, type AiTask, type AiTestResult } from './useAi';
 
 export type Translate = TFunction;
 
@@ -11,6 +11,11 @@ export type PushToast = (toast: Omit<Toast, 'id'>) => number;
 
 /** Tareas que solo se usan con un modelo propio (2.2): sin él, su funcionalidad queda desactivada. */
 export const OWN_MODEL_TASKS: ReadonlySet<AiTask> = new Set<AiTask>(['dedup']);
+
+/** Campo `destination_<tarea>` (ADR-020): `local`, `external` o vacío (sin clasificar). */
+export function isDestinationField(field: Pick<AiField, 'name' | 'secret'>): boolean {
+  return !field.secret && field.name.startsWith('destination_');
+}
 
 export function aliasFor(task: AiTask): string {
   return `doc-organize-${task.replace('_', '-')}`;

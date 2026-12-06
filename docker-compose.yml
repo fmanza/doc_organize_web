@@ -2,8 +2,9 @@
 #   python scripts/generate_secrets.py   # una vez: crea secrets/*.txt (git-ignored)
 #   docker compose up -d --build
 #   http://127.0.0.1:8080
-# `web` sirve la API y la SPA; `worker` ejecuta las operaciones en cola (ADR-002). Las ubicaciones (carpetas locales o
-# montajes SMB/NFS del host) se montan bajo /mnt **en los dos servicios**, con las mismas rutas
+# `web` sirve la API y la SPA; `worker` ejecuta las operaciones en cola (ADR-002) y `worker-chat` los turnos del chat
+# con IA (cola chat, ADR-020). Las ubicaciones (carpetas locales o
+# montajes SMB/NFS del host) se montan bajo /mnt **en todos los servicios**, con las mismas rutas
 # (docs/guides/despliegue.md).
 # Modelos de Docling (ADR-011), una vez y al actualizar:  docker compose --profile setup run --rm models-init
 # Worker con GPU (cola gpu, driver NVIDIA >= 580):       docker compose --profile setup-gpu run --rm models-init-gpu
@@ -71,6 +72,23 @@ services:
     healthcheck:
       disable: true
     # Espera a que `web` aplique las migraciones (los dos ejecutan `alembic upgrade head` al arrancar).
+    depends_on:
+      web:
+        condition: service_healthy
+
+  # Turnos del chat con IA (fase 13, ADR-020): cola `chat`, sin Docling; solo lee el índice de pasajes y llama al
+  # proxy LiteLLM. Separado de `worker` para que una conversión larga no bloquee las respuestas.
+  worker-chat:
+    <<: *app
+    command: ["python", "-m", "app.jobs.worker"]
+    environment:
+      <<: *worker-env
+      DOW_WORKER_QUEUES: chat
+      DOW_WORKER_CONCURRENCY: "2"
+    stop_grace_period: 30s
+    mem_limit: ${DOW_WORKER_CHAT_MEM_LIMIT:-1g}
+    healthcheck:
+      disable: true
     depends_on:
       web:
         condition: service_healthy

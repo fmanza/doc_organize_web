@@ -62,6 +62,7 @@ def _family_out(view: FamilyView) -> AiFamilyOut:
                 hint=f.hint,
                 undecryptable=f.undecryptable,
                 task=f.task,
+                stale=f.stale,
             )
             for f in view.fields
         ],

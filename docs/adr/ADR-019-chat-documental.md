@@ -281,6 +281,52 @@ Deuda que queda: `app/domain/search/index.py` (el `search.db` de la fase 11) sol
 (`--engine legacy`) y sus pruebas; se retira cuando deje de hacer falta comparar, y los `search.db` antiguos del volumen
 `data` se pueden borrar.
 
+### 8. Fase 13 (web 3.10.0): «Responder con IA», implementado y medido
+
+Decisiones del PLAN de la fase (`.ai/sessions/2026-12-05-chat-fase13/PLAN.md`), aprobadas el 2026-12-05: destino de la
+IA por tarea y proyecto (D1, [ADR-020](ADR-020-destino-de-la-ia.md)); presupuestos por turno (D2: 12 pasajes, 12 000
+tokens de contexto, 2 048 de salida, 6 llamadas y 180 s); cita literal guardada con el turno y revalidada (D3);
+umbrales fijados antes de medir (D4); y resumen y comparación en la fase (D5).
+
+**Cambios de alcance tras medir** (aprobados por el mantenedor el 2026-12-06):
+
+- **Prompt `answer_v2`**: con `answer_v1`, la regla «si las fuentes no responden, `no_evidence`» hacía que los modelos
+  locales probados (`qwen3.5:9b` y `qwen2.5` 7B) se abstuvieran aunque la fuente esperada estuviera en el contexto y
+  la vieran (0 respuestas de 46). `answer_v2` responde con lo que digan las fuentes, aunque sea en parte, y reserva
+  `no_evidence` para cuando ninguna trata lo preguntado.
+- **Esquema acotado**: el esquema enviado limita a 8 afirmaciones y 2 citas por afirmación. El modelo ignoraba el
+  límite escrito en el prompt y la salida se cortaba en el tope de 2 048 tokens, con el JSON incompleto.
+- **Modelo de la medición**: el previsto era un modelo de 27B, que no cabe en la GPU de 8 GB del equipo de medición
+  (casi todo en CPU, sin respuesta en 300 s). Se midió con `qwen3.5:9b`, contexto de 32 768 tokens y sin razonamiento
+  (`think: false`), clasificado como `local`.
+
+**Medición de cierre** (2026-12-06, `measure_chat_answers.py`, mismas 46 consultas del §5, 10 `held_out`, sin ajustar
+nada a las `held_out`; índice temporal local construido desde la carpeta de red):
+
+| Medida | `answer_v1` | `answer_v2` (todas · `dev` · `held_out`) | Umbral D4 |
+|---|---|---|---|
+| Citas inválidas publicadas | 0 | **0** · 0 · 0 | 0 |
+| Abstención en consultas sin respuesta | 1,0 (se abstiene siempre) | **0,75** · 1,0 · 0,0 (1 consulta) | ≥ 0,75 |
+| Fuentes esperadas citadas | 0,04 | **0,55** · 0,57 · 0,50 | ≥ 0,70 |
+| Afirmaciones retiradas o rebajadas | 0,09 | **0,25** · 0,27 · 0,19 | ≤ 0,20 |
+| Estados (todas) | 31 `no_evidence`, 9 error, 6 aclaración | 42 `partial`, 3 `no_evidence`, 1 error | — |
+| Latencia por turno (p50 · p95) | — | 55 s · 79 s | registrada |
+| Llamadas · reintentos de validación | 50 · 3 | 80 · 34 | — |
+
+Lecturas:
+
+1. **La garantía de la puerta 3 se cumple**: ninguna cita inválida llega a publicarse; lo que no supera la validación
+   se retira o se rebaja a inferencia.
+2. **Lo que no se alcanza es la calidad del modelo pequeño, no la recuperación**: la recuperación de la fase 12 da
+   recall@10 0,89 y el documento esperado llega al contexto, pero el modelo de 9B cita otros pasajes (0,55) y una de
+   cada cuatro afirmaciones no supera la validación literal.
+3. Todas las respuestas son `partial` y ninguna `complete` porque el corpus tiene avisos de cobertura (truncados y
+   cobertura desconocida): es la puerta 4, no un fallo.
+4. `held_out` se comporta como `dev`: el ajuste del prompt no está sobreajustado a las consultas de desarrollo.
+
+Pendiente (motivo del `GO_CONDICIONAL`): medir con un modelo mayor (≥ 24 GB de VRAM) frente a los mismos umbrales, y la
+revisión humana de una muestra de 10 respuestas prevista en D4.
+
 ## Alternativas descartadas
 
 - **Producto externo de chat o RAG** (servidor aparte con su propia autenticación): duplica permisos, tenants,

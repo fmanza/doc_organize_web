@@ -3,9 +3,10 @@
 Contrato: **no se parchea doc_organize desde la web**; cada hueco tiene un rodeo en
 `backend/app/integrations/doc_organize/` hasta que la librería lo resuelva (tareas `L-*` de `TAREAS_DOC_ORGANIZE.md`).
 
-**Estado (2026-12-05)**: `develop` consume **doc_organize 2.17.0**, la última release publicada (la web 3.9.0 salió con
-2.15.2). Quedan abiertos **G47 y G49** y los **G58, G60, G61 y G66 del chat documental** (fases 11 y 12, [ADR-019](../adr/ADR-019-chat-documental.md);
-G63–G65 se resolvieron en 2.16.0 y G53–G57, G59, G62 y G67–G69 en 2.17.0, formato de conversión 2); G50 se descartó tras medirlo. La 3.0 retira los últimos rodeos de huecos ya resueltos
+**Estado (2026-12-05)**: la web 3.10.0 consume **doc_organize 3.0.0**, la última release publicada (incluye la 2.17.0;
+la web 3.9.0 salió con 2.15.2; la 3.0.0 retira GitHub Copilot, que la web no usaba). Quedan abiertos **G47 y G49** y los
+**G58, G60, G61 y G66 del chat documental** ([ADR-019](../adr/ADR-019-chat-documental.md); G63–G65 se resolvieron en
+2.16.0, G53–G57, G59, G62 y G67–G69 en 2.17.0, formato de conversión 2, y G70 en 3.0.0); G50 se descartó tras medirlo. La 3.0 de la web retira los últimos rodeos de huecos ya resueltos
 (G23 y G30). El historial de versiones fijadas desde la 0.9.3 está en la columna «Resuelto en» de la tabla
 «Resueltos» y en el `CHANGELOG.md`.
 
@@ -31,6 +32,7 @@ antiguos. «Fase» es la del chat que lo necesita.
 
 | # | Resuelto en | Cómo | Rodeo retirado |
 |---|---|---|---|
+| G70 | doc_organize 3.0.0 (2026-12-05) | `await LlmClient.count_tokens(task, messages, *, tools=None, schema=None, schema_name=None, call_endpoint=False) -> TokenCount(total_tokens, model_used, tokenizer_type, count_source, ...)` sobre `POST /utils/token_counter` de LiteLLM, con los mensajes redactados como en `complete_json` y la clave de la tarea en la cabecera; no llama al modelo. Con un modelo de Ollama el proxy suele contar con el tokenizador de OpenAI como aproximación (`count_source = local_estimate`). La web cuenta cada petición de `answer` antes de llamar (no cabe en la ventana → `chat_model_incompatible` sin llamar) y compara `usage.prompt_tokens` con ese recuento (umbral 0,5) | La estimación por caracteres (3,5 por token) queda solo para repartir los pasajes y como respaldo si el proxy no tiene `/utils/token_counter` |
 | G69 | doc_organize 2.17.0 (2026-12-05), L-23 | `document_title` en el bloque `conversion` (primer título o encabezado del documento; `null` si no hay); `title` sigue siendo el nombre del fichero | `markdown_title` queda como respaldo detrás de `document_title` |
 | G68 | doc_organize 2.17.0 (2026-12-05), L-23, L-25 | `table_ordinal` en cada fragmento de tabla (posición en el Markdown) y `markdown_sha256` en el bloque `conversion` | Asociación por orden y contenido en el formato 2 (las tablas ya vienen en Markdown) |
 | G67 | doc_organize 2.17.0 (2026-12-05), L-23 | `count_pages(path)` público, con el cerrojo de PDFium dentro de la librería | `integrations/doc_organize/pages.py` ya no importa `docling.utils.locks` ni pypdfium2: delega en `count_pages` |

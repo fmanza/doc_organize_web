@@ -5,6 +5,27 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.10.0] - 2026-12-06
+
+Chat documental, fase 13: consulta con IA ([ADR-019](docs/adr/ADR-019-chat-documental.md) §8,
+[ADR-020](docs/adr/ADR-020-destino-de-la-ia.md), sesión `.ai/sessions/2026-12-05-chat-fase13/`). doc_organize 3.0.0.
+Migración `3004` de `config.db`. Servicio nuevo `worker-chat` (cola `chat`) en `docker-compose.yml`. Veredicto
+`GO_CONDICIONAL`: medido con un modelo local de 9B, dos de los cuatro umbrales de calidad no se alcanzan (§8 del
+ADR-019).
+
+### Added
+
+- **frontend**: modo **«Responder con IA»** en el chat: respuesta con afirmaciones citadas (`S1…`), avisos de
+  cobertura y de destino del modelo, progreso por fases, cancelación, fuentes y uso del turno. **Resumir** un
+  documento y **comparar** dos versiones. Tarjeta «Chat con IA» del proyecto.
+- **backend**: turnos con IA como jobs de la cola `chat` (`chat_answer`): recuperar pasajes, comprobar la ventana del
+  modelo, generar con salida estructurada, validar las citas (cita literal en una fuente suministrada) con un reintento
+  y componer el texto en el servidor. Ninguna cita inválida se publica. Presupuesto por peticiones HTTP reales y nueva
+  autorización antes de cada llamada.
+- **backend**: tarea `answer` en la configuración de IA con su destino (`local` o `external`, ADR-020), su huella y
+  `PUT /projects/{id}/chat-ai`; las carpetas «sin IA externa» no se envían a un modelo externo.
+- **backend**: `scripts/measure_chat_answers.py`, medición con cifras agregadas frente a los umbrales de la fase.
+
 ### Changed
 
 - **backend**: doc_organize 2.17.0 (formato de conversión 2, L-23…L-27; trae docling 2.156 y docling-core 2.109).
@@ -14,12 +35,27 @@ ROADMAP (`0.<fase+1>.0`).
   del inventario sin abrir el original. Los JSON anteriores siguen las reglas de la fase 12. Las reglas cambian
   (`BUILD_VERSION = 2`): el índice se rehace entero en el siguiente escaneo o con «Actualizar la búsqueda». El
   recuento de páginas de los PDF anteriores usa `doc_organize.count_pages` en vez del cerrojo interno de Docling, y
-  `pypdfium2` deja de ser dependencia directa. `docling`, `docling-core`, `docling-slim` y `docling-parse` pasan a
-  estar exentos de la regla de 2 semanas (decisión del mantenedor; DEPENDENCIAS.md y ADR-001 §6). Un test de integración compara los pasajes con `doc_organize.iter_passages`.
+  `pypdfium2` deja de ser dependencia directa. Un test de integración compara los pasajes con `doc_organize.iter_passages`.
+- **backend**: prompt `answer_v2` del chat con IA. Responde con lo que digan las fuentes aunque sea en parte y deja en
+  «gaps» lo que falte; con `answer_v1` los modelos locales pequeños se abstenían aunque la fuente esperada respondiera.
+  El esquema enviado limita la respuesta a 8 afirmaciones y 2 citas por afirmación, para que quepa en el tope de
+  salida.
+
 - **backend**: doc_organize 2.16.0. Trae la API que la fase 13 del chat documental (consulta con IA) necesita: la tarea
   `answer`, las respuestas fundamentadas con validación determinista de citas (`validate_citations`) y las
   capacidades del modelo (`LlmClient.model_info`). Resuelve G63–G65 (L-20…L-22). Sin cambios visibles todavía: la
   configuración y el uso de la tarea `answer` llegan con la fase 13.
+- **backend**: doc_organize 3.0.0 (docling 2.156.0). El chat con IA cuenta los tokens de cada petición con el proxy
+  (`LlmClient.count_tokens`, `/utils/token_counter`) antes de llamar al modelo: si no cabe en su ventana, el turno
+  termina como modelo incompatible sin gastar la llamada, y el truncado se detecta frente a ese recuento. Si el proxy
+  no sabe contar, sigue la estimación por caracteres. Resuelve G70. La 3.0.0 retira GitHub Copilot de la librería,
+  que la web no usaba.
+
+### Removed
+
+- **deps**: la regla de versiones publicadas hace al menos 2 semanas ([ADR-001](docs/adr/ADR-001-stack-y-proyecto-aparte.md)
+  §6, decisión del mantenedor): sin `exclude-newer` ni sus exenciones en `backend/pyproject.toml`, sin `npm run safe`
+  (`--before`) y sin `cooldown` en Dependabot. Siguen los lockfiles con hash, las versiones exactas y el CI en cada PR.
 
 ## [3.9.0] - 2026-12-05
 

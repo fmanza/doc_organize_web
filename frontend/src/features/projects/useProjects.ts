@@ -104,6 +104,24 @@ export function useUpdateProjectAi(id: number) {
   });
 }
 
+/**
+ * Destino de la IA del chat (ADR-020): «Admite modelos externos» (solo un admin de instancia) y «Carpetas sin IA
+ * externa» (solo el propietario). Ausente = no se toca.
+ */
+export function useSetProjectChatAi(id: number) {
+  const invalidate = useInvalidateProjects();
+  return useMutation({
+    mutationFn: async (body: components['schemas']['ProjectChatAiIn']) =>
+      unwrap(
+        await api.PUT('/api/v1/projects/{project_id}/chat-ai', {
+          params: { path: { project_id: id } },
+          body,
+        }),
+      ),
+    onSuccess: invalidate,
+  });
+}
+
 export type ProjectExclusions = components['schemas']['ProjectExclusionsOut'];
 export type ProjectExclusionsUpdate = components['schemas']['ProjectExclusionsUpdate'];
 

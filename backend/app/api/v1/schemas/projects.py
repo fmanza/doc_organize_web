@@ -35,6 +35,7 @@ Operation = Literal[
     "taxonomy_check",
     "context_review_agent",
     "context_audit",
+    "chat_answer",
 ]
 
 
@@ -82,6 +83,14 @@ class ProjectOut(BaseModel):
     context_versions_across_extensions: bool = False
     context_semantic: bool = False
     context_semantic_threshold: float = 0.75
+    ai_external_allowed: bool = Field(
+        default=False,
+        description="El chat con IA admite modelos clasificados «external» (ADR-020; lo cambia un admin de instancia)",
+    )
+    ai_local_only_folders: list[str] = Field(
+        default_factory=list,
+        description="Carpetas «sin IA externa» (relativas a la ubicación de origen; las marca el owner)",
+    )
     created_at: datetime
     updated_at: datetime
     last_run: RunBrief | None = None
@@ -120,6 +129,25 @@ class ProjectAiSettingsIn(BaseModel):
     )
     context_semantic_threshold: float | None = Field(
         default=None, ge=0, le=1, description="Similitud mínima para asignar un valor por semántica"
+    )
+
+
+class ProjectChatAiIn(BaseModel):
+    """Destino de la IA del chat (ADR-020). Ausente = no se toca. ``ai_external_allowed`` solo un admin de instancia;
+    ``ai_local_only_folders`` solo el owner (se sustituye la lista entera)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ai_external_allowed: bool | None = Field(
+        default=None, description="Admitir modelos externos en el chat con IA (solo admin de instancia)"
+    )
+    ai_local_only_folders: list[Annotated[str, Field(max_length=4096)]] | None = Field(
+        default=None,
+        max_length=50,
+        description=(
+            "Carpetas cuyos pasajes nunca se envían a un modelo externo: una carpeta de origen o una ruta dentro de "
+            "ellas, relativas a la ubicación de origen (solo owner)"
+        ),
     )
 
 

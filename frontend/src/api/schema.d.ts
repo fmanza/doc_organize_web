@@ -643,6 +643,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/chat-ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Destino de la IA del chat
+         * @description Si el proyecto admite modelos externos en el chat con IA (solo un admin de instancia) y sus carpetas «sin IA
+         *     externa» (solo el owner). Auditado con el valor anterior y el nuevo (ADR-020).
+         */
+        put: operations["put_chat_ai_api_v1_projects__project_id__chat_ai_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/chat/scope": {
         parameters: {
             query?: never;
@@ -1158,8 +1179,10 @@ export interface paths {
         get: operations["list_turns_api_v1_projects__project_id__conversations__conversation_id__turns_get"];
         put?: never;
         /**
-         * Buscar, contar o listar sin IA
-         * @description Ejecuta el turno en la misma petición y lo guarda. Repetir el mismo ``client_turn_id`` devuelve el guardado.
+         * Buscar, contar o listar sin IA, o preguntar, resumir o comparar con IA
+         * @description Sin IA, ejecuta el turno en la misma petición y lo guarda (201). Con IA (``answer``, ``summarize``,
+         *     ``compare``), lo encola y responde 202 con el turno ``queued`` y su ``run_id``. Repetir el mismo ``client_turn_id``
+         *     devuelve el guardado.
          */
         post: operations["create_turn_api_v1_projects__project_id__conversations__conversation_id__turns_post"];
         delete?: never;
@@ -1991,6 +2014,49 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AiCitationOut */
+        AiCitationOut: {
+            /** Quote */
+            quote: string | null;
+            /** Source Id */
+            source_id: string;
+        };
+        /**
+         * AiClaimOut
+         * @description Afirmación conservada tras validar las citas (nunca «verificada»: se comprobó que la cita está en la fuente).
+         */
+        AiClaimOut: {
+            /** Citations */
+            citations: components["schemas"]["AiCitationOut"][];
+            /**
+             * Generated
+             * @description Sale solo de descripciones automáticas de imagen («según una descripción…»)
+             */
+            generated: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "documented" | "inference";
+            /** Text */
+            text: string;
+            /**
+             * Version
+             * @description compare: de qué versión habla la afirmación
+             */
+            version: ("A" | "B" | "AB") | null;
+        };
+        /** AiDiffOut */
+        AiDiffOut: {
+            /** Added */
+            added: string[];
+            /** Changed */
+            changed: string[];
+            /** Removed */
+            removed: string[];
+            /** Unchanged */
+            unchanged: number;
+        };
         /** AiFamilyOut */
         AiFamilyOut: {
             /**
@@ -2040,10 +2106,16 @@ export interface components {
              */
             source: "db" | "env" | "none";
             /**
-             * Task
-             * @description Tarea del campo en la familia litellm (modelo, clave o presupuesto); null = de todas
+             * Stale
+             * @description destination_<tarea>: el destino se clasificó con otro modelo, otra URL u otra clave y ya no vale (la tarea queda sin clasificar hasta que un admin lo confirme otra vez)
+             * @default false
              */
-            task?: ("classify" | "enrich" | "taxonomy_design" | "agent" | "embed" | "dedup") | null;
+            stale: boolean;
+            /**
+             * Task
+             * @description Tarea del campo en la familia litellm (modelo, clave, presupuesto o destino local/external); null = de todas
+             */
+            task?: ("classify" | "enrich" | "taxonomy_design" | "agent" | "embed" | "dedup" | "answer") | null;
             /**
              * Undecryptable
              * @description Hay un valor guardado que no se descifra con las claves actuales
@@ -2065,6 +2137,13 @@ export interface components {
             remaining: number | null;
             /** Spend */
             spend: number | null;
+        };
+        /** AiPassagesOut */
+        AiPassagesOut: {
+            /** Sent */
+            sent: number;
+            /** Total */
+            total: number;
         };
         /**
          * AiPhaseResult
@@ -2101,6 +2180,13 @@ export interface components {
             stopped?: string | null;
         } & {
             [key: string]: unknown;
+        };
+        /** AiSectionsOut */
+        AiSectionsOut: {
+            /** Summarized */
+            summarized: number;
+            /** Total */
+            total: number;
         };
         /**
          * AiSettingsOut
@@ -2151,7 +2237,7 @@ export interface components {
              * @default classify
              * @enum {string}
              */
-            task: "classify" | "enrich" | "taxonomy_design" | "agent" | "embed" | "dedup";
+            task: "classify" | "enrich" | "taxonomy_design" | "agent" | "embed" | "dedup" | "answer";
         };
         /**
          * AiTestOut
@@ -2202,12 +2288,116 @@ export interface components {
              * Task
              * @description Tarea cuyo modelo se probó (familia litellm)
              */
-            task?: ("classify" | "enrich" | "taxonomy_design" | "agent" | "embed" | "dedup") | null;
+            task?: ("classify" | "enrich" | "taxonomy_design" | "agent" | "embed" | "dedup" | "answer") | null;
             /**
              * Tested At
              * Format: date-time
              */
             tested_at: string;
+        };
+        /**
+         * AiTurnOut
+         * @description Resultado de un turno con IA (``mode=ai``), generado con IA. ``status``: estado de la respuesta (``complete``
+         *     nunca con avisos de cobertura). ``error_code`` en los turnos ``error`` (``chat_model_incompatible``,
+         *     ``chat_turn_timeout``, ``ai_auth``, ``ai_connection``, ``ai_error``…). ``text``: compuesto en el servidor (texto
+         *     plano). ``warnings``: ``coverage:<motivo>``, ``local_only_removed``, ``context_budget``, ``claims_removed``,
+         *     ``validation_retry``, ``no_passages``, ``summary_budget``, ``no_differences``.
+         */
+        AiTurnOut: {
+            /**
+             * Ai Generated
+             * @default true
+             */
+            ai_generated: boolean;
+            /**
+             * Budget Dropped
+             * @description Pasajes que no cupieron en el contexto del modelo
+             * @default 0
+             */
+            budget_dropped: number;
+            /** Claims */
+            claims?: components["schemas"]["AiClaimOut"][];
+            /** Clarification */
+            clarification?: string | null;
+            /** Coverage */
+            coverage?: ("complete" | "partial") | null;
+            /** Destination */
+            destination?: ("local" | "external") | null;
+            /** @description compare: diferencias por secciones (por código) */
+            diff?: components["schemas"]["AiDiffOut"] | null;
+            /** Error Code */
+            error_code?: string | null;
+            /** Gaps */
+            gaps?: string[];
+            /**
+             * Groups
+             * @description summarize: partes en que se repartió el documento
+             */
+            groups?: number | null;
+            /**
+             * Local Only Removed
+             * @description Pasajes de carpetas «sin IA externa» que no se enviaron (destino externo)
+             * @default 0
+             */
+            local_only_removed: number;
+            /** Message */
+            message?: string | null;
+            /** Model */
+            model?: string | null;
+            /**
+             * Other Version Removed
+             * @description compare: afirmaciones retiradas por apoyarse solo en la otra versión
+             * @default 0
+             */
+            other_version_removed: number;
+            /** @description summarize: pasajes del documento enviados al modelo / total */
+            passages?: components["schemas"]["AiPassagesOut"] | null;
+            /** Phases Ms */
+            phases_ms?: {
+                [key: string]: number;
+            };
+            /** Prompt Version */
+            prompt_version?: string | null;
+            /** Reasons */
+            reasons?: string[];
+            /** @description summarize: secciones resumidas / total */
+            sections?: components["schemas"]["AiSectionsOut"] | null;
+            /** Served Model */
+            served_model?: string | null;
+            /**
+             * Sources Supplied
+             * @description Fuentes enviadas al modelo (solo se guardan las citadas)
+             * @default 0
+             */
+            sources_supplied: number;
+            /** Status */
+            status?: ("complete" | "partial" | "no_evidence" | "needs_clarification") | null;
+            /** Text */
+            text?: string | null;
+            usage?: components["schemas"]["AiTurnUsageOut"] | null;
+            validation?: components["schemas"]["AiValidationOut"] | null;
+            /** Warnings */
+            warnings?: string[];
+        };
+        /** AiTurnUsageOut */
+        AiTurnUsageOut: {
+            /** Calls */
+            calls: number;
+            /** Completion Tokens */
+            completion_tokens: number;
+            /**
+             * Info Requests
+             * @description Consultas de la ventana del modelo (/model/info), aparte de las llamadas
+             * @default 0
+             */
+            info_requests: number;
+            /**
+             * Measured
+             * @description false: el proxy no informó los tokens y van estimados
+             */
+            measured: boolean;
+            /** Prompt Tokens */
+            prompt_tokens: number;
         };
         /**
          * AiUsageDayOut
@@ -2427,6 +2617,24 @@ export interface components {
             runs: number;
             /** Tokens Estimated */
             tokens_estimated: boolean;
+        };
+        /** AiValidationOut */
+        AiValidationOut: {
+            /**
+             * Downgraded
+             * @description Afirmaciones que pasaron a inferencia
+             */
+            downgraded: number;
+            /**
+             * Removed
+             * @description Afirmaciones retiradas (sin cita válida o apoyadas solo en la otra versión)
+             */
+            removed: number;
+            /**
+             * Retried
+             * @description Hubo un reintento por citas no válidas
+             */
+            retried: boolean;
         };
         /**
          * ArtifactOut
@@ -2765,6 +2973,143 @@ export interface components {
             slug: string;
         };
         /**
+         * ChatAiOut
+         * @description Modo IA del chat en el proyecto (sin claves ni URL). ``reason`` si no está disponible: ``not_configured``,
+         *     ``not_classified`` o ``external_not_allowed``.
+         */
+        ChatAiOut: {
+            /** Available */
+            available: boolean;
+            /** Destination */
+            destination: ("local" | "external") | null;
+            /**
+             * Local Only Folders
+             * @description Carpetas «sin IA externa» del proyecto
+             */
+            local_only_folders: number;
+            /**
+             * Max Passages
+             * @description Pasajes que se envían como mucho por turno (aviso antes de enviar)
+             */
+            max_passages: number;
+            /** Model */
+            model: string | null;
+            /** Reason */
+            reason: ("not_configured" | "not_classified" | "external_not_allowed") | null;
+        };
+        /**
+         * ChatAnswerParamsOut
+         * @description Parámetros de un turno del chat con IA (fase 13): solo los ids; el texto es privado del autor del turno.
+         */
+        ChatAnswerParamsOut: {
+            /** Conversation Id */
+            conversation_id: number;
+            /**
+             * Operation
+             * @default chat_answer
+             * @constant
+             */
+            operation: "chat_answer";
+            /** Turn Id */
+            turn_id: number;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * ChatAnswerResult
+         * @description Resultado de un turno del chat con IA **sin texto** (ni pregunta, ni respuesta, ni citas): el run lo ven todos
+         *     los miembros del proyecto y la conversación es privada de su autor. Lo que se responde va al turno.
+         */
+        ChatAnswerResult: {
+            /** Answer Status */
+            answer_status?: string | null;
+            /** Calls */
+            calls?: number | null;
+            /** Completion Tokens */
+            completion_tokens?: number | null;
+            /** Destination */
+            destination?: string | null;
+            /** Error Code */
+            error_code?: string | null;
+            /** Info Requests */
+            info_requests?: number | null;
+            /** Model */
+            model?: string | null;
+            /** Passages */
+            passages?: number | null;
+            /** Phases Ms */
+            phases_ms?: {
+                [key: string]: number;
+            } | null;
+            /** Prompt Tokens */
+            prompt_tokens?: number | null;
+            /** Served Model */
+            served_model?: string | null;
+            /** Tokens Estimated */
+            tokens_estimated?: boolean | null;
+            /** Turn Status */
+            turn_status?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** ChatAnswerRunOut */
+        ChatAnswerRunOut: {
+            /**
+             * Ai Usage
+             * @description Consumo de IA por tarea (solo en el detalle de una ejecución; 2.1)
+             */
+            ai_usage?: components["schemas"]["AiUsageRowOut"][];
+            /** Artifacts */
+            artifacts: components["schemas"]["ArtifactOut"][];
+            /** Can Cancel */
+            can_cancel: boolean;
+            /** Cancel Requested */
+            cancel_requested: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By Username */
+            created_by_username: string | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Error Message */
+            error_message: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Id */
+            id: string;
+            /** Is Write */
+            is_write: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            operation: "chat_answer";
+            params: components["schemas"]["ChatAnswerParamsOut"];
+            progress: components["schemas"]["RunProgress"] | null;
+            /** Project Id */
+            project_id: number | null;
+            /** Project Name */
+            project_name: string | null;
+            /**
+             * Queue
+             * @enum {string}
+             */
+            queue: "cpu" | "gpu" | "chat";
+            result: components["schemas"]["ChatAnswerResult"] | null;
+            /** Started At */
+            started_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+            /** Workspace Purged */
+            workspace_purged: boolean;
+        };
+        /**
          * ChatScopeIn
          * @description Ámbito del turno (§5). Por defecto, el contexto organizado y solo versiones vigentes. ``domains`` admite ``""``
          *     para «sin clasificar».
@@ -2794,9 +3139,10 @@ export interface components {
         };
         /**
          * ChatScopeOptions
-         * @description Opciones del ámbito y estado del índice de pasajes.
+         * @description Opciones del ámbito, estado del índice de pasajes y modo IA.
          */
         ChatScopeOptions: {
+            ai: components["schemas"]["ChatAiOut"];
             /** Axes */
             axes: components["schemas"]["ScopeAxisOut"][];
             /** Domains */
@@ -2890,7 +3236,7 @@ export interface components {
              * Queue
              * @enum {string}
              */
-            queue: "cpu" | "gpu";
+            queue: "cpu" | "gpu" | "chat";
             result: components["schemas"]["ContextAuditResult"] | null;
             /** Started At */
             started_at: string | null;
@@ -3151,7 +3497,7 @@ export interface components {
              * Queue
              * @enum {string}
              */
-            queue: "cpu" | "gpu";
+            queue: "cpu" | "gpu" | "chat";
             result: components["schemas"]["ContextBuildResult"] | null;
             /** Started At */
             started_at: string | null;
@@ -3285,7 +3631,7 @@ export interface components {
              * Queue
              * @enum {string}
              */
-            queue: "cpu" | "gpu";
+            queue: "cpu" | "gpu" | "chat";
             result: components["schemas"]["ContextDeleteResult"] | null;
             /** Started At */
             started_at: string | null;
@@ -3544,7 +3890,7 @@ export interface components {
              * Queue
              * @enum {string}
              */
-            queue: "cpu" | "gpu";
+            queue: "cpu" | "gpu" | "chat";
             result: components["schemas"]["ContextDryRunResult"] | null;
             /** Started At */
             started_at: string | null;
@@ -3646,7 +3992,7 @@ export interface components {
              * Queue
              * @enum {string}
              */
-            queue: "cpu" | "gpu";
+            queue: "cpu" | "gpu" | "chat";
             result: components["schemas"]["ContextEvaluateResult"] | null;
             /** Started At */
             started_at: string | null;
@@ -3924,7 +4270,7 @@ export interface components {
              * Queue
              * @enum {string}
              */
-            queue: "cpu" | "gpu";
+            queue: "cpu" | "gpu" | "chat";
             result: components["schemas"]["ContextReviewAgentResult"] | null;
             /** Started At */
             started_at: string | null;
@@ -4223,7 +4569,7 @@ export interface components {
              * Queue
              * @enum {string}
              */
-            queue: "cpu" | "gpu";
+            queue: "cpu" | "gpu" | "chat";
             result: components["schemas"]["DedupApplyResult"] | null;
             /** Started At */
             started_at: string | null;
@@ -4389,7 +4735,7 @@ export interface components {
              * Queue
              * @enum {string}
              */
-            queue: "cpu" | "gpu";
+            queue: "cpu" | "gpu" | "chat";
             result: components["schemas"]["DedupPreviewResult"] | null;
             /** Started At */
             started_at: string | null;
@@ -4840,7 +5186,7 @@ export interface components {
              * Queue
              * @enum {string}
              */
-            queue: "cpu" | "gpu";
+            queue: "cpu" | "gpu" | "chat";
             result: components["schemas"]["ExportAiBundleResult"] | null;
             /** Started At */
             started_at: string | null;
@@ -4958,7 +5304,7 @@ export interface components {
              * Queue
              * @enum {string}
              */
-            queue: "cpu" | "gpu";
+            queue: "cpu" | "gpu" | "chat";
             result: components["schemas"]["ExportSiteResult"] | null;
             /** Started At */
             started_at: string | null;
@@ -5058,7 +5404,7 @@ export interface components {
              * Queue
              * @enum {string}
              */
-            queue: "cpu" | "gpu";
+            queue: "cpu" | "gpu" | "chat";
             result: components["schemas"]["ExportXlsxResult"] | null;
             /** Started At */
             started_at: string | null;
@@ -5160,7 +5506,7 @@ export interface components {
              * Queue
              * @enum {string}
              */
-            queue: "cpu" | "gpu";
+            queue: "cpu" | "gpu" | "chat";
             result: components["schemas"]["ExportZipResult"] | null;
             /** Started At */
             started_at: string | null;
@@ -5418,7 +5764,7 @@ export interface components {
              * Queue
              * @enum {string}
              */
-            queue: "cpu" | "gpu";
+            queue: "cpu" | "gpu" | "chat";
             result: components["schemas"]["HistoryClearResult"] | null;
             /** Started At */
             started_at: string | null;
@@ -6018,7 +6364,7 @@ export interface components {
              * Queue
              * @enum {string}
              */
-            queue: "cpu" | "gpu";
+            queue: "cpu" | "gpu" | "chat";
             result: components["schemas"]["NoopResult"] | null;
             /** Started At */
             started_at: string | null;
@@ -6123,6 +6469,23 @@ export interface components {
              * @description Agrupar versiones aunque cambie el formato (Manual_v2.docx con Manual_v3.pdf; 2.5.0). Desactivado por defecto: dos ficheros con el mismo nombre en otro formato pueden no ser el mismo documento
              */
             context_versions_across_extensions?: boolean | null;
+        };
+        /**
+         * ProjectChatAiIn
+         * @description Destino de la IA del chat (ADR-020). Ausente = no se toca. ``ai_external_allowed`` solo un admin de instancia;
+         *     ``ai_local_only_folders`` solo el owner (se sustituye la lista entera).
+         */
+        ProjectChatAiIn: {
+            /**
+             * Ai External Allowed
+             * @description Admitir modelos externos en el chat con IA (solo admin de instancia)
+             */
+            ai_external_allowed?: boolean | null;
+            /**
+             * Ai Local Only Folders
+             * @description Carpetas cuyos pasajes nunca se envían a un modelo externo: una carpeta de origen o una ruta dentro de ellas, relativas a la ubicación de origen (solo owner)
+             */
+            ai_local_only_folders?: string[] | null;
         };
         /**
          * ProjectCreate
@@ -6264,7 +6627,7 @@ export interface components {
              * Queue
              * @enum {string}
              */
-            queue: "cpu" | "gpu";
+            queue: "cpu" | "gpu" | "chat";
             result: components["schemas"]["ProjectDeleteResult"] | null;
             /** Started At */
             started_at: string | null;
@@ -6449,7 +6812,7 @@ export interface components {
              * Queue
              * @enum {string}
              */
-            queue: "cpu" | "gpu";
+            queue: "cpu" | "gpu" | "chat";
             result: components["schemas"]["ProjectMoveResult"] | null;
             /** Started At */
             started_at: string | null;
@@ -6471,6 +6834,17 @@ export interface components {
              * @default false
              */
             active_run: boolean;
+            /**
+             * Ai External Allowed
+             * @description El chat con IA admite modelos clasificados «external» (ADR-020; lo cambia un admin de instancia)
+             * @default false
+             */
+            ai_external_allowed: boolean;
+            /**
+             * Ai Local Only Folders
+             * @description Carpetas «sin IA externa» (relativas a la ubicación de origen; las marca el owner)
+             */
+            ai_local_only_folders?: string[];
             /**
              * Ai Redact Credentials
              * @description Redactar credenciales de lo que sale hacia la IA y del sitio publicado (D7, W4; por defecto sí)
@@ -6873,7 +7247,7 @@ export interface components {
              * Operation
              * @enum {string}
              */
-            operation: "noop" | "history_clear" | "project_move" | "project_delete" | "scan" | "export_zip" | "export_xlsx" | "export_site" | "export_ai_bundle" | "search_index" | "dedup_preview" | "dedup_apply" | "context_build" | "context_delete" | "taxonomy_draft" | "context_evaluate" | "context_dry_run" | "taxonomy_agent" | "taxonomy_check" | "context_review_agent" | "context_audit";
+            operation: "noop" | "history_clear" | "project_move" | "project_delete" | "scan" | "export_zip" | "export_xlsx" | "export_site" | "export_ai_bundle" | "search_index" | "dedup_preview" | "dedup_apply" | "context_build" | "context_delete" | "taxonomy_draft" | "context_evaluate" | "context_dry_run" | "taxonomy_agent" | "taxonomy_check" | "context_review_agent" | "context_audit" | "chat_answer";
             /**
              * Status
              * @enum {string}
@@ -6884,7 +7258,7 @@ export interface components {
          * RunOut
          * @description Ejecución con su estado, progreso, resultado y artefactos; ``params`` y ``result`` según ``operation`` (3.0).
          */
-        RunOut: components["schemas"]["NoopRunOut"] | components["schemas"]["HistoryClearRunOut"] | components["schemas"]["ProjectMoveRunOut"] | components["schemas"]["ProjectDeleteRunOut"] | components["schemas"]["ScanRunOut"] | components["schemas"]["ExportZipRunOut"] | components["schemas"]["ExportXlsxRunOut"] | components["schemas"]["ExportSiteRunOut"] | components["schemas"]["ExportAiBundleRunOut"] | components["schemas"]["SearchIndexRunOut"] | components["schemas"]["DedupPreviewRunOut"] | components["schemas"]["DedupApplyRunOut"] | components["schemas"]["ContextBuildRunOut"] | components["schemas"]["ContextDeleteRunOut"] | components["schemas"]["TaxonomyDraftRunOut"] | components["schemas"]["ContextEvaluateRunOut"] | components["schemas"]["ContextDryRunRunOut"] | components["schemas"]["TaxonomyAgentRunOut"] | components["schemas"]["TaxonomyCheckRunOut"] | components["schemas"]["ContextReviewAgentRunOut"] | components["schemas"]["ContextAuditRunOut"];
+        RunOut: components["schemas"]["NoopRunOut"] | components["schemas"]["HistoryClearRunOut"] | components["schemas"]["ProjectMoveRunOut"] | components["schemas"]["ProjectDeleteRunOut"] | components["schemas"]["ScanRunOut"] | components["schemas"]["ExportZipRunOut"] | components["schemas"]["ExportXlsxRunOut"] | components["schemas"]["ExportSiteRunOut"] | components["schemas"]["ExportAiBundleRunOut"] | components["schemas"]["SearchIndexRunOut"] | components["schemas"]["DedupPreviewRunOut"] | components["schemas"]["DedupApplyRunOut"] | components["schemas"]["ContextBuildRunOut"] | components["schemas"]["ContextDeleteRunOut"] | components["schemas"]["TaxonomyDraftRunOut"] | components["schemas"]["ContextEvaluateRunOut"] | components["schemas"]["ContextDryRunRunOut"] | components["schemas"]["TaxonomyAgentRunOut"] | components["schemas"]["TaxonomyCheckRunOut"] | components["schemas"]["ContextReviewAgentRunOut"] | components["schemas"]["ContextAuditRunOut"] | components["schemas"]["ChatAnswerRunOut"];
         /**
          * RunPage
          * @description Página del historial de ejecuciones.
@@ -7225,7 +7599,7 @@ export interface components {
              * Queue
              * @enum {string}
              */
-            queue: "cpu" | "gpu";
+            queue: "cpu" | "gpu" | "chat";
             result: components["schemas"]["ScanResult"] | null;
             /** Started At */
             started_at: string | null;
@@ -7421,7 +7795,7 @@ export interface components {
              * Queue
              * @enum {string}
              */
-            queue: "cpu" | "gpu";
+            queue: "cpu" | "gpu" | "chat";
             result: components["schemas"]["SearchIndexResult"] | null;
             /** Started At */
             started_at: string | null;
@@ -7597,7 +7971,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "text" | "table" | "generated" | "index" | "repeated";
+            kind: "text" | "table" | "generated" | "index" | "repeated" | "aggregate";
             /** Ordinal */
             ordinal: number;
             /**
@@ -7621,6 +7995,11 @@ export interface components {
              * @description Fragmento; las coincidencias van entre U+0002 y U+0003 (texto, nunca HTML)
              */
             snippet: string;
+            /**
+             * Source Id
+             * @description Id de la fuente en un turno con IA (S3; A1/B2 al comparar); null sin IA
+             */
+            source_id?: string | null;
             /**
              * State
              * @enum {string}
@@ -7811,7 +8190,7 @@ export interface components {
              * Queue
              * @enum {string}
              */
-            queue: "cpu" | "gpu";
+            queue: "cpu" | "gpu" | "chat";
             result: components["schemas"]["TaxonomyAgentResult"] | null;
             /** Started At */
             started_at: string | null;
@@ -7942,7 +8321,7 @@ export interface components {
              * Queue
              * @enum {string}
              */
-            queue: "cpu" | "gpu";
+            queue: "cpu" | "gpu" | "chat";
             result: components["schemas"]["TaxonomyCheckResult"] | null;
             /** Started At */
             started_at: string | null;
@@ -8058,7 +8437,7 @@ export interface components {
              * Queue
              * @enum {string}
              */
-            queue: "cpu" | "gpu";
+            queue: "cpu" | "gpu" | "chat";
             result: components["schemas"]["TaxonomyDraftResult"] | null;
             /** Started At */
             started_at: string | null;
@@ -8257,8 +8636,11 @@ export interface components {
         };
         /**
          * TurnCreate
-         * @description Turno sin IA. ``search``: ``text`` y ``search_mode``; ``count``: ``group_by``; ``list``: ``list_filter`` y
-         *     ``list_value``. ``client_turn_id`` hace el envío idempotente (el mismo id devuelve el turno ya guardado).
+         * @description Turno. Sin IA (respuesta inmediata, 201): ``search`` (``text`` ≤ 200 y ``search_mode``), ``count``
+         *     (``group_by``) y ``list`` (``list_filter`` y ``list_value``). Con IA (fase 13, 202: se encola): ``answer``
+         *     (``text``: la pregunta, ≤ 2000), ``summarize`` (``output``: el Markdown del documento; ``text`` opcional con
+         *     indicaciones) y ``compare`` (``outputs``: versión A y versión B). ``client_turn_id`` hace el envío idempotente (el
+         *     mismo id devuelve el turno ya guardado).
          */
         TurnCreate: {
             /** Client Turn Id */
@@ -8287,7 +8669,17 @@ export interface components {
              * Operation
              * @enum {string}
              */
-            operation: "search" | "count" | "list";
+            operation: "search" | "count" | "list" | "answer" | "summarize" | "compare";
+            /**
+             * Output
+             * @description summarize: Markdown relativo a Conversión/
+             */
+            output?: string | null;
+            /**
+             * Outputs
+             * @description compare: [versión A, versión B] (relativos a Conversión/)
+             */
+            outputs?: string[] | null;
             scope?: components["schemas"]["ChatScopeIn"];
             /**
              * Search Mode
@@ -8300,10 +8692,15 @@ export interface components {
         };
         /**
          * TurnOut
-         * @description Turno revalidado. ``state=restricted``: depende de documentos que ya no se pueden ver (sin resultado ni
-         *     fuentes). ``result`` depende de la operación (ver la guía); en todas lleva ``coverage`` y ``reasons``.
+         * @description Turno revalidado. ``state``: ``completed``/``partial``/``error`` finales; ``queued``/``running`` (con IA, sigue
+         *     al run ``run_id``: progreso por ``GET /runs/{id}/events``, detener con ``POST /runs/{id}/cancel``); ``cancelled``;
+         *     ``interrupted`` (el worker se cortó: no es una respuesta final); ``restricted`` (depende de documentos que ya no se
+         *     pueden ver: sin resultado ni fuentes). ``result`` depende de la operación (ver la guía); en los turnos con IA,
+         *     ``ai`` lo da tipado.
          */
         TurnOut: {
+            /** @description Resultado tipado de un turno con IA (null sin IA) */
+            ai?: components["schemas"]["AiTurnOut"] | null;
             /** Client Turn Id */
             client_turn_id: string;
             /**
@@ -8316,10 +8713,16 @@ export interface components {
             /** Id */
             id: number;
             /**
+             * Mode
+             * @default search
+             * @enum {string}
+             */
+            mode: "search" | "ai";
+            /**
              * Operation
              * @enum {string}
              */
-            operation: "search" | "count" | "list";
+            operation: "search" | "count" | "list" | "answer" | "summarize" | "compare";
             /** Request */
             request: {
                 [key: string]: unknown;
@@ -8328,6 +8731,8 @@ export interface components {
             result: {
                 [key: string]: unknown;
             } | null;
+            /** Run Id */
+            run_id?: string | null;
             /**
              * Scope Changed
              * @description El ámbito cambió respecto al turno anterior
@@ -8341,7 +8746,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "completed" | "restricted" | "error";
+            state: "queued" | "running" | "completed" | "partial" | "error" | "cancelled" | "interrupted" | "restricted";
         };
         /** TurnPage */
         TurnPage: {
@@ -10394,6 +10799,74 @@ export interface operations {
             };
         };
     };
+    put_chat_ai_api_v1_projects__project_id__chat_ai_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectChatAiIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description Ruta con sintaxis no válida («Ruta no válida») */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rol insuficiente en el proyecto o token CSRF no válido */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto no encontrado (o sin acceso) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Carpeta fuera del proyecto, enlace o demasiadas (invalid_exclusion) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description La ubicación de origen no responde */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     scope_options_api_v1_projects__project_id__chat_scope_get: {
         parameters: {
             query?: never;
@@ -12295,6 +12768,15 @@ export interface operations {
                     "application/json": components["schemas"]["TurnOut"];
                 };
             };
+            /** @description Turno con IA encolado (queued) con su run_id */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TurnOut"];
+                };
+            };
             /** @description No autenticado */
             401: {
                 headers: {
@@ -12302,21 +12784,21 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Chat desactivado por un administrador (chat_disabled) */
+            /** @description Chat desactivado (chat_disabled) o modo IA no disponible (chat_ai_disabled, con reason: not_configured, not_classified, external_not_allowed o local_only_folder) */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Proyecto o conversación no encontrados (o sin acceso: las conversaciones son privadas) */
+            /** @description Proyecto, conversación o documento a resumir o comparar no encontrados (conversation_not_found, chat_document_not_found) */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description No hay índice de búsqueda publicado (chat_index_unavailable) */
+            /** @description No hay índice de búsqueda publicado (chat_index_unavailable), ya hay un turno con IA en curso en la conversación (chat_turn_active) o el client_turn_id ya es de un turno del otro modo (chat_turn_conflict) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -12325,6 +12807,13 @@ export interface operations {
             };
             /** @description Ámbito sin documentos (chat_scope_empty), búsqueda demasiado amplia (search_too_broad), carpeta ajena (folder_not_saved) o datos no válidos */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Demasiados turnos con IA en curso del usuario (chat_ai_busy) */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13880,7 +14369,7 @@ export interface operations {
             query?: {
                 project_id?: number | null;
                 status?: ("queued" | "running" | "succeeded" | "failed" | "cancelled") | null;
-                operation?: ("noop" | "history_clear" | "project_move" | "project_delete" | "scan" | "export_zip" | "export_xlsx" | "export_site" | "export_ai_bundle" | "search_index" | "dedup_preview" | "dedup_apply" | "context_build" | "context_delete" | "taxonomy_draft" | "context_evaluate" | "context_dry_run" | "taxonomy_agent" | "taxonomy_check" | "context_review_agent" | "context_audit") | null;
+                operation?: ("noop" | "history_clear" | "project_move" | "project_delete" | "scan" | "export_zip" | "export_xlsx" | "export_site" | "export_ai_bundle" | "search_index" | "dedup_preview" | "dedup_apply" | "context_build" | "context_delete" | "taxonomy_draft" | "context_evaluate" | "context_dry_run" | "taxonomy_agent" | "taxonomy_check" | "context_review_agent" | "context_audit" | "chat_answer") | null;
                 limit?: number;
                 offset?: number;
                 /** @description Texto a buscar: contiene, sin distinguir mayúsculas */

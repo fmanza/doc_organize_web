@@ -611,3 +611,121 @@ describe('AiParametersPage (W1)', () => {
     expect(await screen.findByText('Sin permiso')).toBeInTheDocument();
   });
 });
+
+describe('Fase 13: destino del modelo (ADR-020)', () => {
+  const ANSWER_FAMILY = family(
+    'litellm',
+    [
+      'base_url',
+      'virtual_key',
+      'model_classify',
+      'destination_classify',
+      'model_answer',
+      'budget_answer',
+      'destination_answer',
+    ],
+    {
+      base_url: { source: 'db', value: 'https://litellm.example.internal' },
+      virtual_key: { source: 'db', hint: '…ab12' },
+      model_classify: { task: 'classify' },
+      destination_classify: { task: 'classify', env_var: null, source: 'db', value: 'external' },
+      model_answer: { task: 'answer' },
+      budget_answer: { task: 'answer', env_var: null },
+      destination_answer: { task: 'answer', env_var: null },
+    },
+    true,
+  );
+
+  it('la tabla dice el destino de cada tarea y el panel lo clasifica como local, externo o sin clasificar', async () => {
+    const fetchMock = stubApi({
+      ...session(ADMIN),
+      'GET /api/v1/admin/ai-settings': { body: { ...SETTINGS, families: [ANSWER_FAMILY] } },
+      'PUT /api/v1/admin/ai-settings/litellm': { body: ANSWER_FAMILY },
+    });
+    const user = userEvent.setup();
+
+    renderRoute('/admin/ai/settings');
+    const table = await screen.findByRole('region', { name: 'Modelos por funcionalidad' });
+    expect(within(table).getByRole('columnheader', { name: 'Destino' })).toBeInTheDocument();
+    const answerRow = within(table).getByText('Responder (chat)').closest('tr') as HTMLElement;
+    expect(within(answerRow).getByText('Sin clasificar')).toBeInTheDocument();
+    const classifyRow = within(table).getByText('Clasificar').closest('tr') as HTMLElement;
+    expect(within(classifyRow).getByText('Externo')).toBeInTheDocument();
+
+    await user.click(within(table).getByRole('button', { name: 'Editar Responder (chat)' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Responder (chat)' });
+    const destination = within(drawer).getByRole('combobox', { name: /Destino del modelo/ });
+    expect(
+      within(destination)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Sin clasificar', 'Local', 'Externo']);
+    await user.selectOptions(destination, 'local');
+    await user.click(within(drawer).getByRole('button', { name: 'Guardar Responder (chat)' }));
+
+    await waitFor(() =>
+      expect(callsTo(fetchMock, 'PUT', '/api/v1/admin/ai-settings/litellm')).toHaveLength(1),
+    );
+    const [request] = callsTo(fetchMock, 'PUT', '/api/v1/admin/ai-settings/litellm');
+    expect(await request?.json()).toEqual({ fields: { destination_answer: 'local' } });
+  });
+
+  it('«Sin clasificar» borra el destino guardado', async () => {
+    const fetchMock = stubApi({
+      ...session(ADMIN),
+      'GET /api/v1/admin/ai-settings': { body: { ...SETTINGS, families: [ANSWER_FAMILY] } },
+      'PUT /api/v1/admin/ai-settings/litellm': { body: ANSWER_FAMILY },
+    });
+    const user = userEvent.setup();
+
+    renderRoute('/admin/ai/settings');
+    const table = await screen.findByRole('region', { name: 'Modelos por funcionalidad' });
+    await user.click(within(table).getByRole('button', { name: 'Editar Clasificar' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Clasificar' });
+    await user.selectOptions(within(drawer).getByRole('combobox', { name: /Destino del modelo/ }), '');
+    await user.click(within(drawer).getByRole('button', { name: 'Guardar Clasificar' }));
+
+    await waitFor(() =>
+      expect(callsTo(fetchMock, 'PUT', '/api/v1/admin/ai-settings/litellm')).toHaveLength(1),
+    );
+    const [request] = callsTo(fetchMock, 'PUT', '/api/v1/admin/ai-settings/litellm');
+    expect(await request?.json()).toEqual({ fields: { destination_classify: '' } });
+  });
+
+  it('un destino caducado (otro modelo, URL o clave) pide revisarlo y volver a guardarlo', async () => {
+    const stale = family(
+      'litellm',
+      ['base_url', 'virtual_key', 'model_answer', 'destination_answer'],
+      {
+        base_url: { source: 'db', value: 'https://litellm.example.internal' },
+        virtual_key: { source: 'db', hint: '…ab12' },
+        model_answer: { task: 'answer' },
+        destination_answer: { task: 'answer', env_var: null, source: 'db', value: 'external', stale: true },
+      },
+      true,
+    );
+    const fetchMock = stubApi({
+      ...session(ADMIN),
+      'GET /api/v1/admin/ai-settings': { body: { ...SETTINGS, families: [stale] } },
+      'PUT /api/v1/admin/ai-settings/litellm': { body: stale },
+    });
+    const user = userEvent.setup();
+
+    renderRoute('/admin/ai/settings');
+    const table = await screen.findByRole('region', { name: 'Modelos por funcionalidad' });
+    expect(within(table).getByText('Sin clasificar (revisar)')).toBeInTheDocument();
+    await user.click(within(table).getByRole('button', { name: 'Editar Responder (chat)' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Responder (chat)' });
+    const destination = within(drawer).getByRole('combobox', { name: /Destino del modelo/ });
+    expect(destination).toHaveValue('');
+    expect(within(drawer).getByText(/Revisar destino: se clasificó con otro modelo/)).toBeInTheDocument();
+    await user.selectOptions(destination, 'external');
+    await user.click(within(drawer).getByRole('button', { name: 'Guardar Responder (chat)' }));
+
+    await waitFor(() =>
+      expect(callsTo(fetchMock, 'PUT', '/api/v1/admin/ai-settings/litellm')).toHaveLength(1),
+    );
+    const [request] = callsTo(fetchMock, 'PUT', '/api/v1/admin/ai-settings/litellm');
+    expect(await request?.json()).toEqual({ fields: { destination_answer: 'external' } });
+  });
+});
