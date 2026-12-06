@@ -16,6 +16,14 @@ Recuperación por raíz de la palabra y modelo incompatible en el chat con IA
 - **backend**: si el modelo de respuestas no devuelve el JSON pedido (p. ej. un proveedor que ignora `response_format`,
   G71), el turno termina con «modelo no compatible» (`chat_model_incompatible`) en vez de un error genérico.
 
+### Fixed
+
+- **backend**: un turno con IA que agota su tiempo durante una llamada (p. ej. **resumir** un documento con un modelo
+  local lento) decía «No se ha podido conectar con el servicio de IA»; ahora termina con `chat_turn_timeout` y el
+  mensaje dice que un administrador puede subir «Tiempo por turno (s)».
+- **frontend**: los ajustes del chat con IA (pasajes, tokens de contexto, llamadas y tiempo por turno, respuestas a la
+  vez) salían en Administración › Ajustes sin nombre ni explicación.
+
 ## [3.10.0] - 2026-12-06
 
 Chat documental, fase 13: consulta con IA ([ADR-019](docs/adr/ADR-019-chat-documental.md) §8,

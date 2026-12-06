@@ -367,6 +367,26 @@
         "label": "Chat documental",
         "hint": "Si está activado, los miembros de cada proyecto pueden buscar, contar y listar documentos desde el chat. Sin IA no se envía nada fuera."
       },
+      "chat_ai_max_passages": {
+        "label": "Pasajes por respuesta con IA",
+        "hint": "Pasajes que como mucho se envían al modelo en un turno."
+      },
+      "chat_ai_context_tokens": {
+        "label": "Tokens de contexto por respuesta",
+        "hint": "Tope del contexto enviado al modelo; si su ventana admite menos, manda la ventana."
+      },
+      "chat_ai_max_calls": {
+        "label": "Llamadas por turno",
+        "hint": "Llamadas al modelo como mucho en un turno, con el reintento de validación y las de un resumen por partes."
+      },
+      "chat_ai_turn_timeout_seconds": {
+        "label": "Tiempo por turno (s)",
+        "hint": "Pasado este tiempo el turno se detiene. Resumir un documento largo con un modelo local pequeño puede necesitar 600 s o más."
+      },
+      "chat_ai_user_concurrency": {
+        "label": "Respuestas con IA a la vez por usuario",
+        "hint": "Turnos con IA en curso a la vez por usuario; además, solo uno por conversación."
+      },
       "chat_retention_days": {
         "label": "Retención de conversaciones (días)",
         "hint": "Las conversaciones sin actividad durante este plazo se borran. 0 = no se borran nunca."
@@ -2517,7 +2537,7 @@
       },
       "errorCode": {
         "chat_model_incompatible": "El modelo configurado no admite un contexto tan grande y la respuesta se descartó. Un administrador puede elegir otro modelo o reducir los tokens de contexto.",
-        "chat_turn_timeout": "La respuesta tardó demasiado y se detuvo. Prueba con una pregunta o un ámbito más acotados.",
+        "chat_turn_timeout": "La respuesta superó el tiempo máximo del turno y se detuvo. Prueba con una pregunta o un ámbito más acotados; si resumías un documento con un modelo local, un administrador puede subir «Tiempo por turno (s)» en Ajustes.",
         "ai_auth": "El servicio de IA rechazó la clave: avisa a un administrador.",
         "ai_connection": "No se ha podido conectar con el servicio de IA. Inténtalo más tarde.",
         "ai_error": "El servicio de IA no ha podido responder. Inténtalo más tarde."

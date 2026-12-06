@@ -77,7 +77,10 @@ MESSAGES: Final[dict[str, str]] = {
         "el contexto mínimo o no devuelve la respuesta en el formato pedido. Un administrador debe revisar el modelo "
         "de respuestas."
     ),
-    "chat_turn_timeout": "La respuesta superó el tiempo máximo del turno.",
+    "chat_turn_timeout": (
+        "La respuesta superó el tiempo máximo del turno. Un administrador puede subir «Tiempo por turno (s)» en "
+        "Administración › Ajustes (los modelos locales pequeños necesitan más para resumir)."
+    ),
     "chat_turn_budget": "La respuesta agotó las llamadas al modelo del turno.",
     "ai_auth": "El servicio de IA rechazó la clave del modelo de respuestas.",
     "ai_connection": "No se pudo conectar con el servicio de IA.",
@@ -210,6 +213,10 @@ class _State:
             raise _TurnFailed(CHAT_MODEL_INCOMPATIBLE) from None
         except AiServiceError as exc:
             self.calls = max(self.calls, before + 1)
+            # La llamada se acota al tiempo que le queda al turno: si se corta por eso, la librería lo da como
+            # error de conexión, pero es el tiempo del turno (con un modelo lento, resumir supera 180 s).
+            if exc.code == "ai_connection" and time.monotonic() >= self.deadline - 1.0:
+                raise _TurnFailed("chat_turn_timeout") from None
             raise _TurnFailed(exc.code) from None
         self.calls = max(self.calls, before + 1)
         self.model, self.served_model = generation.model, generation.served_model
