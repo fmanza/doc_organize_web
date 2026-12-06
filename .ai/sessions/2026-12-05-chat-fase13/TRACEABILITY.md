@@ -101,13 +101,26 @@
   esquema (`MAX_CLAIMS`, `MAX_CITATIONS_PER_CLAIM` en `integrations/doc_organize/answer.py`).
 - **[medición]**: `measure_chat_answers.py` compara rutas en NFC; cualquier comparación nueva de rutas esperadas con
   citadas debe normalizar igual.
+- **[ia]**: Claude por `github_copilot/` en LiteLLM ignora `response_format` sin dar error y devuelve Markdown: con
+  la tarea `answer` (y cualquier otra con salida estructurada) todo acaba en `ai_error`. `github_copilot/gpt-4.1`
+  sí respeta el esquema; para Claude, Anthropic directo por LiteLLM. Hueco G71 en `DOC_ORGANIZE_GAPS.md`.
+- **[ia]**: el proveedor `github_copilot` de LiteLLM no puede iniciar sesión dentro del proxy. El token se obtiene
+  una vez con `docker exec -it … Authenticator().get_access_token()` y vive fuera del repositorio
+  (`%USERPROFILE%\.litellm-copilot`, montado en `/copilot` con `GITHUB_COPILOT_TOKEN_DIR`). Copilot es un destino
+  `external`.
+- **[medición]**: ajustar el prompt mirando solo `dev` y comprobar `held_out` una vez: con `answer_v3`, `dev` subió
+  0,59 → 0,63 y `held_out` bajó 0,56 → 0,50. Con 3–4 consultas sin respuesta, cada una mueve la abstención 0,25–0,33.
 - **[medición]**: antes de medir con un modelo local, comprueba con una petición mínima que responde. Con Ollama
   colgado, todas las consultas acaban en `ReadTimeout` y no hay cifras.
 
 ## Veredicto final
 Veredicto: GO_CONDICIONAL (aprobado por el mantenedor el 2026-12-06)
-Pendientes al cierre:
-- Medir con un modelo mayor (≥ 24 GB de VRAM) frente a los umbrales de D4: con `qwen3.5:9b` no se alcanzan las fuentes
-  esperadas citadas (0,55 frente a 0,70) ni las retiradas o rebajadas (0,25 frente a 0,20).
+Medición posterior con `gpt-4.1` por Copilot (ADR-019 §8): 0 citas inválidas y retiradas 0,19, pero fuentes esperadas
+citadas 0,58 y abstención 0,25. Claude Haiku 4.5 por Copilot no se pudo medir (G71).
+Diagnóstico posterior: llega al contexto el 80 % de las fuentes esperadas; las que faltan son de preguntas naturales
+mal recuperadas. `answer_v3` (más citas y regla 6 más estricta) se probó y se descartó (ADR-019 §8).
+Pendientes para la siguiente versión:
+- Recuperación de preguntas naturales (variantes de palabra y sinónimos).
+- Probar solo la regla 6 de `answer_v3`, sin pedir más citas, con los dos modelos.
 - Revisión humana de una muestra de 10 respuestas (D4): no se hizo.
 - E2E específico del chat con IA contra el LiteLLM falso: no se hizo (cubierto por los tests de API).

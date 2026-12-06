@@ -5,7 +5,7 @@ Contrato: **no se parchea doc_organize desde la web**; cada hueco tiene un rodeo
 
 **Estado (2026-12-05)**: la web 3.10.0 consume **doc_organize 3.0.0**, la última release publicada (incluye la 2.17.0;
 la web 3.9.0 salió con 2.15.2; la 3.0.0 retira GitHub Copilot, que la web no usaba). Quedan abiertos **G47 y G49** y los
-**G58, G60, G61 y G66 del chat documental** ([ADR-019](../adr/ADR-019-chat-documental.md); G63–G65 se resolvieron en
+**G58, G60, G61, G66 y G71 del chat documental** ([ADR-019](../adr/ADR-019-chat-documental.md); G63–G65 se resolvieron en
 2.16.0, G53–G57, G59, G62 y G67–G69 en 2.17.0, formato de conversión 2, y G70 en 3.0.0); G50 se descartó tras medirlo. La 3.0 de la web retira los últimos rodeos de huecos ya resueltos
 (G23 y G30). El historial de versiones fijadas desde la 0.9.3 está en la columna «Resuelto en» de la tabla
 «Resueltos» y en el `CHANGELOG.md`.
@@ -27,6 +27,7 @@ antiguos. «Fase» es la del chat que lo necesita.
 | G60 | `images_scale` = 1.0 (72 ppp): recortes de figura de baja resolución | 15 | No hace falta hasta la consulta visual | Fijar `images_scale` y medir el coste de 2.0 |
 | G61 | (Opcional) Cambiar el troceado exige reconvertir | 15 | Ninguno | Guardar el `DoclingDocument` sin pérdida junto al JSON, midiendo antes su tamaño |
 | G66 | `LlmClient` sin streaming | 15 | No hace falta hasta la fase 15 | `LlmClient.stream_text(task, messages)` con uso final y cancelación |
+| G71 | `LlmClient.complete_json` (3.0.0) solo cae a `json_object` si el proxy **rechaza** `json_schema` (HTTP 400). Un proveedor que lo **ignora** en silencio (Claude Haiku 4.5 por `github_copilot/` en LiteLLM, 2026-12-06) devuelve Markdown y la llamada acaba en `AiResponseError` sin distinguirse de otro fallo. Afecta a todas las tareas con salida estructurada, no solo a `answer` | 13 (detectado al medir) | Elegir para cada tarea un modelo o una vía que respete `response_format`: OpenAI, Ollama o Anthropic directo por LiteLLM; Claude por Copilot no sirve | Si la respuesta no es JSON, reintentar **una vez** con el esquema en el mensaje del sistema (o `json_object`) y recordarlo para ese modelo; si sigue sin serlo, un error propio («el modelo no admite salida estructurada») que la web pueda mostrar como modelo incompatible |
 
 ## Resueltos
 

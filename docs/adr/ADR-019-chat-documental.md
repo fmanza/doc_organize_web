@@ -324,8 +324,58 @@ Lecturas:
    cobertura desconocida): es la puerta 4, no un fallo.
 4. `held_out` se comporta como `dev`: el ajuste del prompt no está sobreajustado a las consultas de desarrollo.
 
-Pendiente (motivo del `GO_CONDICIONAL`): medir con un modelo mayor (≥ 24 GB de VRAM) frente a los mismos umbrales, y la
-revisión humana de una muestra de 10 respuestas prevista en D4.
+**Medición con un modelo mayor** (2026-12-06, tras publicar la 3.10.0): `gpt-4.1` por GitHub Copilot
+(`github_copilot/gpt-4.1` en LiteLLM, destino `external` aceptado por el mantenedor), mismas 46 consultas, `answer_v2`:
+
+| Medida | `qwen3.5:9b` (local) | `gpt-4.1` (todas · `dev` · `held_out`) | Umbral D4 |
+|---|---|---|---|
+| Citas inválidas publicadas | 0 | **0** · 0 · 0 | 0 |
+| Abstención en consultas sin respuesta | 0,75 | **0,25** · 0,33 · 0,0 | ≥ 0,75 |
+| Fuentes esperadas citadas | 0,55 | **0,58** · 0,59 · 0,56 | ≥ 0,70 |
+| Afirmaciones retiradas o rebajadas | 0,25 | **0,19** · 0,19 · 0,17 | ≤ 0,20 |
+| Estados (todas) | 42 `partial`, 3 `no_evidence`, 1 error | 45 `partial`, 1 `no_evidence`, 0 errores | — |
+| Latencia por turno (p50 · p95) | 55 s · 79 s | 4 s · 8 s | registrada |
+
+Lecturas:
+
+5. Con un modelo mayor la validación retira menos afirmaciones (cumple el umbral) y no hay errores, pero **las fuentes
+   esperadas citadas apenas cambian** (0,55 → 0,58). Con dos modelos tan distintos, el límite parece estar en lo que
+   llega al contexto (12 pasajes con tope por documento, frente al recall@10 por documentos de la fase 12), no en el
+   modelo. Sin verificar todavía.
+6. **`gpt-4.1` responde 3 de las 4 consultas sin respuesta**: `answer_v2` («responde con lo que haya») le empuja a
+   contestar con pasajes relacionados. Son solo 4 consultas, pero es el riesgo que la abstención debe evitar.
+7. Claude Haiku 4.5 por Copilot no se pudo medir: ignora `response_format` y devuelve Markdown (hueco G71 en
+   `DOC_ORGANIZE_GAPS.md`).
+
+**Diagnóstico y prueba de `answer_v3`** (2026-12-06, descartado):
+
+- **Contexto** (sin llamar al modelo, 42 consultas con respuesta y 69 fuentes esperadas): con 12 pasajes y 3 por
+  documento llegan al contexto el 80 % de las fuentes esperadas; con 20 pasajes, el 83 %; con 30, el 87–88 %. Subir
+  los tokens de contexto no cambia nada.
+- **Por consulta** (`dev`, `gpt-4.1`, 51 fuentes esperadas): 30 citadas; 10 fuera del contexto, todas de preguntas
+  naturales sobre documentos propios en las que la búsqueda trae guías externas parecidas; 8 en el contexto sin citar
+  por ser copias o versiones de una fuente ya citada; 1 versión antigua citada (la medición no aplica el filtro de
+  vigentes que sí aplica el ámbito por omisión del chat); 2 fallos del modelo.
+- **`answer_v3`** (regla 6 contra responder con fuentes solo relacionadas; citar todas las copias y versiones, hasta 4
+  citas por afirmación):
+
+  | Medida (todas) | `qwen3.5:9b` v2 → v3 | `gpt-4.1` v2 → v3 |
+  |---|---|---|
+  | Abstención en consultas sin respuesta | 0,75 → 0,75 | 0,25 → 0,50 |
+  | Fuentes esperadas citadas | 0,55 → 0,61 | 0,58 → 0,59 (`held_out` 0,56 → 0,50) |
+  | Retiradas o rebajadas | 0,25 → 0,28 | 0,19 → 0,17 |
+
+  La mejora en `dev` con `gpt-4.1` (fuentes citadas 0,59 → 0,63) no se sostiene en `held_out`, y con `qwen3.5:9b`
+  empeoran las retiradas. Se descarta. Tampoco mejoran: 20 pasajes por turno (fuentes citadas 0,59 en `dev`) ni 1
+  pasaje por documento (0,47: más documentos, pero muy poco de cada uno).
+
+Pendiente (motivo del `GO_CONDICIONAL`), para la siguiente versión:
+
+- **recuperación de preguntas naturales** (variantes de palabra, como «teletrabajar» y «Teletrabajo», o sinónimos):
+  es donde se pierden las fuentes esperadas que no llegan al modelo, y el prompt ya no da más de sí;
+- probar solo la regla 6 de `answer_v3` (sin pedir más citas), que es la parte que mejoró la abstención con
+  `gpt-4.1`, midiéndola con los dos modelos;
+- la revisión humana de una muestra de 10 respuestas prevista en D4.
 
 ## Alternativas descartadas
 
