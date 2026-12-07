@@ -60,6 +60,8 @@ class Settings(BaseSettings):
         chat_ai_rerank: Reordenar con embeddings (tarea ``embed``) los pasajes de BM25 de las preguntas con IA (fase 15;
             desactivado por defecto hasta pasar la medición).
         chat_ai_rerank_candidates: Pasajes de BM25 que se reordenan (fase 15).
+        chat_ai_stream: Mostrar la respuesta de las preguntas con IA mientras el modelo la escribe, sin verificar hasta
+            validar las citas (fase 15, iteración 2; doc_organize 3.4.0, ``stream_json``).
         user_quota_mb: Espacio máximo de artefactos por usuario en el workspace (0 = sin límite).
         context_site_timeout_seconds: Tiempo máximo de ``zensical build`` al construir el contexto (Fase 7); si se
             pasa, el contexto queda sin sitio y con un aviso.
@@ -127,6 +129,7 @@ class Settings(BaseSettings):
     chat_ai_user_concurrency: int = Field(default=2, ge=1, le=10)
     chat_ai_rerank: bool = False
     chat_ai_rerank_candidates: int = Field(default=60, ge=12, le=200)
+    chat_ai_stream: bool = True
     user_quota_mb: int = Field(default=0, ge=0, le=10_000_000)
     context_site_timeout_seconds: int = Field(default=600, ge=10, le=24 * 3600)
     ai_timeout_seconds: int = Field(default=120, ge=5, le=300)

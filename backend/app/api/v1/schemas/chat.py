@@ -251,6 +251,17 @@ class TurnOut(BaseModel):
     scope_changed: bool = Field(description="El ámbito cambió respecto al turno anterior")
 
 
+class TurnDraftOut(BaseModel):
+    """Borrador de la respuesta de un turno con IA mientras se escribe (``chat_ai_stream``; fase 15, iteración 2).
+
+    **Sin verificar**: son las afirmaciones tal como llegan del modelo, antes de comprobar sus citas; pueden cambiar
+    o desaparecer. ``claims`` está vacío si el turno no está en curso, si aún no ha llegado texto o si el streaming está
+    desactivado. La respuesta buena es la del turno (``GET …/turns``) cuando termina."""
+
+    state: Literal["queued", "running", "completed", "partial", "error", "cancelled", "interrupted"]
+    claims: list[str] = Field(default_factory=list, description="Afirmaciones sin verificar, en el orden en que llegan")
+
+
 class TurnPage(BaseModel):
     items: list[TurnOut]
     total: int
@@ -293,6 +304,9 @@ class ChatAiOut(BaseModel):
     model: str | None
     destination: Literal["local", "external"] | None
     max_passages: int = Field(description="Pasajes que se envían como mucho por turno (aviso antes de enviar)")
+    stream: bool = Field(
+        default=False, description="Las respuestas se ven mientras se escriben, sin verificar (``chat_ai_stream``)"
+    )
     local_only_folders: int = Field(description="Carpetas «sin IA externa» del proyecto")
 
 

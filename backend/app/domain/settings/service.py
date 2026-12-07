@@ -52,6 +52,7 @@ ADMIN_KEYS: Final[tuple[str, ...]] = (
     "chat_ai_user_concurrency",
     "chat_ai_rerank",
     "chat_ai_rerank_candidates",
+    "chat_ai_stream",
 )
 
 Source = Literal["db", "env", "default"]
@@ -87,6 +88,7 @@ SETTING_GROUPS: Final[dict[str, SettingGroup]] = {
     "chat_ai_user_concurrency": "chat",
     "chat_ai_rerank": "chat",
     "chat_ai_rerank_candidates": "chat",
+    "chat_ai_stream": "chat",
 }
 
 

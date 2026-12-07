@@ -1386,6 +1386,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/conversations/{conversation_id}/turns/{turn_id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Borrador sin verificar de un turno con IA en curso
+         * @description Lo que el modelo lleva escrito de la respuesta, **sin verificar** (``chat_ai_stream``). Privado como la
+         *     conversación: no va por los eventos del run, que ve cualquier miembro del proyecto.
+         */
+        get: operations["get_turn_draft_api_v1_projects__project_id__conversations__conversation_id__turns__turn_id__draft_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/conversations/{conversation_id}/turns/{turn_id}/items": {
         parameters: {
             query?: never;
@@ -3484,6 +3505,12 @@ export interface components {
             model: string | null;
             /** Reason */
             reason: ("not_configured" | "not_classified" | "external_not_allowed") | null;
+            /**
+             * Stream
+             * @description Las respuestas se ven mientras se escriben, sin verificar (``chat_ai_stream``)
+             * @default false
+             */
+            stream: boolean;
         };
         /**
          * ChatAnswerParamsOut
@@ -9207,6 +9234,26 @@ export interface components {
             text?: string | null;
         };
         /**
+         * TurnDraftOut
+         * @description Borrador de la respuesta de un turno con IA mientras se escribe (``chat_ai_stream``; fase 15, iteración 2).
+         *
+         *     **Sin verificar**: son las afirmaciones tal como llegan del modelo, antes de comprobar sus citas; pueden cambiar
+         *     o desaparecer. ``claims`` está vacío si el turno no está en curso, si aún no ha llegado texto o si el streaming está
+         *     desactivado. La respuesta buena es la del turno (``GET …/turns``) cuando termina.
+         */
+        TurnDraftOut: {
+            /**
+             * Claims
+             * @description Afirmaciones sin verificar, en el orden en que llegan
+             */
+            claims?: string[];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "queued" | "running" | "completed" | "partial" | "error" | "cancelled" | "interrupted";
+        };
+        /**
          * TurnOut
          * @description Turno revalidado. ``state``: ``completed``/``partial``/``error`` finales; ``queued``/``running`` (con IA, sigue
          *     al run ``run_id``: progreso por ``GET /runs/{id}/events``, detener con ``POST /runs/{id}/cancel``); ``cancelled``;
@@ -14092,6 +14139,60 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_turn_draft_api_v1_projects__project_id__conversations__conversation_id__turns__turn_id__draft_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+                conversation_id: number;
+                turn_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TurnDraftOut"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Chat desactivado por un administrador (chat_disabled) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o conversación no encontrados (o sin acceso: las conversaciones son privadas) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

@@ -144,6 +144,7 @@ def test_ai_is_unavailable_until_the_destination_is_classified(
         "model": "doc-organize-answer",
         "destination": None,
         "max_passages": 12,
+        "stream": True,
         "local_only_folders": 0,
     }
     assert refused.status_code == 403 and refused.json()["code"] == "chat_ai_disabled"
@@ -906,3 +907,86 @@ def test_call_cut_by_the_turn_deadline_is_a_timeout(
 
     assert run.error_code == "chat_turn_timeout"
     assert stored["ai"]["error_code"] == "chat_turn_timeout"
+
+
+# --- streaming de la respuesta (fase 15, iteración 2) ------------------------------------------------------------------
+
+
+def test_streamed_answer_leaves_a_private_unverified_draft(
+    user_client: TestClient,
+    ready: str,
+    db: Session,
+    litellm: FakeLiteLLM,
+    project: dict[str, object],
+    make_user: Callable[..., User],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Con ``chat_ai_stream`` (por defecto) la respuesta va en streaming: mientras se escribe, el turno guarda el texto
+    de las afirmaciones sin verificar y solo el dueño de la conversación lo lee; al terminar se vacía."""
+    from app.jobs.operations import chat as chat_op
+
+    member = add_member(user_client, project["id"], make_user, "miembro", "viewer")
+    litellm.answers["answer"] = grounded()
+    litellm.stream_chunk = 5
+    monkeypatch.setattr(library_answer, "DRAFT_INTERVAL_SECONDS", 0.0)
+    turn = _ask(user_client, ready, "turno-ia-stream", operation="answer", text="luz", scope={"corpus": "all"})
+    draft_url = f"{ready}/turns/{turn['id']}/draft"
+    seen: list[dict[str, Any]] = []
+    foreign: list[int] = []
+    real_writer = chat_op._draft_writer
+
+    def _writer(ctx: JobContext, turn_id: int) -> Callable[[list[str]], None]:
+        write = real_writer(ctx, turn_id)
+
+        def _spy(claims: list[str]) -> None:
+            write(claims)
+            seen.append(user_client.get(draft_url).json())
+            foreign.append(member.get(draft_url).status_code)
+
+        return _spy
+
+    monkeypatch.setattr(chat_op, "_draft_writer", _writer)
+
+    run = _execute(db, turn["run_id"])
+    final = user_client.get(draft_url)
+    stored = db.get(ChatTurn, turn["id"])
+
+    assert run.status == "succeeded", run.error_message
+    assert litellm.sent("answer")[0].body.get("stream") is True
+    assert seen and all(d["state"] == "running" for d in seen)
+    assert seen[0]["claims"] and seen[-1]["claims"] == ["Dato de S1", "Dato de S2"]
+    assert any(d["claims"][-1] != "Dato de S1" for d in seen[:3])  # el texto crece según llega
+    assert set(foreign) == {404}
+    assert final.status_code == 200 and final.json()["claims"] == [] and final.json()["state"] != "running"
+    assert stored is not None and stored.draft is None
+    events = db.scalars(select(RunEvent).where(RunEvent.run_id == run.id)).all()
+    assert "Dato de S1" not in json.dumps([e.data for e in events], ensure_ascii=False)  # nunca en los eventos del run
+
+
+def test_streaming_can_be_turned_off(
+    user_client: TestClient, admin_of: TestClient, ready: str, db: Session, litellm: FakeLiteLLM
+) -> None:
+    changed = admin_of.patch("/api/v1/admin/settings", json={"values": {"chat_ai_stream": False}})
+    assert changed.status_code == 200, changed.text
+    litellm.answers["answer"] = grounded()
+    turn = _ask(user_client, ready, "turno-ia-sin-stream", operation="answer", text="luz", scope={"corpus": "all"})
+
+    run = _execute(db, turn["run_id"])
+
+    assert run.status == "succeeded", run.error_message
+    assert "stream" not in litellm.sent("answer")[0].body
+    assert user_client.get(f"{ready}/turns/{turn['id']}/draft").json()["claims"] == []
+
+
+def test_draft_of_an_unknown_turn_is_not_found(user_client: TestClient, ready: str) -> None:
+    assert user_client.get(f"{ready}/turns/999999/draft").status_code == 404
+
+
+def test_draft_claims_reads_a_half_written_answer() -> None:
+    assert library_answer.draft_claims("") == []
+    assert library_answer.draft_claims('{"claims": [{"text": "El corte dur') == ["El corte dur"]
+    assert library_answer.draft_claims('{"status": "complete", "claims": [{"kind": "documented", "text": ') == []
+    assert library_answer.draft_claims('{"claims": [{"text": "  "}, {"text": "Dos horas"}]}') == ["Dos horas"]
+    many = ", ".join('{"text": "%s"}' % ("x" * 3000) for _ in range(60))
+    long = library_answer.draft_claims('{"claims": [' + many)
+    assert len(long) == library_answer.MAX_DRAFT_CLAIMS and len(long[0]) == library_answer.MAX_DRAFT_CHARS

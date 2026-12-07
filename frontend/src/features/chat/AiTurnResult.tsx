@@ -286,11 +286,38 @@ function AnswerBody({ projectId, turn, ai }: { projectId: number; turn: Turn; ai
   );
 }
 
+/**
+ * Lo que lleva escrito una respuesta en marcha, **sin verificar** (fase 15, iteración 2): texto plano, sin citas ni
+ * enlaces, con la marca bien visible. No es una región viva (cambia cada segundo); la respuesta final la sustituye.
+ */
+function DraftAnswer({ claims }: { claims: string[] }) {
+  const { t } = useTranslation();
+  return (
+    <Stack gap={4} data-testid="ai-draft" aria-label={t('chat.ai.draft.label')} role="group">
+      <Group gap="xs">
+        <Badge color="yellow" variant="light">
+          {t('chat.ai.draft.unverified')}
+        </Badge>
+        <Text size="xs" c="dimmed">
+          {t('chat.ai.draft.hint')}
+        </Text>
+      </Group>
+      <List size="sm" spacing={2}>
+        {claims.map((claim, index) => (
+          <List.Item key={index}>{claim}</List.Item>
+        ))}
+      </List>
+    </Stack>
+  );
+}
+
 interface AiTurnResultProps {
   projectId: number;
   turn: Turn;
   /** Último progreso del run (solo del turno en curso). */
   progress: RunProgress | null;
+  /** Afirmaciones sin verificar de la respuesta que se está escribiendo (`chat_ai_stream`; vacía si no hay). */
+  draft?: string[];
   stopping: boolean;
   onStop: (turn: Turn) => void;
   onRetry: (turn: Turn) => void;
@@ -306,6 +333,7 @@ export function AiTurnResult({
   projectId,
   turn,
   progress,
+  draft = [],
   stopping,
   onStop,
   onRetry,
@@ -344,6 +372,7 @@ export function AiTurnResult({
         <Text size="xs" c="dimmed">
           {t('chat.ai.stopHint')}
         </Text>
+        {draft.length > 0 && <DraftAnswer claims={draft} />}
       </Stack>
     );
   }

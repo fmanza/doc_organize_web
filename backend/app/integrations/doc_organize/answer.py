@@ -6,7 +6,7 @@
 inmutables, para que el dominio y el worker no dependan de los modelos Pydantic de doc_organize. doc_organize se
 importa **dentro** de cada función (G15): la API nunca carga este módulo en caliente.
 
-Firmas verificadas en el wheel 3.0.0 (y sin cambios en 3.3.0, salvo lo que se indica)::
+Firmas verificadas en el wheel 3.0.0 (y sin cambios en 3.4.0, salvo lo que se indica)::
 
     grounded_answer_schema() -> dict
     validate_citations(answer: GroundedAnswer, passages: Sequence[SourcePassage]) -> CitationReport
@@ -18,6 +18,9 @@ Firmas verificadas en el wheel 3.0.0 (y sin cambios en 3.3.0, salvo lo que se in
         -> TokenCount(task, model, total_tokens, model_used, tokenizer_type, count_source, redacted)
     redact_credentials(text) -> RedactionResult(text, findings)
     AiResponseError > AiStructuredOutputUnsupportedError(message, *, task, model)  # públicos en 3.1.0 (G71)
+    LlmClient.stream_json(task, messages, *, schema, parse, schema_name=None, chunk_timeout_s=None, on_redacted=None)
+        -> LlmTextDelta(text)..., LlmJsonEnd(value, model, response_format, usage, served_model, redacted, ...)  # 3.4.0
+    parse_partial_json(text) -> Any  # 3.4.0: lo recibido hasta ahora, sin validar
 
 Desde doc_organize 3.1.0 (G71), si la respuesta no es JSON, ``complete_json`` repite **una vez** con el esquema en un
 mensaje del sistema y recuerda el modelo; si sigue sin serlo lanza ``AiStructuredOutputUnsupportedError``. Un JSON que
@@ -29,8 +32,10 @@ Los errores del servicio se traducen a ``AiServiceError`` (código sin URL ni cl
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import copy
 import logging
+import time
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
@@ -298,15 +303,40 @@ def max_output_tokens(connection: AiConnection) -> int:
     return int(value) if value else DEFAULT_ANSWER_MAX_TOKENS
 
 
+#: Cada cuánto, como mucho, se entrega el borrador de una respuesta en streaming (segundos).
+DRAFT_INTERVAL_SECONDS: Final = 0.5
+#: Afirmaciones y caracteres por afirmación que lleva un borrador como mucho.
+MAX_DRAFT_CLAIMS: Final = 50
+MAX_DRAFT_CHARS: Final = 2000
+
+
+def draft_claims(received: str) -> list[str]:
+    """Texto de las afirmaciones de una respuesta a medias (``parse_partial_json``, doc_organize 3.4.0), en orden y sin
+    validar: solo lo que ya es texto, sin citas ni tipos. Vacía si aún no hay ninguna."""
+    from doc_organize import parse_partial_json
+
+    partial = parse_partial_json(received)
+    claims = partial.get("claims") if isinstance(partial, dict) else None
+    if not isinstance(claims, list):
+        return []
+    texts = [c["text"] for c in claims if isinstance(c, dict) and isinstance(c.get("text"), str) and c["text"].strip()]
+    return [text[:MAX_DRAFT_CHARS] for text in texts[:MAX_DRAFT_CLAIMS]]
+
+
 def generate(
     connection: AiConnection,
     messages: list[dict[str, str]],
     *,
     on_request: Callable[[], None] | None = None,
+    on_draft: Callable[[list[str]], None] | None = None,
 ) -> Generation:
     """Una llamada a ``answer`` con salida estructurada (``complete_json`` cae a ``json_object`` si el modelo no la
     admite). Los mensajes se redactan otra vez en la librería si ``redact_credentials``. ``on_request`` se llama en
     cada petición HTTP real (reintentos incluidos).
+
+    Con ``on_draft`` (fase 15, iteración 2) la llamada va en streaming (``stream_json``, doc_organize 3.4.0): la misma
+    petición y la misma escalera de formatos, y ``on_draft`` recibe el texto de las afirmaciones según llega, sin
+    validar, como mucho cada ``DRAFT_INTERVAL_SECONDS`` y solo si cambió. El resultado es el mismo que sin él.
 
     Raises:
         AnswerFormatError: La respuesta no es el JSON pedido (G71).
@@ -322,6 +352,8 @@ def generate(
 
     async def _call() -> Any:
         async with LlmClient(ai_settings_for(connection), transport=_counted(connection, on_request)) as llm:
+            if on_draft is not None:
+                return await _streamed(llm, on_draft)
             return await llm.complete_json(
                 TASK,
                 messages,
@@ -329,6 +361,28 @@ def generate(
                 parse=GroundedAnswer.model_validate,
                 schema_name="grounded_answer",
             )
+
+    async def _streamed(llm: Any, draft: Callable[[list[str]], None]) -> Any:
+        from doc_organize import LlmJsonEnd
+
+        received, last = "", 0.0
+        sent: list[str] = []
+        stream = llm.stream_json(
+            TASK, messages, schema=answer_schema(), parse=GroundedAnswer.model_validate, schema_name="grounded_answer"
+        )
+        async with contextlib.aclosing(stream) as events:
+            async for event in events:
+                if isinstance(event, LlmJsonEnd):
+                    return event
+                received += event.text
+                now = time.monotonic()
+                if now - last < DRAFT_INTERVAL_SECONDS:
+                    continue
+                claims = draft_claims(received)
+                if claims and claims != sent:
+                    draft(claims)
+                    sent, last = claims, now
+        raise AiResponseError("El stream de answer terminó sin respuesta")  # no ocurre: la librería lanza antes
 
     try:
         result = asyncio.run(_call())

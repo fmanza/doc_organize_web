@@ -395,6 +395,10 @@
         "label": "Pasajes que se reordenan",
         "hint": "Pasajes de la búsqueda que se envían al modelo de embeddings para reordenarlos en cada pregunta."
       },
+      "chat_ai_stream": {
+        "label": "Mostrar la respuesta mientras se escribe",
+        "hint": "En las preguntas con IA, el texto aparece según lo escribe el modelo, marcado «Sin verificar», y se sustituye por la respuesta con las citas comprobadas al terminar. No cambia la respuesta ni su coste."
+      },
       "chat_retention_days": {
         "label": "Retención de conversaciones (días)",
         "hint": "Las conversaciones sin actividad durante este plazo se borran. 0 = no se borran nunca."
@@ -2447,6 +2451,11 @@
         "localOnly_other": "Los pasajes de {{count}} carpetas «sin IA externa» no se envían."
       },
       "stopHint": "«Detener» cancela la respuesta; lo ya enviado al proveedor puede facturarse igualmente.",
+      "draft": {
+        "label": "Borrador de la respuesta",
+        "unverified": "Sin verificar",
+        "hint": "Así se está escribiendo la respuesta. Las citas se comprueban al terminar: lo que no se pueda comprobar desaparecerá."
+      },
       "state": {
         "queued": "En cola",
         "searching": "Buscando",

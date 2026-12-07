@@ -43,6 +43,6 @@ def follow_run(db: Session, run_id: str, run_status: str, code: str | None) -> i
     closed = db.execute(
         update(ChatTurn)
         .where(ChatTurn.run_id == run_id, ChatTurn.status.in_(CHAT_ACTIVE_TURN_STATUSES))
-        .values(status=status, result=result)
+        .values(status=status, result=result, draft=None)
     )
     return int(getattr(closed, "rowcount", 0) or 0)

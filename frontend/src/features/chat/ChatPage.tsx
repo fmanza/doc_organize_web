@@ -45,6 +45,7 @@ import {
   useConversations,
   useCreateTurn,
   useScopeOptions,
+  useTurnDraft,
   useTurns,
 } from './useChat';
 
@@ -279,6 +280,10 @@ function Conversation({ projectId, conversationId }: { projectId: number; conver
   // Turno con IA en curso (como mucho uno por conversación): su progreso llega por el SSE de su run.
   const activeAi = turns.data?.items.find(isAiActive);
   const { progress } = useRunEvents(activeAi?.run_id ?? '', Boolean(activeAi?.run_id), true);
+  // Con `chat_ai_stream`, lo que lleva escrito una respuesta en marcha (sin verificar; solo `answer`).
+  const streaming =
+    Boolean(options.data?.ai?.stream) && activeAi?.operation === 'answer' && activeAi.state === 'running';
+  const draft = useTurnDraft(projectId, conversationId, activeAi?.id ?? null, streaming);
   const cancel = useCancelRun();
   // Turno con IA cuyos cambios de estado se anuncian: el último enviado o el que está en curso al abrir.
   const [watchedId, setWatchedId] = useState<number | null>(null);
@@ -427,6 +432,7 @@ function Conversation({ projectId, conversationId }: { projectId: number; conver
                 projectId={projectId}
                 turn={turn}
                 progress={turn.id === activeAi?.id ? progress : null}
+                draft={streaming && turn.id === activeAi?.id ? (draft.data?.claims ?? []) : []}
                 stopping={cancel.isPending && cancel.variables === turn.run_id}
                 onStop={stop}
                 onRetry={retry}

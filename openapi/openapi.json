@@ -3154,6 +3154,12 @@
               }
             ],
             "title": "Reason"
+          },
+          "stream": {
+            "default": false,
+            "description": "Las respuestas se ven mientras se escriben, sin verificar (``chat_ai_stream``)",
+            "title": "Stream",
+            "type": "boolean"
           }
         },
         "required": [
@@ -18914,6 +18920,37 @@
         "title": "TurnCreate",
         "type": "object"
       },
+      "TurnDraftOut": {
+        "description": "Borrador de la respuesta de un turno con IA mientras se escribe (``chat_ai_stream``; fase 15, iteración 2).\n\n**Sin verificar**: son las afirmaciones tal como llegan del modelo, antes de comprobar sus citas; pueden cambiar\no desaparecer. ``claims`` está vacío si el turno no está en curso, si aún no ha llegado texto o si el streaming está\ndesactivado. La respuesta buena es la del turno (``GET …/turns``) cuando termina.",
+        "properties": {
+          "claims": {
+            "description": "Afirmaciones sin verificar, en el orden en que llegan",
+            "items": {
+              "type": "string"
+            },
+            "title": "Claims",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "running",
+              "completed",
+              "partial",
+              "error",
+              "cancelled",
+              "interrupted"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "TurnDraftOut",
+        "type": "object"
+      },
       "TurnOut": {
         "description": "Turno revalidado. ``state``: ``completed``/``partial``/``error`` finales; ``queued``/``running`` (con IA, sigue\nal run ``run_id``: progreso por ``GET /runs/{id}/events``, detener con ``POST /runs/{id}/cancel``); ``cancelled``;\n``interrupted`` (el worker se cortó: no es una respuesta final); ``restricted`` (depende de documentos que ya no se\npueden ver: sin resultado ni fuentes). ``result`` depende de la operación (ver la guía); en los turnos con IA,\n``ai`` lo da tipado.",
         "properties": {
@@ -19748,7 +19785,7 @@
   },
   "info": {
     "title": "doc_organize_web",
-    "version": "3.12.0"
+    "version": "3.13.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -25223,6 +25260,76 @@
           }
         },
         "summary": "Buscar, contar o listar sin IA, o preguntar, resumir o comparar con IA",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/conversations/{conversation_id}/turns/{turn_id}/draft": {
+      "get": {
+        "description": "Lo que el modelo lleva escrito de la respuesta, **sin verificar** (``chat_ai_stream``). Privado como la\nconversación: no va por los eventos del run, que ve cualquier miembro del proyecto.",
+        "operationId": "get_turn_draft_api_v1_projects__project_id__conversations__conversation_id__turns__turn_id__draft_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "turn_id",
+            "required": true,
+            "schema": {
+              "title": "Turn Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TurnDraftOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Chat desactivado por un administrador (chat_disabled)"
+          },
+          "404": {
+            "description": "Proyecto o conversación no encontrados (o sin acceso: las conversaciones son privadas)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Borrador sin verificar de un turno con IA en curso",
         "tags": [
           "chat"
         ]

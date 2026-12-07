@@ -505,6 +505,39 @@ dos, gpt-4.1 cita algo menos y retira más, y con qwen la recuperación supera 3
 alternando el modelo de respuestas y el de embeddings). Se mantiene como opción del administrador; revisar con un
 `held_out` mayor o un modelo de embeddings mejor.
 
+### 12. Fase 15 (web 3.13.0), iteración 2: la respuesta mientras se escribe
+
+El streaming de texto chocaba con la respuesta validada: el modelo escribe un JSON (`claims` con sus citas) que solo se
+puede comprobar entero. Decisiones:
+
+- **D1** doc_organize 3.4.0 añade `LlmClient.stream_json`: la misma petición y la misma escalera de formatos que
+  `complete_json` (`json_schema` → `json_object` → esquema en el mensaje del sistema, G71), pero en streaming; entrega
+  `LlmTextDelta` según llega y al final `LlmJsonEnd` con el valor ya validado. Si la respuesta no empieza por JSON se
+  detecta en el primer carácter, antes de entregar nada, así que nunca hay que «retirar» texto mostrado.
+- **D2** Solo la operación «Preguntar» (y su reintento de validación); resumir y comparar siguen sin streaming. La
+  validación de citas, el reintento y lo que se guarda son los mismos que sin streaming.
+- **D3** Lo que llega se lee con `parse_partial_json` (doc_organize 3.4.0) y se guarda **solo el texto de las
+  afirmaciones** (hasta 50, de 2000 caracteres) en `chat_turns.draft` (migración `3006`), como mucho cada 0,5 s y solo
+  si cambió; se vacía al guardar el resultado, al fallar o al cerrar el turno por el run.
+- **D4** **Privacidad**: el borrador no va por los eventos del run (los ve cualquier miembro del proyecto) sino por
+  `GET …/conversations/{cid}/turns/{tid}/draft`, con los mismos permisos que la conversación (404 a cualquier otro).
+  La interfaz lo pide cada segundo mientras hay una pregunta en marcha y lo pinta como texto plano, sin referencias,
+  con la marca **«Sin verificar»**; la respuesta validada lo sustituye al terminar.
+- **D5** Ajuste de instancia `chat_ai_stream`, **activado por defecto**; `ChatAiOut.stream` lo da a la interfaz.
+
+**Medición** (2026-12-07, `stream_json` contra el LiteLLM Proxy local, pregunta y fuentes sintéticas, una ejecución
+por modelo): tiempo hasta el primer texto de una afirmación frente al total de la respuesta.
+
+| Modelo | Primer texto | Respuesta completa |
+|---|---|---|
+| `qwen3.5:9b` (Ollama, local) | 9,9 s | 16,6 s |
+| `gpt-4.1` (Copilot, externo) | 1,7 s | 2,3 s |
+
+Con el modelo local, el usuario ve texto unos 7 s antes; con gpt-4.1 la ganancia es pequeña. Los dos aceptan
+`stream: true` con `json_schema` estricto y entregan un JSON válido al final (gpt-4.1 ordena las claves
+alfabéticamente: `citations` antes que `text`, así que el texto de cada afirmación aparece tras sus citas). Pendiente:
+medirlo con el corpus real y preguntas largas.
+
 ## Alternativas descartadas
 
 - **Producto externo de chat o RAG** (servidor aparte con su propia autenticación): duplica permisos, tenants,
