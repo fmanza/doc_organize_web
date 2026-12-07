@@ -397,7 +397,7 @@
       },
       "chat_ai_stream": {
         "label": "Mostrar la respuesta mientras se escribe",
-        "hint": "En las preguntas con IA, el texto aparece según lo escribe el modelo, marcado «Sin verificar», y se sustituye por la respuesta con las citas comprobadas al terminar. No cambia la respuesta ni su coste."
+        "hint": "En las preguntas, resúmenes y comparaciones con IA, el texto aparece según lo escribe el modelo, marcado «Sin verificar», y se sustituye por la respuesta con las citas comprobadas al terminar. No cambia la respuesta ni su coste."
       },
       "chat_retention_days": {
         "label": "Retención de conversaciones (días)",

@@ -114,10 +114,11 @@ Antes de enviar, el chat dice cuántos pasajes como mucho saldrán, a qué model
 red) o **externo**. La respuesta tarda unos segundos: el turno muestra si está buscando, generando o validando, y
 **Detener** lo cancela (lo ya enviado al proveedor puede facturarse igualmente).
 
-Mientras el modelo escribe una respuesta a **Preguntar**, el turno muestra lo que lleva escrito, marcado **«Sin
-verificar»**: son las afirmaciones tal como llegan, sin referencias, antes de comprobar sus citas. Al terminar las
-sustituye la respuesta validada, que puede tener menos afirmaciones (las que no se pudieron comprobar se retiran). Ese
-borrador solo lo ve el autor de la conversación. Un administrador puede desactivarlo (ajuste **Mostrar la respuesta
+Mientras el modelo escribe una respuesta a **Preguntar**, un resumen o una comparación, el turno muestra lo que lleva
+escrito, marcado **«Sin verificar»**: son las afirmaciones tal como llegan, sin referencias, antes de comprobar sus
+citas. Un resumen largo se hace por partes: lo de las partes ya terminadas sigue a la vista mientras se escribe la
+siguiente. Al terminar las sustituye la respuesta validada, que puede tener menos afirmaciones (las que no se pudieron
+comprobar se retiran y las repetidas entre partes se unen). Ese borrador solo lo ve el autor de la conversación. Un administrador puede desactivarlo (ajuste **Mostrar la respuesta
 mientras se escribe**).
 
 ### Cómo leer la respuesta
@@ -214,7 +215,7 @@ En **Administración › Ajustes**, sección **Chat documental**:
 | Llamadas por turno | 6 | Incluye el reintento de validación y las llamadas de un resumen |
 | Tiempo por turno (s) | 180 | Pasado ese tiempo, el turno se detiene |
 | Respuestas con IA a la vez por usuario | 2 | Además, solo una en curso por conversación |
-| Mostrar la respuesta mientras se escribe | Activado | En «Preguntar», el texto aparece según llega, marcado «Sin verificar» |
+| Mostrar la respuesta mientras se escribe | Activado | En «Preguntar», resumir y comparar, el texto aparece según llega, marcado «Sin verificar» |
 | Reordenar las fuentes con embeddings | Desactivado | En las preguntas con IA, ordena los pasajes también por significado (ver abajo) |
 | Pasajes que se reordenan | 60 | Pasajes de la búsqueda que se envían al modelo de embeddings en cada pregunta |
 

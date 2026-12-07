@@ -439,6 +439,18 @@ def _draft_writer(ctx: JobContext, turn_id: int) -> Callable[[list[str]], None]:
     return _write
 
 
+def _accumulating(draft: Callable[[list[str]], None] | None, written: list[str]) -> Callable[[list[str]], None] | None:
+    """Borrador de un resumen por partes: lo ya validado de las partes anteriores (``written``, que el llamador va
+    ampliando) seguido de lo que llega de la parte en curso; si pasa del tope, las últimas afirmaciones."""
+    if draft is None:
+        return None
+
+    def _write(claims: list[str]) -> None:
+        draft([*written, *claims][-library.MAX_DRAFT_CLAIMS :])
+
+    return _write
+
+
 def _redactor(state: _State) -> Callable[[str], str]:
     return library.redact if state.connection.redact_credentials else (lambda text: text)
 
@@ -723,6 +735,9 @@ def _summarize(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
     removed = downgraded = 0
     retried = part_partial = False
     gaps: list[str] = []
+    # El borrador de cada parte se suma a lo ya validado de las anteriores (fase 15, iteración 3).
+    written: list[str] = []
+    state.draft = _accumulating(state.draft, written)
     for group in groups:
         selection = compose.select_sources(
             group, budget_tokens=budget, max_passages=max_passages, redact=redact, start=len(all_sources) + 1
@@ -735,13 +750,14 @@ def _summarize(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
             "summarize", request=instructions, sources=selection.sources, instructions=_instructions(loaded)
         )
         try:
-            checked = _generate_and_validate(state, messages, selection.sources, soft=True)
+            checked = _generate_and_validate(state, messages, selection.sources, soft=True, stream=True)
         except _OutOfCalls:
             warnings.append("summary_budget")
             break
         state.passages += len(selection.sources)
         all_sources.update({s.source_id: s for s in selection.sources})
         parts.append(checked.claims)
+        written.extend(claim.text[: library.MAX_DRAFT_CHARS] for claim in checked.claims)
         covered.update(s.passage.section or "" for s in selection.sources)
         sent.update(s.passage.passage_id for s in selection.sources)
         # Una parte que el modelo no pudo resumir entera (o que pidió aclaración) deja el resumen parcial.
@@ -824,7 +840,7 @@ def _compare(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
     messages = compose.messages_for(
         "compare", request=instructions, sources=sources, extra=describe, instructions=_instructions(loaded)
     )
-    checked = _generate_and_validate(state, messages, sources, compare=True)
+    checked = _generate_and_validate(state, messages, sources, compare=True, stream=True)
     result = checked.validation.answer
     status = result.status
     if (checked.other_version or compose.has_coverage_warning(warnings)) and status == "complete":

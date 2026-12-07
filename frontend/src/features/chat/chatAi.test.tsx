@@ -416,6 +416,35 @@ describe('ChatPage: responder con IA (fase 13)', () => {
     expect(callsTo(fetchMock, 'GET', `${BASE}/conversations/3/turns/20/draft`).length).toBeGreaterThan(0);
   });
 
+  it('con chat_ai_stream muestra también el borrador de un resumen en marcha', async () => {
+    stubApi(
+      routes({
+        [`GET ${BASE}/chat/scope`]: { body: { ...OPTIONS, ai: { ...AI_LOCAL, stream: true } } },
+        [`GET ${BASE}/conversations/3/turns`]: {
+          body: {
+            items: [
+              aiTurn({
+                state: 'running',
+                operation: 'summarize',
+                request: { operation: 'summarize', scope: SCOPE, text: 'Resume', output: '2025/informe.md' },
+              }),
+            ],
+            total: 1,
+          },
+        },
+        [`GET ${BASE}/conversations/3/turns/20/draft`]: {
+          body: { state: 'running', claims: ['El informe trata del plazo'] },
+        },
+      }),
+    );
+
+    renderRoute('/projects/7/chat?c=3');
+
+    const article = await screen.findByRole('article', { name: 'Consulta 1' });
+    const draft = await within(article).findByRole('group', { name: 'Borrador de la respuesta' });
+    expect(within(draft).getByText('El informe trata del plazo')).toBeInTheDocument();
+  });
+
   it('sin chat_ai_stream no pide el borrador', async () => {
     const fetchMock = stubApi(
       routes({

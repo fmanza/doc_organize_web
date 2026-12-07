@@ -49,6 +49,9 @@ import {
   useTurns,
 } from './useChat';
 
+/** Operaciones con IA que dejan borrador mientras se escriben (fase 15, iteraciones 2 y 3). */
+const STREAMED_OPERATIONS: ReadonlySet<string> = new Set(['answer', 'summarize', 'compare']);
+
 /** Resumen del ámbito de un turno para su cabecera («Contexto · vigentes · 2 filtros»). */
 function scopeSummary(t: TFunction, scope: Partial<ChatScope>) {
   const filters =
@@ -280,9 +283,12 @@ function Conversation({ projectId, conversationId }: { projectId: number; conver
   // Turno con IA en curso (como mucho uno por conversación): su progreso llega por el SSE de su run.
   const activeAi = turns.data?.items.find(isAiActive);
   const { progress } = useRunEvents(activeAi?.run_id ?? '', Boolean(activeAi?.run_id), true);
-  // Con `chat_ai_stream`, lo que lleva escrito una respuesta en marcha (sin verificar; solo `answer`).
+  // Con `chat_ai_stream`, lo que lleva escrito una respuesta, un resumen o una comparación en marcha (sin verificar).
   const streaming =
-    Boolean(options.data?.ai?.stream) && activeAi?.operation === 'answer' && activeAi.state === 'running';
+    Boolean(options.data?.ai?.stream) &&
+    activeAi !== undefined &&
+    STREAMED_OPERATIONS.has(activeAi.operation) &&
+    activeAi.state === 'running';
   const draft = useTurnDraft(projectId, conversationId, activeAi?.id ?? null, streaming);
   const cancel = useCancelRun();
   // Turno con IA cuyos cambios de estado se anuncian: el último enviado o el que está en curso al abrir.

@@ -5,6 +5,22 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+Chat documental, fase 15 (iteración 3): el resumen y la comparación también se ven mientras se escriben
+([ADR-019](docs/adr/ADR-019-chat-documental.md) §13). G49 se cierra sin hacerse
+([DOC_ORGANIZE_GAPS](docs/plan/DOC_ORGANIZE_GAPS.md)).
+
+### Changed
+
+- **Chat con IA**: con `chat_ai_stream`, resumir y comparar muestran lo que lleva escrito el modelo, marcado «Sin
+  verificar» y solo para el autor, como ya hacía «Preguntar». En un resumen por partes, lo validado de las partes
+  terminadas sigue a la vista mientras se escribe la siguiente (como mucho las 50 últimas afirmaciones). La validación,
+  el reintento y lo que se guarda no cambian; sin migración ni cambios en la API.
+
+### Dependencies
+
+- CI: `astral-sh/setup-uv` 10.4.2 y `actions/setup-node` 7.2.0 (Dependabot, #198).
+- Frontend: 19 dependencias del grupo `frontend` actualizadas (Dependabot, #204).
+
 ## [3.13.0] - 2026-12-07
 
 doc_organize 3.4.0 (antes 3.0.0): se retiran los rodeos de G47 y G71

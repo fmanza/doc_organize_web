@@ -990,3 +990,96 @@ def test_draft_claims_reads_a_half_written_answer() -> None:
     many = ", ".join('{"text": "%s"}' % ("x" * 3000) for _ in range(60))
     long = library_answer.draft_claims('{"claims": [' + many)
     assert len(long) == library_answer.MAX_DRAFT_CLAIMS and len(long[0]) == library_answer.MAX_DRAFT_CHARS
+
+
+# --- streaming de resumir y comparar (fase 15, iteración 3) ----------------------------------------------------------
+
+
+def _spy_drafts(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
+    """Lo que el turno guarda como borrador en cada entrega, en orden."""
+    from app.jobs.operations import chat as chat_op
+
+    seen: list[list[str]] = []
+    real_writer = chat_op._draft_writer
+
+    def _writer(ctx: JobContext, turn_id: int) -> Callable[[list[str]], None]:
+        write = real_writer(ctx, turn_id)
+
+        def _spy(claims: list[str]) -> None:
+            write(claims)
+            seen.append(claims)
+
+        return _spy
+
+    monkeypatch.setattr(chat_op, "_draft_writer", _writer)
+    monkeypatch.setattr(library_answer, "DRAFT_INTERVAL_SECONDS", 0.0)
+    return seen
+
+
+def test_streamed_summary_keeps_the_earlier_parts_in_the_draft(
+    user_client: TestClient, summary_doc: str, db: Session, litellm: FakeLiteLLM, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Un resumen por partes va en streaming en cada parte, y el borrador de una parte va detrás de lo ya validado
+    de las anteriores: no se borra al empezar la siguiente."""
+    db.add(AppSetting(key="chat_ai_max_passages", value=1))
+    db.commit()
+    litellm.answers["answer"] = grounded()
+    litellm.stream_chunk = 5
+    seen = _spy_drafts(monkeypatch)
+
+    run, stored = _summarize(user_client, summary_doc, db)
+
+    assert run.status == "succeeded", run.error_message
+    sent = litellm.sent("answer")
+    assert len(sent) == 3 and all(request.body.get("stream") is True for request in sent)
+    assert seen[-1] == ["Dato de S1", "Dato de S2", "Dato de S3"]
+    later = [draft for draft in seen if len(draft) > 1]
+    assert later and all(draft[0] == "Dato de S1" for draft in later)
+    assert stored["ai"]["claims"] and db.get(ChatTurn, stored["id"]).draft is None  # type: ignore[union-attr]
+
+
+def test_streamed_compare_leaves_a_draft(
+    user_client: TestClient,
+    admin_of: TestClient,
+    project: dict[str, object],
+    db: Session,
+    migrated: Settings,
+    litellm: FakeLiteLLM,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = conversion(migrated)
+    _write_output(root, "2025/contrato_v1.md", "# Contrato\n\nEl plazo de pago es de 30 días.", "contrato_v1.pdf")
+    _write_output(root, "2025/contrato_v2.md", "# Contrato\n\nEl plazo de pago es de 15 días.", "contrato_v2.pdf")
+    _index(migrated, project)
+    _destination(admin_of, "local")
+    url = _conversation(user_client, project)
+    litellm.answers["answer"] = grounded(prefix_tags=True)
+    seen = _spy_drafts(monkeypatch)
+
+    turn = _ask(
+        user_client,
+        url,
+        "turno-ia-0001",
+        operation="compare",
+        outputs=["2025/contrato_v1.md", "2025/contrato_v2.md"],
+        scope={"corpus": "all"},
+    )
+    run = _execute(db, turn["run_id"])
+
+    assert run.status == "succeeded", run.error_message
+    assert litellm.sent("answer")[0].body.get("stream") is True
+    assert seen and len(seen[-1]) == 2
+    assert user_client.get(f"{url}/turns/{turn['id']}/draft").json()["claims"] == []
+
+
+def test_accumulated_draft_keeps_the_last_claims() -> None:
+    from app.jobs.operations import chat as chat_op
+
+    got: list[list[str]] = []
+    written = [f"parte {i}" for i in range(library_answer.MAX_DRAFT_CLAIMS)]
+    write = chat_op._accumulating(got.append, written)
+
+    assert chat_op._accumulating(None, written) is None
+    assert write is not None
+    write(["nueva"])
+    assert len(got[0]) == library_answer.MAX_DRAFT_CLAIMS and got[0][-1] == "nueva" and got[0][0] == "parte 1"

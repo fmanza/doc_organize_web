@@ -250,7 +250,7 @@ Especificación: [PROMPT_CHAT_DOCUMENTAL.md](PROMPT_CHAT_DOCUMENTAL.md) (v1.5, �
 | 12 | Consulta sin IA — **cerrada** (2026-12-05, 3.9.0) | 3.9.0 | — (consume 2.15.2; rodeos de G53–G57, G59, G62, G67 y G68) |
 | 13 | Consulta con IA — **cerrada** (2026-12-06, 3.10.0, `GO_CONDICIONAL`) | 3.10.0 | Tarea `answer` (G63), 3.0.0 (G70) |
 | 14 | Reutilización y entrega — **cerrada** (2026-12-06, 3.11.0, `GO_CONDICIONAL`) | 3.11.0 | — (consume 3.0.0) |
-| 15 | Ampliaciones justificadas — iteración 1 (reordenación, desactivada, 3.12.0); iteración 2 (respuesta mientras se escribe, 3.13.0) | 3.12.0, 3.13.0 | Según el caso (G58, G60, G61, G66…) |
+| 15 | Ampliaciones justificadas — iteración 1 (reordenación, desactivada, 3.12.0); iteración 2 (respuesta mientras se escribe, 3.13.0); iteración 3 (resumir y comparar mientras se escriben, triaje, 3.14.0) | 3.12.0, 3.13.0, 3.14.0 | Según el caso (G58, G60, G61, G66…) |
 
 ### Fase 11 — Inspección y línea base
 
@@ -333,7 +333,13 @@ descartado o pendiente se registra. **Cierre**: mejora demostrada sin degradar p
 > **Iteración 2 (2026-12-07, 3.13.0)**: la respuesta a «Preguntar» se ve mientras se escribe, marcada «Sin verificar»
 > y solo para el autor (doc_organize 3.4.0: `stream_json` y `parse_partial_json`), **activada** por defecto. Primer
 > texto a 9,9 s de 16,6 s con `qwen3.5:9b` y a 1,7 s de 2,3 s con `gpt-4.1`
-> ([ADR-019 §12](../adr/ADR-019-chat-documental.md)). Siguen pendientes las demás ampliaciones.
+> ([ADR-019 §12](../adr/ADR-019-chat-documental.md)).
+
+> **Iteración 3 (2026-12-08, 3.14.0)**: resumir y comparar también se ven mientras se escriben. Con `qwen3.5:9b`, el
+> primer texto de un resumen de 3 partes llega a 12,6 s de 118 s; con `gpt-4.1`, a 1,8 s de 13,8 s. Triaje del resto
+> ([ADR-019 §13](../adr/ADR-019-chat-documental.md)): la siguiente candidata son los agentes (búsqueda iterativa);
+> el análisis exhaustivo no se hace por ahora; compartir en el tenant espera decisión de negocio; la consulta visual es
+> viable con los modelos actuales, a falta de decidir el destino de las imágenes.
 
 ## Mejoras opcionales (decidir al planificar)
 

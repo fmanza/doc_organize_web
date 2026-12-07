@@ -536,7 +536,43 @@ por modelo): tiempo hasta el primer texto de una afirmación frente al total de 
 Con el modelo local, el usuario ve texto unos 7 s antes; con gpt-4.1 la ganancia es pequeña. Los dos aceptan
 `stream: true` con `json_schema` estricto y entregan un JSON válido al final (gpt-4.1 ordena las claves
 alfabéticamente: `citations` antes que `text`, así que el texto de cada afirmación aparece tras sus citas). Pendiente:
-medirlo con el corpus real y preguntas largas.
+medirlo con el corpus real y preguntas largas (hecho para resumir y comparar en el §13).
+
+### 13. Fase 15 (web 3.14.0), iteración 3: resumir y comparar mientras se escriben; triaje del resto
+
+Aprobado el 2026-12-08 (`.ai/sessions/2026-12-08-chat-fase15-iter3/PLAN.md`). Amplía la D2 del §12:
+
+- **D6** Resumir y comparar usan el mismo streaming que «Preguntar» (mismo ajuste `chat_ai_stream`, mismo endpoint
+  privado, misma marca «Sin verificar»). Sin cambios en doc_organize, la base de datos ni la API.
+- **D7** Un resumen se hace por partes: el borrador de cada parte va detrás del texto ya validado de las anteriores,
+  así que lo escrito no desaparece al empezar la siguiente parte. Con más de 50 afirmaciones se muestran las últimas.
+
+**Medición** (2026-12-08, documentos reales del corpus privado, troceo, partes y mensajes de la web con los ajustes
+por defecto, `stream_json` contra el LiteLLM Proxy local, una ejecución por modelo): resumir una guía de 27 KB
+(31 pasajes, 3 partes) y comparar dos versiones de un manual de 32 KB (12 fuentes).
+
+| Modelo | Resumir: primer texto · total | Comparar: primer texto · total |
+|---|---|---|
+| `qwen3.5:9b` (Ollama, local, contexto 32 768) | 12,6 s · 118,0 s | 3,1 s · 32,3 s |
+| `gpt-4.1` (Copilot, externo) | 1,8 s · 13,8 s | 1,0 s · 7,1 s |
+
+Con el modelo local, el primer texto de un resumen llega casi dos minutos antes que la respuesta validada; en cada
+parte siguiente, a unos 2,5 s de empezarla. Con el alias de Ollama sin contexto ampliado (4 096 tokens) la petición se
+trunca y no hay JSON válido: el alias de respuestas necesita `num_ctx` ampliado, como ya exigía la fase 13.
+
+**Triaje del resto de la fase 15** (con las cifras de la iteración 1, BM25, corpus real de 213 documentos y 46
+consultas, `gpt-4.1`): llegan al contexto el **81 %** de las fuentes esperadas y se citan el **64 %** (umbral 0,70).
+Es decir, unas 19 de cada 100 fuentes esperadas se pierden en la recuperación y otras 17 están en el contexto pero no
+se citan (en el diagnóstico del §8, sobre todo copias o versiones de una fuente ya citada).
+
+| Ampliación | Decisión |
+|---|---|
+| Agentes con `AgentRunner` | Siguiente candidata: una búsqueda iterativa (el agente reformula y vuelve a buscar) ataca la pérdida en la recuperación. Puerta: fuentes esperadas citadas ≥ 0,70 en `held_out` sin empeorar abstención ni retiradas, con su coste en llamadas y latencia |
+| Análisis exhaustivo (todo el ámbito) | No se hace por ahora: con 213 documentos y unos 20 000 pasajes son cientos de llamadas por turno, fuera de los presupuestos D2 |
+| Agent Skills (subconjunto) | Después de los agentes, si pasan su puerta |
+| Compartir conversaciones en el tenant | Espera decisión de negocio: hoy son privadas (decisión 7) |
+| Consulta visual de figuras | Viable: `gpt-4.1` (externo) y `qwen3.5:9b` (local) aceptan imágenes por el proxy (prueba del 2026-12-08); `qwen2.5` 7B las rechaza y `qwen3.8:27b` no respondió en la prueba. Falta decidir el destino de las imágenes (ADR-020) y medir |
+| Reordenación con embeddings | Hecha y desactivada (§11); repetir con un `held_out` mayor o un modelo de embeddings mejor |
 
 ## Alternativas descartadas
 
