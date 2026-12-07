@@ -25316,7 +25316,7 @@
     },
     "/api/v1/projects/{project_id}/documents": {
       "get": {
-        "description": "Documentos de la caché de doc_organize (por carpeta de origen y ruta si no se pide otro orden), con su estado\nde conversión. La búsqueda mira la ruta relativa a la carpeta, nunca la del servidor.",
+        "description": "Documentos de la caché de doc_organize (por carpeta de origen y ruta si no se pide otro orden), con su estado\nde conversión. La búsqueda mira la ruta relativa a la carpeta, nunca la del servidor. Lo excluido del proyecto que\nsiga en la caché ni aparece ni cuenta (ADR-017).",
         "operationId": "list_documents_api_v1_projects__project_id__documents_get",
         "parameters": [
           {

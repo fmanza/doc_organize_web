@@ -38,13 +38,13 @@ from app.core.redact import PathRedactor
 from app.db.models import Project, Run, ScanError, ScannedFolder, Worker, utcnow
 from app.domain.identity import audit
 from app.domain.identity.audit import AuditAction
-from app.domain.projects.exclusions import PathFilter
 from app.domain.runs.operations import ScanParams
 from app.domain.runs.results import RESUME_KEY, ScanResult, ScanResume, parse_result_as
 from app.domain.scan.options import missing_options
 from app.domain.scan.state import folder_state
 from app.integrations import doc_organize as library
 from app.integrations.doc_organize import ScanFailure, ScanOutcome, ScanProgress, ScanRequest
+from app.integrations.doc_organize.cache import cache_exclusions
 from app.jobs.context import JobCancelled, JobContext, JobFailed, JobRecycle
 from app.jobs.operations._files import ProjectPaths, measure, project_paths, require_rw, resolve_in
 from app.jobs.operations.common import WORKER_CONTEXT, require_project
@@ -198,7 +198,7 @@ def _preview(ctx: JobContext, folders: list[Folder], output: Path, patterns: lis
     total = sum(len(paths) for paths in caches.values())
     index = missing = excluded = 0
     for folder in folders:
-        matcher = PathFilter([folder.absolute], folder.excluded, patterns)
+        matcher = cache_exclusions([folder.absolute], folder.excluded, patterns)
         for path in caches[folder.subpath]:
             index += 1
             if index % 200 == 0:

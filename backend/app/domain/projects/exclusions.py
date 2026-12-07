@@ -244,39 +244,17 @@ def set_exclusions(
     return get_exclusions(project, settings)
 
 
-class PathFilter:
-    """Si una ruta absoluta de la caché queda excluida (worker, ADR-017).
-
-    Mismo criterio que ``EntryFilter.covers_cached`` de doc_organize (que es de uso interno y no se importa); también lo
-    usa la vista previa de «forzar» del escaneo: rutas comparadas con ``normcase`` por prefijo, y patrones
-    ``fnmatch`` sobre el nombre en minúsculas de cada tramo por debajo de la carpeta escaneada que la contiene.
-    """
-
-    def __init__(self, roots: Iterable[Path], excluded: Iterable[Path], patterns: Sequence[str]) -> None:
-        self._roots = sorted((os.path.normcase(str(r)) for r in roots), key=len, reverse=True)
-        self._excluded = [os.path.normcase(str(path)).rstrip(os.sep) for path in excluded]
-        self._regex = re.compile("|".join(translate(p.lower()) for p in patterns)) if patterns else None
-
-    @property
-    def empty(self) -> bool:
-        return not self._excluded and self._regex is None
-
-    def covers(self, path: str) -> bool:
-        key = os.path.normcase(path)
-        if any(key == ex or key.startswith(ex + os.sep) for ex in self._excluded):
-            return True
-        if self._regex is None:
-            return False
-        for root in self._roots:
-            prefix = root.rstrip(os.sep) + os.sep
-            if key.startswith(prefix):
-                return any(self._regex.match(part.lower()) for part in key[len(prefix) :].split(os.sep) if part)
-        return False
+def absolute_exclusions(location_root: Path, exclusion: EffectiveExclusion) -> list[Path]:
+    """Rutas excluidas como rutas absolutas bajo la raíz real de la ubicación (filtro del worker, ADR-017)."""
+    return [location_root / path for path in exclusion.paths]
 
 
-def path_filter(location_root: Path, roots: Iterable[Path], exclusion: EffectiveExclusion) -> PathFilter:
-    """``PathFilter`` de una exclusión efectiva: une las rutas relativas con la raíz real de la ubicación."""
-    return PathFilter(roots, [location_root / path for path in exclusion.paths], exclusion.patterns)
+def folder_exclusion(exclusion: EffectiveExclusion, folder: str, root: Path) -> list[Path]:
+    """Rutas excluidas que afectan a la carpeta de origen ``folder``, absolutas bajo su raíz resuelta ``root`` (la que
+    guarda la caché): las de dentro de ella y, si una exclusión cubre la carpeta entera, la propia ``root``."""
+    if any(path == folder or folder.startswith(path + "/") for path in exclusion.paths):
+        return [root]
+    return [root / path for path in exclusion.for_folder(folder)]
 
 
 def _nfc(value: str) -> str:
@@ -286,7 +264,7 @@ def _nfc(value: str) -> str:
 class OutputExclusion:
     """Si una salida de ``Conversión/`` queda excluida, sin tocar el disco (búsqueda de la API, chat fase 11).
 
-    Mismo criterio que ``PathFilter`` pero sobre rutas relativas con ``/`` y comparadas en NFC (un nombre creado en
+    Mismo criterio que ``CacheExclusions`` de doc_organize (G47) pero sobre rutas relativas con ``/`` y comparadas en NFC (un nombre creado en
     macOS llega en NFD): prefijo de las rutas excluidas (relativas a la ubicación) y patrones ``fnmatch`` sobre el
     nombre en minúsculas de cada tramo por debajo de la carpeta de origen.
 

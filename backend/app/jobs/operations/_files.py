@@ -16,8 +16,9 @@ from app.db.models import Location, Project
 from app.domain.locations.errors import FolderNotFoundError, InvalidRelativePathError, LocationUnavailableError
 from app.domain.locations.paths import ResolvedPath, resolve_within
 from app.domain.projects import exclusions as project_exclusions
-from app.domain.projects.exclusions import EffectiveExclusion, PathFilter
+from app.domain.projects.exclusions import EffectiveExclusion
 from app.domain.projects.service import state_dir
+from app.integrations.doc_organize.cache import PathMatcher, cache_exclusions
 from app.jobs.context import JobContext, JobFailed
 
 if TYPE_CHECKING:
@@ -189,8 +190,9 @@ def exclusion_filter(
     project: Project,
     roots: list[Path],
     snapshot: ExclusionSnapshot | None = None,
-) -> PathFilter:
-    """Filtro de la exclusión efectiva del proyecto para las rutas de su caché (web 2.7, ADR-017).
+) -> PathMatcher:
+    """Filtro de la exclusión efectiva del proyecto para las rutas de su caché (web 2.7, ADR-017): ``CacheExclusions``
+    de doc_organize 3.2.0 (G47), el criterio exacto del escaneo.
 
     Con ``snapshot`` (la copia que hizo la API al encolar, p. ej. la vista previa de duplicados) usa esa; si no, la
     vigente al empezar el run. ``roots`` son las carpetas de origen resueltas (``source_folders``).
@@ -202,6 +204,6 @@ def exclusion_filter(
             fresh = db.get(Project, project.id)
             exclusion = project_exclusions.effective(db, fresh) if fresh is not None else EffectiveExclusion()
     if not exclusion.paths and not exclusion.patterns:
-        return PathFilter([], [], [])
+        return cache_exclusions([], [], [])
     location_root = resolve_in(project.source_location, "", ctx).absolute
-    return project_exclusions.path_filter(location_root, roots, exclusion)
+    return cache_exclusions(roots, project_exclusions.absolute_exclusions(location_root, exclusion), exclusion.patterns)

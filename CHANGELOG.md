@@ -5,6 +5,25 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+doc_organize 3.3.0 (antes 3.0.0): se retiran los rodeos de G47 y G71
+([DOC_ORGANIZE_GAPS](docs/plan/DOC_ORGANIZE_GAPS.md)).
+
+### Changed
+
+- **Documentos**: lo excluido del proyecto que siga en la caché ya no aparece en el listado ni cuenta en su total, en
+  los tipos ni en las subcarpetas (doc_organize 3.2.0, G47: `exclude=` filtra en SQL). Se retira el aviso «lo que de
+  ellas siga en la caché aparece aquí».
+- **Exclusiones**: el filtro del worker (duplicados, contexto, exportaciones) y la vista previa de «Forzar
+  reconversión» usan `CacheExclusions` de doc_organize en vez de su copia del criterio (`PathFilter`, retirado).
+- **Chat con IA** (G71): si el modelo no devuelve JSON, doc_organize 3.1.0 repite una vez con el esquema en el mensaje
+  del sistema; un modelo que ignora `json_schema` pero sigue el esquema así ya responde (dos peticiones en el uso del
+  turno). Si sigue sin JSON, el turno termina como antes en `chat_model_incompatible`. `AiResponseError` y
+  `AiStructuredOutputUnsupportedError` se importan de la API pública de doc_organize.
+
+### Dependencies
+
+- `doc_organize` 3.3.0 (wheel de la release v3.3.0, hash en `uv.lock`), con las mismas dependencias que la 3.0.0.
+
 ## [3.12.0] - 2026-12-07
 
 Chat documental, fase 15 (iteración 1): reordenación de las fuentes con embeddings

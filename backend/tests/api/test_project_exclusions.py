@@ -15,8 +15,9 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.db.models import AuditEntry, Location, Project, Run, Tenant, User, utcnow
-from app.domain.projects.exclusions import SYSTEM_PATTERNS, EffectiveExclusion, PathFilter, check_project_patterns
+from app.domain.projects.exclusions import SYSTEM_PATTERNS, EffectiveExclusion, check_project_patterns, folder_exclusion
 from app.domain.scan.errors import InvalidExclusionError
+from app.integrations.doc_organize.cache import cache_exclusions
 from tests.conftest import USER_PASSWORD, login_as, project_payload
 
 
@@ -227,9 +228,10 @@ def test_effective_exclusion_per_folder_and_fingerprint() -> None:
     assert exclusion.fingerprint() != EffectiveExclusion(paths=["2024/a"], patterns=["*.tmp"]).fingerprint()
 
 
-def test_path_filter_covers_paths_and_patterns_under_the_root(tmp_path: Path) -> None:
-    root = tmp_path / "origen" / "2024"
-    matcher = PathFilter([root], [root / "fotos"], ["#recycle", "~$*"])
+def test_cache_exclusions_cover_paths_and_patterns_under_the_root(tmp_path: Path) -> None:
+    """El filtro del worker es ``CacheExclusions`` de doc_organize 3.2.0 (G47): el criterio exacto del escaneo."""
+    root = tmp_path.resolve() / "origen" / "2024"
+    matcher = cache_exclusions([root], [root / "fotos"], ["#recycle", "~$*"])
 
     assert matcher.covers(str(root / "fotos" / "a.jpg"))
     assert matcher.covers(str(root / "fotos"))
@@ -238,8 +240,21 @@ def test_path_filter_covers_paths_and_patterns_under_the_root(tmp_path: Path) ->
     assert matcher.covers(str(root / "actas" / "~$acta.docx"))
     assert not matcher.covers(str(root / "actas" / "acta.docx"))
     # Los patrones solo miran los tramos por debajo de la carpeta escaneada.
-    assert not PathFilter([root], [], ["origen"]).covers(str(root / "a.pdf"))
-    assert PathFilter([], [], []).empty
+    assert not cache_exclusions([root], [], ["origen"]).covers(str(root / "a.pdf"))
+    assert cache_exclusions([], [], []).empty
+
+
+def test_folder_exclusion_is_relative_to_the_cached_root(tmp_path: Path) -> None:
+    """Las rutas excluidas (relativas a la ubicación) pasan a absolutas bajo la raíz de cada carpeta de origen; una
+    exclusión que cubre la carpeta entera la excluye toda."""
+    root = tmp_path / "real" / "2024"
+    exclusion = EffectiveExclusion(paths=["2024/fotos", "2024/actas/borrador.docx", "2025/fotos"], patterns=["*.tmp"])
+
+    assert folder_exclusion(exclusion, "2024", root) == [root / "fotos", root / "actas" / "borrador.docx"]
+    assert folder_exclusion(exclusion, "2026", root) == []
+    assert folder_exclusion(EffectiveExclusion(paths=["2024"]), "2024/enero", root) == [root]
+    assert folder_exclusion(EffectiveExclusion(paths=["2024"]), "2024", root) == [root]
+    assert folder_exclusion(EffectiveExclusion(paths=["2024"]), "2024-b", root) == []
 
 
 def test_project_patterns_reject_match_all() -> None:

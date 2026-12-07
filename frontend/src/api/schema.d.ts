@@ -1416,7 +1416,8 @@ export interface paths {
         /**
          * Documentos del proyecto
          * @description Documentos de la caché de doc_organize (por carpeta de origen y ruta si no se pide otro orden), con su estado
-         *     de conversión. La búsqueda mira la ruta relativa a la carpeta, nunca la del servidor.
+         *     de conversión. La búsqueda mira la ruta relativa a la carpeta, nunca la del servidor. Lo excluido del proyecto que
+         *     siga en la caché ni aparece ni cuenta (ADR-017).
          */
         get: operations["list_documents_api_v1_projects__project_id__documents_get"];
         put?: never;

@@ -39,9 +39,10 @@ en las exportaciones ZIP y Excel. Se suman cuatro niveles:
 
 - La pantalla de escaneo muestra, debajo de las carpetas, las exclusiones del proyecto que se suman a las de cada una.
 - El detalle de cada escaneo y de cada búsqueda de duplicados dice qué exclusiones usó.
-- **Lo ya convertido sigue en la caché** hasta un «Forzar reconversión»: no se usa, pero ocupa espacio y aparece en el
-  [listado de documentos](documentos.md), que avisa de ello. El índice de búsqueda de texto sigue encontrándolo hasta
-  forzar la reconversión.
+- **Lo ya convertido sigue en la caché** hasta un «Forzar reconversión»: no se usa ni aparece en el
+  [listado de documentos](documentos.md) (desde la 3.13, tampoco cuenta en sus totales, tipos y subcarpetas), pero
+  ocupa espacio. El índice de búsqueda de texto lo guarda hasta forzar la reconversión, aunque la búsqueda no lo
+  muestra.
 - Un contexto construido antes de excluir una carpeta aparece como desfasado hasta reconstruirlo.
 
 ## Opciones
