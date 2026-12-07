@@ -121,6 +121,7 @@ export function metaTexts(ai: AiTurn, t: TFunction): string[] {
   if (ai.destination) {
     lines.push(t('chat.ai.meta.destination', { destination: t(`chat.ai.destination.${ai.destination}`) }));
   }
+  if (ai.rerank === 'embeddings') lines.push(t('chat.ai.meta.reranked'));
   if (ai.usage && ai.usage.calls > 0) {
     const values = {
       count: ai.usage.calls,

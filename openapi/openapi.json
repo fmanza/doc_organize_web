@@ -757,7 +757,7 @@
         "type": "object"
       },
       "AiTurnOut": {
-        "description": "Resultado de un turno con IA (``mode=ai``), generado con IA. ``status``: estado de la respuesta (``complete``\nnunca con avisos de cobertura). ``error_code`` en los turnos ``error`` (``chat_model_incompatible``,\n``chat_turn_timeout``, ``ai_auth``, ``ai_connection``, ``ai_error``…). ``text``: compuesto en el servidor (texto\nplano). ``warnings``: ``coverage:<motivo>``, ``local_only_removed``, ``context_budget``, ``claims_removed``,\n``validation_retry``, ``no_passages``, ``summary_budget``, ``no_differences``.",
+        "description": "Resultado de un turno con IA (``mode=ai``), generado con IA. ``status``: estado de la respuesta (``complete``\nnunca con avisos de cobertura). ``error_code`` en los turnos ``error`` (``chat_model_incompatible``,\n``chat_turn_timeout``, ``ai_auth``, ``ai_connection``, ``ai_error``…). ``text``: compuesto en el servidor (texto\nplano). ``warnings``: ``coverage:<motivo>``, ``local_only_removed``, ``context_budget``, ``claims_removed``,\n``validation_retry``, ``no_passages``, ``summary_budget``, ``no_differences``, ``rerank_unavailable``,\n``rerank_failed``.",
         "properties": {
           "ai_generated": {
             "default": true,
@@ -928,6 +928,22 @@
             },
             "title": "Reasons",
             "type": "array"
+          },
+          "rerank": {
+            "anyOf": [
+              {
+                "enum": [
+                  "bm25",
+                  "embeddings"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Orden de las fuentes (fase 15): `embeddings` (BM25 + embeddings) o `bm25`; sin valor, sin reordenar",
+            "title": "Rerank"
           },
           "sections": {
             "anyOf": [
@@ -3227,6 +3243,39 @@
             ],
             "title": "Destination"
           },
+          "embed_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Embed Model"
+          },
+          "embed_reused": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Embed Reused"
+          },
+          "embedded": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Embedded"
+          },
           "error_code": {
             "anyOf": [
               {
@@ -3295,6 +3344,17 @@
               }
             ],
             "title": "Prompt Tokens"
+          },
+          "rerank": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rerank"
           },
           "served_model": {
             "anyOf": [
@@ -19688,7 +19748,7 @@
   },
   "info": {
     "title": "doc_organize_web",
-    "version": "3.11.1"
+    "version": "3.12.0"
   },
   "openapi": "3.1.0",
   "paths": {

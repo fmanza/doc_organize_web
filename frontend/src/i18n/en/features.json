@@ -387,6 +387,14 @@
         "label": "AI answers at once per user",
         "hint": "AI turns running at once per user; also, only one per conversation."
       },
+      "chat_ai_rerank": {
+        "label": "Rerank sources with embeddings",
+        "hint": "For AI questions, also orders the search passages by meaning with the embeddings model (task \"embed\", with its destination classified). If it fails, the search order is used."
+      },
+      "chat_ai_rerank_candidates": {
+        "label": "Passages to rerank",
+        "hint": "Search passages sent to the embeddings model to rerank them on each question."
+      },
       "chat_retention_days": {
         "label": "Conversation retention (days)",
         "hint": "Conversations with no activity for this long are deleted. 0 = never deleted."
@@ -2489,6 +2497,8 @@
         "no_passages": "There are no relevant passages in this scope: the model was not called.",
         "summary_budget": "The call budget was not enough for the whole document.",
         "no_differences": "The two versions have no text differences.",
+        "rerank_unavailable": "Sources were not reranked: the embeddings model has no destination allowed in this project.",
+        "rerank_failed": "Sources could not be reranked with embeddings: the search order was used.",
         "downgraded_one": "{{count}} statement became an inference: its citation was not enough.",
         "downgraded_other": "{{count}} statements became inferences: their citations were not enough.",
         "other_version_removed_one": "{{count}} statement was removed because it relied only on the other version.",
@@ -2520,6 +2530,7 @@
         "model": "Model: {{model}}",
         "modelServed": "Model: {{model}} → {{served}}",
         "destination": "Destination: {{destination}}",
+        "reranked": "Sources reranked with embeddings",
         "usageMeasured_one": "Measured usage: {{prompt}} tokens sent and {{completion}} generated in {{count}} call",
         "usageMeasured_other": "Measured usage: {{prompt}} tokens sent and {{completion}} generated in {{count}} calls",
         "usageEstimated_one": "Estimated usage: {{prompt}} tokens sent and {{completion}} generated in {{count}} call",

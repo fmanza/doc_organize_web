@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 
-import { aiTurnMarkdown, inertMarkdown } from './aiExport';
+import { aiTurnMarkdown, inertMarkdown, metaTexts, warningTexts } from './aiExport';
 import type { Turn } from './useChat';
 
 describe('inertMarkdown', () => {
@@ -52,5 +52,22 @@ describe('aiTurnMarkdown', () => {
 
     expect(markdown).toContain('- Cobertura: `www.raro.example.internal`');
     expect(markdown).toContain('ai_generated: true');
+  });
+});
+
+describe('reordenación con embeddings (fase 15)', () => {
+  const t = ((key: string) => key) as unknown as TFunction;
+  const ai = {
+    warnings: ['rerank_failed'],
+    rerank: 'embeddings',
+    local_only_removed: 0,
+    budget_dropped: 0,
+    other_version_removed: 0,
+  } as unknown as Parameters<typeof metaTexts>[0];
+
+  it('dice si las fuentes se reordenaron y traduce los avisos', () => {
+    expect(metaTexts(ai, t)).toContain('chat.ai.meta.reranked');
+    expect(warningTexts(ai, t)).toEqual(['chat.ai.warnings.rerank_failed']);
+    expect(metaTexts({ ...ai, rerank: 'bm25' }, t)).not.toContain('chat.ai.meta.reranked');
   });
 });
