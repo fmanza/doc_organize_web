@@ -2496,7 +2496,8 @@ export interface components {
          *     nunca con avisos de cobertura). ``error_code`` en los turnos ``error`` (``chat_model_incompatible``,
          *     ``chat_turn_timeout``, ``ai_auth``, ``ai_connection``, ``ai_error``…). ``text``: compuesto en el servidor (texto
          *     plano). ``warnings``: ``coverage:<motivo>``, ``local_only_removed``, ``context_budget``, ``claims_removed``,
-         *     ``validation_retry``, ``no_passages``, ``summary_budget``, ``no_differences``.
+         *     ``validation_retry``, ``no_passages``, ``summary_budget``, ``no_differences``, ``rerank_unavailable``,
+         *     ``rerank_failed``.
          */
         AiTurnOut: {
             /**
@@ -2555,6 +2556,11 @@ export interface components {
             prompt_version?: string | null;
             /** Reasons */
             reasons?: string[];
+            /**
+             * Rerank
+             * @description Orden de las fuentes (fase 15): `embeddings` (BM25 + embeddings) o `bm25`; sin valor, sin reordenar
+             */
+            rerank?: ("bm25" | "embeddings") | null;
             /** @description summarize: secciones resumidas / total */
             sections?: components["schemas"]["AiSectionsOut"] | null;
             /** Served Model */
@@ -3510,6 +3516,12 @@ export interface components {
             completion_tokens?: number | null;
             /** Destination */
             destination?: string | null;
+            /** Embed Model */
+            embed_model?: string | null;
+            /** Embed Reused */
+            embed_reused?: number | null;
+            /** Embedded */
+            embedded?: number | null;
             /** Error Code */
             error_code?: string | null;
             /** Info Requests */
@@ -3524,6 +3536,8 @@ export interface components {
             } | null;
             /** Prompt Tokens */
             prompt_tokens?: number | null;
+            /** Rerank */
+            rerank?: string | null;
             /** Served Model */
             served_model?: string | null;
             /** Tokens Estimated */

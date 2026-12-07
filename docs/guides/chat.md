@@ -208,5 +208,25 @@ En **Administración › Ajustes**, sección **Chat documental**:
 | Llamadas por turno | 6 | Incluye el reintento de validación y las llamadas de un resumen |
 | Tiempo por turno (s) | 180 | Pasado ese tiempo, el turno se detiene |
 | Respuestas con IA a la vez por usuario | 2 | Además, solo una en curso por conversación |
+| Reordenar las fuentes con embeddings | Desactivado | En las preguntas con IA, ordena los pasajes también por significado (ver abajo) |
+| Pasajes que se reordenan | 60 | Pasajes de la búsqueda que se envían al modelo de embeddings en cada pregunta |
+
+### Reordenar las fuentes con embeddings
+
+Activado, cada **pregunta** con IA (no el resumen ni la comparación, que usan el documento entero) toma los pasajes
+de la búsqueda y los ordena también por parecido de significado con la pregunta, usando el modelo de la tarea
+**embed** (*IA › Conexión*). Así llegan al modelo de respuestas pasajes relevantes que no repiten las palabras de la
+pregunta. La búsqueda sin IA no cambia.
+
+Viene **desactivado**: en las mediciones mejoró las fuentes que llegan al modelo en unas consultas y las empeoró en
+otras, y añade tiempo a cada pregunta (sobre todo con un modelo de embeddings local en una GPU pequeña). Actívalo si
+tus preguntas usan palabras distintas de las de los documentos y compruébalo con tus propias preguntas.
+
+- La tarea **embed** necesita su **destino clasificado**, como la de respuestas. Con destino externo, el proyecto debe
+  admitir IA externa, y los pasajes de las carpetas «sin IA externa» no se envían (solo cuentan por la búsqueda).
+  Si no se cumple, la respuesta dice «No se reordenaron las fuentes» y no se envía nada.
+- Si el modelo de embeddings falla, la respuesta sigue con el orden de la búsqueda y lo avisa.
+- Los vectores se guardan en el volumen de datos del proyecto para no volver a pedirlos; se borran con el proyecto.
+- El consumo aparece en *IA › Consumo* como tarea **embed**. La respuesta dice «Fuentes reordenadas con embeddings».
 
 Vaciar el histórico de un proyecto o borrarlo borra también sus conversaciones.

@@ -250,7 +250,7 @@ Especificación: [PROMPT_CHAT_DOCUMENTAL.md](PROMPT_CHAT_DOCUMENTAL.md) (v1.5, �
 | 12 | Consulta sin IA — **cerrada** (2026-12-05, 3.9.0) | 3.9.0 | — (consume 2.15.2; rodeos de G53–G57, G59, G62, G67 y G68) |
 | 13 | Consulta con IA — **cerrada** (2026-12-06, 3.10.0, `GO_CONDICIONAL`) | 3.10.0 | Tarea `answer` (G63), 3.0.0 (G70) |
 | 14 | Reutilización y entrega — **cerrada** (2026-12-06, 3.11.0, `GO_CONDICIONAL`) | 3.11.0 | — (consume 3.0.0) |
-| 15 | Ampliaciones justificadas | — | Según el caso (G58, G60, G61, G66…) |
+| 15 | Ampliaciones justificadas — iteración 1 (reordenación) publicada desactivada (2026-12-07, 3.12.0) | 3.12.0 | Según el caso (G58, G60, G61, G66…) |
 
 ### Fase 11 — Inspección y línea base
 
@@ -324,6 +324,11 @@ administración; despliegue reversible. En la conversación, las tarjetas de cad
 Reordenación o búsqueda híbrida, Agent Skills (subconjunto), agentes con `AgentRunner`, análisis exhaustivo,
 compartición en el tenant, streaming de texto, consulta visual de figuras. Se decide caso a caso con su medición; lo
 descartado o pendiente se registra. **Cierre**: mejora demostrada sin degradar permisos, privacidad ni presupuesto.
+
+> **Iteración 1 (2026-12-07, 3.12.0)**: reordenación de los pasajes con embeddings (RRF) como ajuste de instancia
+> **desactivado**. Medida con `qwen3.5:9b` y `gpt-4.1`: sube las fuentes en el contexto de `dev` a 0,86, pero no
+> cumple la puerta (`held_out` pierde una fuente; con gpt-4.1 cita menos y retira más; con qwen la recuperación pasa de
+> 3 s). Cifras en [ADR-019 §11](../adr/ADR-019-chat-documental.md). Siguen pendientes las demás ampliaciones.
 
 ## Mejoras opcionales (decidir al planificar)
 

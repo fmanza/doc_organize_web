@@ -42,7 +42,7 @@ from sqlalchemy import select
 
 from app.db.models import ChatTurn, ChatTurnSource, Conversation, Project, User, utcnow
 from app.domain.chat import answer as compose
-from app.domain.chat import availability
+from app.domain.chat import availability, rerank
 from app.domain.chat.answer import ClaimView, ContextSource, TurnOperation
 from app.domain.chat.errors import CHAT_MODEL_INCOMPATIBLE
 from app.domain.chat.scope import ChatScope, ResolvedScope, resolve
@@ -56,6 +56,7 @@ from app.domain.runs.results import ChatAnswerResult
 from app.domain.search.errors import SearchTooBroadError
 from app.domain.settings.service import effective_settings
 from app.integrations.doc_organize import answer as library
+from app.integrations.doc_organize import embeddings
 from app.integrations.doc_organize.ai import AiConnection, AiServiceError
 from app.jobs.context import JobCancelled, JobContext, JobFailed
 from app.jobs.operations.common import require_project
@@ -127,6 +128,11 @@ class _State:
     info_requests: int = 0
     #: Vuelve a autorizar antes de cada llamada (lanza ``_TurnFailed``); ``None`` = no se comprueba (medición).
     recheck: Callable[[], None] | None = None
+    #: Reordenación con embeddings (fase 15): ``embeddings``, ``bm25`` o ``None`` (desactivada).
+    rerank: str | None = None
+    embed_model: str | None = None
+    embedded: int = 0
+    embed_reused: int = 0
 
     def _count(self) -> None:
         self.calls += 1
@@ -166,6 +172,10 @@ class _State:
             tokens_estimated=self.estimated,
             info_requests=self.info_requests,
             phases_ms=dict(self.phases),
+            rerank=self.rerank,
+            embed_model=self.embed_model,
+            embedded=self.embedded if self.embed_model else None,
+            embed_reused=self.embed_reused if self.embed_model else None,
             **extra,
         )
 
@@ -508,12 +518,13 @@ def _answer(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
     settings = state.ctx.settings
     state.phase("retrieve")
     max_passages = _passage_budget(state)
+    candidates = max(settings.chat_ai_rerank_candidates, max_passages * 2) if settings.chat_ai_rerank else 0
     try:
         retrieval = retrieve_passages(
             state_dir(settings, project.id),
             question,
             visible=loaded.scope.visible,
-            limit=max_passages * 2,
+            limit=candidates or max_passages * 2,
             per_document=compose.PER_DOCUMENT,
             expected_keys=loaded.scope.expected_keys,
         )
@@ -525,6 +536,10 @@ def _answer(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
     passages, dropped = _without_local_only(project, state, retrieval.passages)
     if dropped:
         warnings.append("local_only_removed")
+    if candidates and len(passages) > 1:
+        passages, rerank_warning = _rerank(state, project, question, passages)
+        if rerank_warning:
+            warnings.append(rerank_warning)
     passages = passages[:max_passages]
     if not passages:
         return _Outcome(
@@ -570,6 +585,52 @@ def _answer(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
         retried=checked.retried,
         extra={"local_only_removed": dropped, "budget_dropped": selection.dropped_budget},
     )
+
+
+#: Parte del tiempo que le queda al turno que pueden gastar los embeddings (el resto es para responder).
+RERANK_TIME_SHARE: Final = 0.25
+RERANK_MAX_SECONDS: Final = 30.0
+
+
+def _rerank(
+    state: _State, project: Project, question: str, passages: list[RetrievedPassage]
+) -> tuple[list[RetrievedPassage], str | None]:
+    """Reordena ``passages`` (orden de BM25) con embeddings y RRF (fase 15, D2–D5).
+
+    Con la tarea ``embed`` sin destino clasificado, o externo sin que el proyecto lo admita, no se envía nada
+    (``rerank_unavailable``). Con destino externo, los pasajes de carpetas «sin IA externa» no se embeben y solo cuentan
+    por BM25. Si fallan los embeddings, sigue el orden de BM25 (``rerank_failed``).
+    """
+    state.rerank = "bm25"
+    destination = state.connection.destination_for("embed")
+    if destination is None or (destination == "external" and not project.ai_external_allowed):
+        return passages, "rerank_unavailable"
+    local_only = availability.local_only_filter(project) if destination == "external" else None
+    eligible = [i for i, p in enumerate(passages) if local_only is None or not local_only(p.output, p.source)]
+    if not eligible:
+        return passages, "rerank_unavailable"
+    if state.ctx.cancelled:
+        raise JobCancelled(state.result(turn_status="cancelled"))
+    if state.recheck is not None:
+        state.recheck()
+    remaining = min(RERANK_MAX_SECONDS, (state.deadline - time.monotonic()) * RERANK_TIME_SHARE)
+    if remaining < 1.0:
+        return passages, "rerank_failed"
+    texts = [question, *(passages[i].text for i in eligible)]
+    try:
+        result = embeddings.embed_texts(
+            state.bounded(1, remaining), state_dir(state.ctx.settings, project.id), texts, on_request=state._count_info
+        )
+    except AiServiceError as exc:
+        logger.warning("Reordenación del chat sin embeddings", extra={"run_id": state.ctx.run_id, "error": exc.code})
+        return passages, "rerank_failed"
+    state.embed_model = result.model
+    state.embedded += result.embedded
+    state.embed_reused += result.reused
+    query, *vectors = result.vectors
+    similarity = {index: rerank.cosine(query, vector) for index, vector in zip(eligible, vectors, strict=False)}
+    state.rerank = "embeddings"
+    return rerank.fuse(passages, similarity), None
 
 
 def _without_local_only(
@@ -802,6 +863,7 @@ def _save(ctx: JobContext, loaded: _Loaded, outcome: _Outcome, state: _State) ->
         "validation": {"removed": outcome.removed, "downgraded": outcome.downgraded, "retried": outcome.retried},
         "sources_supplied": len(outcome.sources),
         "phases_ms": dict(state.phases),
+        "rerank": state.rerank,
         "ai_generated": True,
         **outcome.extra,
     }

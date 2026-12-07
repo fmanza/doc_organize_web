@@ -464,6 +464,44 @@ Garantías (pruebas en `tests/unit/test_assistant_spec.py` y `tests/api/test_cha
 
 Sin cambios en doc_organize ni huecos nuevos.
 
+### 11. Fase 15 (web 3.12.0), iteración 1: reordenación con embeddings
+
+Primer candidato de la fase 15 (§9: 8 fuentes esperadas se pierden por el orden de BM25). Decisiones (sesión
+`.ai/sessions/2026-12-06-chat-fase15/`):
+
+- **D1** Solo en las preguntas con IA; la búsqueda sin IA sigue siendo BM25 (determinista, sin llamadas).
+- **D2** BM25 trae `chat_ai_rerank_candidates` pasajes (60), con el mismo corte por documento; se embeben la pregunta y
+  los pasajes y se combinan los dos órdenes con RRF (k = 60). Después, el tope de pasajes del turno.
+- **D3** Ajustes de instancia `chat_ai_rerank` (desactivado por defecto) y `chat_ai_rerank_candidates`; modelo y
+  conexión de la tarea `embed`.
+- **D4** Misma política de destino que `answer` (ADR-020), con el destino de `embed`: sin clasificar, o externo sin que
+  el proyecto lo admita, no se envía nada (`rerank_unavailable`); con destino externo, los pasajes de carpetas «sin IA
+  externa» no se embeben y solo cuentan por BM25.
+- **D5** Caché de vectores (`EmbeddingIndex` de doc_organize 3.0.0) en el directorio de estado del proyecto (volumen
+  `data`); hasta un 25 % del tiempo que le queda al turno (máx. 30 s); si falla, orden de BM25 (`rerank_failed`). El
+  uso se registra como tarea `embed`.
+
+**Puerta para activarlo por defecto** (fijada antes de medir): con `qwen3.5:9b` y `gpt-4.1`, cobertura de las
+fuentes esperadas en los pasajes de `dev` ≥ 0,84 y `held_out` sin empeorar; fuentes citadas sin bajar; abstención y
+retiradas sin empeorar; p95 de la recuperación ≤ 3 s con la caché llena.
+
+**Resultado (2026-12-07, corpus real de 213 documentos, 46 consultas, embeddings `qwen3-embedding:0.6b` en Ollama):
+no se cumple; queda desactivado por defecto.**
+
+| Métrica | qwen BM25 | qwen reordenado | gpt-4.1 BM25 | gpt-4.1 reordenado |
+|---|---|---|---|---|
+| Fuentes esperadas en el contexto, `dev` | 0,80 | 0,86 | 0,82 | 0,86 |
+| Fuentes esperadas en el contexto, `held_out` | 0,78 | 0,72 | 0,78 | 0,72 |
+| Fuentes esperadas citadas (todas) | 0,52 | 0,65 | 0,64 | 0,62 |
+| Retiradas o rebajadas (todas) | 0,27 | 0,27 | 0,13 | 0,21 |
+| Abstención | 0,75 | 0,75 | 0,25 | 0,50 |
+| p95 de la recuperación | 0,3 s | 7,0 s | 0,05 s | 1,7 s |
+
+El contexto de `dev` supera 0,84 con ambos modelos y qwen cita más, pero `held_out` pierde una fuente de 18 con los
+dos, gpt-4.1 cita algo menos y retira más, y con qwen la recuperación supera 3 s (caché vacía y la GPU de 8 GB
+alternando el modelo de respuestas y el de embeddings). Se mantiene como opción del administrador; revisar con un
+`held_out` mayor o un modelo de embeddings mejor.
+
 ## Alternativas descartadas
 
 - **Producto externo de chat o RAG** (servidor aparte con su propia autenticación): duplica permisos, tenants,

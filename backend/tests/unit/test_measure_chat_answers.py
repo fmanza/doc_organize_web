@@ -82,3 +82,14 @@ def test_nfc_paths_matches_nfd_names() -> None:
     expected = script.nfc_paths(["ENS/Corte de luz día 13.md"])
     cited = script.nfc_paths(["ENS/Corte de luz día 13.md", "otro.md"])
     assert expected & cited == expected
+
+
+def test_synthetic_measurement_with_rerank_embeds_and_reports_coverage(litellm: FakeLiteLLM, tmp_path: Path) -> None:
+    out = tmp_path / "rerank.json"
+    assert script.main(["--synthetic", "--rerank", "--destination", "local", "--out", str(out)]) == 0
+    report = json.loads(out.read_text(encoding="utf-8"))
+    overall = report["result"]["all"]
+    assert report["rerank"] == "doc-organize-embed"
+    assert litellm.sent(path="/embeddings")
+    assert overall["expected_supplied_recall"] is not None and overall["retrieve_p95_seconds"] >= 0
+    assert "rerank_unavailable" not in overall["warnings"] and "rerank_failed" not in overall["warnings"]

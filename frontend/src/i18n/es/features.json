@@ -387,6 +387,14 @@
         "label": "Respuestas con IA a la vez por usuario",
         "hint": "Turnos con IA en curso a la vez por usuario; además, solo uno por conversación."
       },
+      "chat_ai_rerank": {
+        "label": "Reordenar las fuentes con embeddings",
+        "hint": "En las preguntas con IA, ordena los pasajes de la búsqueda también por significado con el modelo de embeddings (tarea «embed», con su destino clasificado). Si falla, se usa el orden de la búsqueda."
+      },
+      "chat_ai_rerank_candidates": {
+        "label": "Pasajes que se reordenan",
+        "hint": "Pasajes de la búsqueda que se envían al modelo de embeddings para reordenarlos en cada pregunta."
+      },
       "chat_retention_days": {
         "label": "Retención de conversaciones (días)",
         "hint": "Las conversaciones sin actividad durante este plazo se borran. 0 = no se borran nunca."
@@ -2489,6 +2497,8 @@
         "no_passages": "No hay pasajes relevantes en este ámbito: no se ha llamado al modelo.",
         "summary_budget": "El presupuesto de llamadas no alcanzó para todo el documento.",
         "no_differences": "Las dos versiones no tienen diferencias de texto.",
+        "rerank_unavailable": "No se reordenaron las fuentes: el modelo de embeddings no tiene un destino admitido en este proyecto.",
+        "rerank_failed": "No se pudieron reordenar las fuentes con embeddings: se usó el orden de la búsqueda.",
         "downgraded_one": "{{count}} afirmación pasó a inferencia: su cita no bastaba.",
         "downgraded_other": "{{count}} afirmaciones pasaron a inferencia: sus citas no bastaban.",
         "other_version_removed_one": "{{count}} afirmación se retiró por apoyarse solo en la otra versión.",
@@ -2520,6 +2530,7 @@
         "model": "Modelo: {{model}}",
         "modelServed": "Modelo: {{model}} → {{served}}",
         "destination": "Destino: {{destination}}",
+        "reranked": "Fuentes reordenadas con embeddings",
         "usageMeasured_one": "Consumo medido: {{prompt}} tokens enviados y {{completion}} generados en {{count}} llamada",
         "usageMeasured_other": "Consumo medido: {{prompt}} tokens enviados y {{completion}} generados en {{count}} llamadas",
         "usageEstimated_one": "Consumo estimado: {{prompt}} tokens enviados y {{completion}} generados en {{count}} llamada",

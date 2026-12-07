@@ -187,7 +187,8 @@ class AiTurnOut(BaseModel):
     nunca con avisos de cobertura). ``error_code`` en los turnos ``error`` (``chat_model_incompatible``,
     ``chat_turn_timeout``, ``ai_auth``, ``ai_connection``, ``ai_error``…). ``text``: compuesto en el servidor (texto
     plano). ``warnings``: ``coverage:<motivo>``, ``local_only_removed``, ``context_budget``, ``claims_removed``,
-    ``validation_retry``, ``no_passages``, ``summary_budget``, ``no_differences``."""
+    ``validation_retry``, ``no_passages``, ``summary_budget``, ``no_differences``, ``rerank_unavailable``,
+    ``rerank_failed``."""
 
     status: Literal["complete", "partial", "no_evidence", "needs_clarification"] | None = None
     text: str | None = None
@@ -218,6 +219,10 @@ class AiTurnOut(BaseModel):
     )
     groups: int | None = Field(default=None, description="summarize: partes en que se repartió el documento")
     phases_ms: dict[str, int] = Field(default_factory=dict)
+    rerank: Literal["bm25", "embeddings"] | None = Field(
+        default=None,
+        description="Orden de las fuentes (fase 15): `embeddings` (BM25 + embeddings) o `bm25`; sin valor, sin reordenar",
+    )
     error_code: str | None = None
     message: str | None = None
     ai_generated: bool = True

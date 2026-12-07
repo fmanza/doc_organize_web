@@ -5,6 +5,22 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.12.0] - 2026-12-07
+
+Chat documental, fase 15 (iteración 1): reordenación de las fuentes con embeddings
+([ADR-019](docs/adr/ADR-019-chat-documental.md) §11, sesión `.ai/sessions/2026-12-06-chat-fase15/`).
+
+### Added
+
+- Ajustes de instancia «Reordenar las fuentes con embeddings» (`chat_ai_rerank`, desactivado por defecto) y «Pasajes
+  que se reordenan» (`chat_ai_rerank_candidates`, 60): las preguntas con IA combinan el orden de la búsqueda con la
+  similitud de los embeddings (tarea `embed`, RRF). Misma política de destino que las respuestas; los pasajes de
+  carpetas «sin IA externa» no se envían a un modelo externo; si falla, sigue el orden de la búsqueda con aviso.
+- La respuesta dice «Fuentes reordenadas con embeddings» (`ai.rerank`) y los avisos `rerank_unavailable` y
+  `rerank_failed`; el consumo de `embed` aparece en *IA › Consumo*.
+- `scripts/measure_chat_answers.py --rerank` y las columnas «Fuentes esperadas en el contexto» y «p95 recuperación».
+  Medido con `qwen3.5:9b` y `gpt-4.1`: no cumple la puerta para activarse por defecto (ADR-019 §11).
+
 ## [3.11.1] - 2026-12-06
 
 Actualizaciones de seguridad de dependencias; sin cambios funcionales.
