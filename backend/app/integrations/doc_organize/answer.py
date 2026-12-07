@@ -6,7 +6,7 @@
 inmutables, para que el dominio y el worker no dependan de los modelos Pydantic de doc_organize. doc_organize se
 importa **dentro** de cada función (G15): la API nunca carga este módulo en caliente.
 
-Firmas verificadas en el wheel 3.0.0::
+Firmas verificadas en el wheel 3.0.0 (y sin cambios en 3.3.0, salvo lo que se indica)::
 
     grounded_answer_schema() -> dict
     validate_citations(answer: GroundedAnswer, passages: Sequence[SourcePassage]) -> CitationReport
@@ -17,6 +17,11 @@ Firmas verificadas en el wheel 3.0.0::
     await LlmClient.count_tokens(task, messages, *, tools=None, schema=None, schema_name=None, call_endpoint=False)
         -> TokenCount(task, model, total_tokens, model_used, tokenizer_type, count_source, redacted)
     redact_credentials(text) -> RedactionResult(text, findings)
+    AiResponseError > AiStructuredOutputUnsupportedError(message, *, task, model)  # públicos en 3.1.0 (G71)
+
+Desde doc_organize 3.1.0 (G71), si la respuesta no es JSON, ``complete_json`` repite **una vez** con el esquema en un
+mensaje del sistema y recuerda el modelo; si sigue sin serlo lanza ``AiStructuredOutputUnsupportedError``. Un JSON que
+no valida o una respuesta cortada por ``max_tokens`` siguen siendo ``AiResponseError``.
 
 Los errores del servicio se traducen a ``AiServiceError`` (código sin URL ni clave), como en ``ai.py``.
 """
@@ -112,8 +117,18 @@ class Validation:
 
 
 class AnswerFormatError(Exception):
-    """El modelo respondió, pero no con el JSON pedido (``AiResponseError``): p. ej. un proveedor que ignora
-    ``response_format`` sin rechazarlo y devuelve Markdown (G71). Es un problema del modelo elegido, no del servicio."""
+    """El modelo respondió, pero no con el JSON pedido (``AiResponseError``). Es un problema del modelo elegido, no del
+    servicio: con ``unsupported`` no admite salida estructurada ni con el esquema en el mensaje del sistema
+    (``AiStructuredOutputUnsupportedError``, G71: p. ej. un proveedor que ignora ``response_format`` y devuelve
+    Markdown); sin él, el JSON no valida o la respuesta se cortó.
+
+    Attributes:
+        unsupported: El modelo no admite salida estructurada.
+    """
+
+    def __init__(self, *, unsupported: bool = False) -> None:
+        super().__init__("El modelo no devolvió el JSON pedido.")
+        self.unsupported = unsupported
 
 
 @dataclass(frozen=True)
@@ -297,7 +312,13 @@ def generate(
         AnswerFormatError: La respuesta no es el JSON pedido (G71).
         AiServiceError: Falló la llamada (código sin detalle).
     """
-    from doc_organize import AiError, GroundedAnswer, LlmClient
+    from doc_organize import (
+        AiError,
+        AiResponseError,
+        AiStructuredOutputUnsupportedError,
+        GroundedAnswer,
+        LlmClient,
+    )
 
     async def _call() -> Any:
         async with LlmClient(ai_settings_for(connection), transport=_counted(connection, on_request)) as llm:
@@ -309,13 +330,14 @@ def generate(
                 schema_name="grounded_answer",
             )
 
-    from doc_organize.core.exceptions import AiResponseError  # no es público en 3.0.0 (G71)
-
     try:
         result = asyncio.run(_call())
-    except AiResponseError:
-        logger.warning("El modelo de respuestas no devolvió el JSON pedido", extra={"task": TASK})
-        raise AnswerFormatError from None
+    except AiResponseError as exc:
+        unsupported = isinstance(exc, AiStructuredOutputUnsupportedError)
+        logger.warning(
+            "El modelo de respuestas no devolvió el JSON pedido", extra={"task": TASK, "unsupported": unsupported}
+        )
+        raise AnswerFormatError(unsupported=unsupported) from None
     except AiError as exc:
         error = _ai_error(exc)
         logger.warning(

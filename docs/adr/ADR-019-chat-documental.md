@@ -409,7 +409,10 @@ Variantes medidas (fuentes esperadas en los 12 pasajes, `dev`, 51 fuentes):
   Con la regla acordada (publicar solo si no empeora con ninguno de los dos modelos) **no se publica**: la 3.11.0
   sigue con `answer_v2`. La diferencia entre modelos apunta a un prompt por modelo o familia, que no se decide aquí.
 - **G71 en la web**: si el modelo no devuelve el JSON pedido (`AiResponseError`), el turno termina con
-  `chat_model_incompatible` en vez de `ai_error`. Saltó una vez con `qwen3.5:9b` en la medición.
+  `chat_model_incompatible` en vez de `ai_error`. Saltó una vez con `qwen3.5:9b` en la medición. Desde la web 3.13
+  (doc_organize 3.1.0), la librería repite antes una vez con el esquema en el mensaje del sistema: un modelo que
+  ignora `json_schema` pero lo sigue así responde (dos peticiones en el uso del turno), y uno que no
+  (`AiStructuredOutputUnsupportedError`) queda en el log como `unsupported`.
 
 **Revisión humana (D4)**, 2026-12-06: 10 respuestas de `qwen3.5:9b` con `answer_v2` y la raíz (8 respondibles, de
 ellas una de `held_out`, y 2 sin respuesta en el corpus), revisadas por una persona contra los documentos; el detalle,

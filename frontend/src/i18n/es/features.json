@@ -1200,7 +1200,6 @@
     "mimeTypeOption_one": "{{type}} ({{formatted}})",
     "mimeTypeOption_other": "{{type}} ({{formatted}})",
     "noMimeTypes": "Sin tipos: los documentos escaneados antes de la 1.5 no lo tienen",
-    "excludedNotice": "Este proyecto excluye carpetas o patrones: lo que de ellas siga en la caché aparece aquí, pero no se usa en duplicados, contexto ni exportaciones.",
     "sortNoData": "{{label}} (sin datos en este proyecto)",
     "retries_one": "{{count}} reintento",
     "retries_other": "{{count}} reintentos",

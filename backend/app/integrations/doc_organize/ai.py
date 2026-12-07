@@ -19,7 +19,7 @@ Firmas verificadas en el tag ``v2.0.0rc2``::
         ai_max_failures=None, ai_max_documents=None) -> Context
     Context.ai_stats.classification / .enrichment: AiPhaseStats(sent, assigned, failed, stopped, cached, ...)
     LiteLLMUsageClient                                        # sin cambios desde 1.x
-    AiError > AiAuthError, AiConnectionError, AiResponseError  # doc_organize.core.exceptions
+    AiError > AiAuthError, AiConnectionError, AiResponseError  # públicos en doc_organize (AiResponseError, 3.1.0)
 
 Los mensajes de error de doc_organize llevan la ``base_url``. Aquí se sustituyen por un código fijo (``AiErrorCode``),
 y en ningún caso llevan la clave.

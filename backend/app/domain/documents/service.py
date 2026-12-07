@@ -30,6 +30,7 @@ from app.domain.documents.paths import DocumentNamer, folder_roots
 from app.domain.listing import ListQuery
 from app.domain.locations.errors import FolderNotFoundError
 from app.domain.locations.paths import join_relative, normalize_relative, resolve_within, run_with_timeout
+from app.domain.projects.exclusions import EffectiveExclusion, folder_exclusion
 from app.domain.projects.service import state_dir
 from app.domain.scan.state import CONVERSION_DIR, folder_cache
 from app.integrations.doc_organize import cache as library_cache
@@ -167,6 +168,7 @@ def list_documents(
     include_owner: bool = False,
     mime_type: list[str] | None = None,
     subfolder: str | None = None,
+    exclusion: EffectiveExclusion | None = None,
 ) -> tuple[list[DocumentRow], int]:
     """Página de documentos del proyecto (o de una carpeta) y el total, con búsqueda en la ruta relativa a su carpeta,
     filtro por estado de conversión y orden (web 1.3.0, doc_organize 1.2.0).
@@ -174,6 +176,8 @@ def list_documents(
     Con ``include_owner`` (1.5.0) cada fila lleva la cuenta propietaria que guardó el escaneo; sin él, nunca, y
     tampoco se puede ordenar por ella. ``mime_type`` (1.6.0, G43) deja solo los documentos de alguno de esos tipos.
     ``subfolder`` (3.4.0) deja una subcarpeta de la carpeta de origen y lo que cuelga de ella.
+    Con ``exclusion`` (la efectiva del proyecto, ADR-017) lo excluido que siga en la caché ni se lista ni cuenta
+    (doc_organize 3.2.0, G47: lo filtra la caché en SQL).
 
     Sin orden, o con una sola carpeta, cada caché da su página ya ordenada y se encadenan por carpeta (como siempre).
     Con varias carpetas y otro orden, cada caché da sus ``offset + limit`` primeros y se mezclan: una página profunda
@@ -197,6 +201,8 @@ def list_documents(
     # La caché guarda las rutas que recibió doc_organize: la carpeta resuelta (la última raíz de folder_roots).
     selected, subfolder = select_subfolder(project, folder, subfolder)
     roots = {subpath: folder_roots(source.container_path, subpath, timeout=timeout) for subpath in selected}
+    excluded = {subpath: _excluded(exclusion, subpath, roots[subpath][-1]) for subpath in selected}
+    patterns = list(exclusion.patterns) if exclusion else []
     counts = [
         (
             subpath,
@@ -207,6 +213,8 @@ def list_documents(
                 conversion_status=conversion_status,
                 mime_type=types,
                 subfolder=subfolder,
+                excluded=excluded[subpath],
+                patterns=patterns,
             ),
         )
         for subpath, folder_root in roots.items()
@@ -225,6 +233,8 @@ def list_documents(
             descending=descending,
             mime_type=types,
             subfolder=subfolder,
+            excluded=excluded[subpath],
+            patterns=patterns,
         )
 
     picked: list[tuple[str, library_cache.CachedDocument]] = []
@@ -259,6 +269,7 @@ def mime_types(
     search: str | None = None,
     conversion_status: str | None = None,
     subfolder: str | None = None,
+    exclusion: EffectiveExclusion | None = None,
 ) -> list[tuple[str, int]]:
     """Tipos MIME de los documentos del proyecto (o de una carpeta) con cuántos hay de cada uno, para el filtro de la
     lista (doc_organize 1.6.0, G43): suma los de cada caché, de más a menos documentos y, con empate, por tipo.
@@ -275,7 +286,13 @@ def mime_types(
     for subpath in selected:
         root = folder_roots(project.source_location.container_path, subpath, timeout=timeout)[-1]
         for mime, count in library_cache.mime_types(
-            folder_cache(state, subpath), search, root=root, conversion_status=conversion_status, subfolder=subfolder
+            folder_cache(state, subpath),
+            search,
+            root=root,
+            conversion_status=conversion_status,
+            subfolder=subfolder,
+            excluded=_excluded(exclusion, subpath, root),
+            patterns=list(exclusion.patterns) if exclusion else [],
         ):
             totals[mime] = totals.get(mime, 0) + count
     return sorted(totals.items(), key=lambda item: (-item[1], item[0]))
@@ -290,6 +307,7 @@ def subfolders(
     search: str | None = None,
     conversion_status: str | None = None,
     mime_type: list[str] | None = None,
+    exclusion: EffectiveExclusion | None = None,
 ) -> list[tuple[str, str, int]]:
     """Subcarpetas inmediatas de ``parent`` en la carpeta de origen (``folder``, o la única del proyecto) con cuántos
     documentos cuelgan de cada una, con los filtros de la lista (3.4.0, doc_organize 2.9.0): ``(nombre, ruta, total)``.
@@ -315,8 +333,15 @@ def subfolders(
         search=(search or "").strip() or None,
         conversion_status=conversion_status,
         mime_type=list(dict.fromkeys(mime_type or [])) or None,
+        excluded=_excluded(exclusion, subpath, root),
+        patterns=list(exclusion.patterns) if exclusion else [],
     )
     return [(name, f"{clean}/{name}" if clean else name, count) for name, count in found]
+
+
+def _excluded(exclusion: EffectiveExclusion | None, folder: str, root: Path) -> list[Path]:
+    """Rutas excluidas de la carpeta de origen ``folder``, absolutas bajo la raíz que guarda su caché."""
+    return folder_exclusion(exclusion, folder, root) if exclusion else []
 
 
 def _row(

@@ -20,16 +20,22 @@ doc_organize 2.9.0 añade ``folder=`` (subcarpeta de ``relative_to`` y lo que cu
 Con ``read_only=True`` (G21) la API no escribe en la caché (URI ``mode=ro``, sin WAL, ``CREATE`` ni ``ALTER``) y una
 caché que aún no existe da ``CacheNotFoundError``. ``relative_to`` (G22) limita a las entradas bajo la carpeta y hace
 que ``search`` mire la ruta **relativa** a ella, no la del contenedor.
+
+doc_organize 3.2.0 (G47) añade ``CacheExclusions.build(*, roots=(), exclude_paths=(), ignore_patterns=())`` con
+``covers(file_path) -> bool`` y ``empty``, el criterio exacto del escaneo, y ``exclude: CacheExclusions | None = None``
+(solo por nombre, también en solo lectura) en ``count_entries``, ``load_cache_page``, ``list_mime_types`` y
+``list_subfolders``: lo excluido se filtra en SQLite sin leer la caché entera. Aquí se construye con
+``cache_exclusions`` a partir de rutas absolutas y patrones, para que el dominio no dependa de tipos de doc_organize.
 """
 
 from __future__ import annotations
 
 import asyncio
 import unicodedata
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final, Literal
+from typing import Any, Final, Literal, Protocol
 
 #: Columnas por las que ``documents_page`` ordena (``doc_organize.cache.CacheOrderBy``, doc_organize 1.2.0; las tres
 #: últimas desde 1.6.0, G43).
@@ -88,6 +94,40 @@ class CachedDocument:
     owner_name: str | None = None
 
 
+class PathMatcher(Protocol):
+    """Si una ruta absoluta de la caché queda excluida (``CacheExclusions`` de doc_organize 3.2.0, G47)."""
+
+    @property
+    def empty(self) -> bool: ...
+
+    def covers(self, file_path: str) -> bool: ...
+
+
+def cache_exclusions(roots: Iterable[Path], excluded: Iterable[Path], patterns: Sequence[str]) -> PathMatcher:
+    """Exclusiones de un escaneo para las rutas de su caché (ADR-017): ``CacheExclusions.build`` de doc_organize 3.2.0
+    (G47), con el mismo criterio que el recorrido del escaneo.
+
+    ``roots`` son las carpetas escaneadas (los patrones se aplican a los tramos por debajo de la que contiene la ruta),
+    ``excluded`` las rutas absolutas excluidas y ``patterns`` los patrones ``fnmatch`` de nombre.
+
+    Raises:
+        ValueError: Una ruta vacía o un patrón que el escaneo no admite.
+    """
+    from doc_organize import CacheExclusions
+
+    matcher: PathMatcher = CacheExclusions.build(
+        roots=list(roots), exclude_paths=list(excluded), ignore_patterns=list(patterns)
+    )
+    return matcher
+
+
+def _exclude(root: Path, excluded: Sequence[Path], patterns: Sequence[str]) -> Any:
+    """El ``exclude=`` de ``CacheManager`` para una carpeta, o ``None`` sin exclusiones."""
+    if not excluded and not patterns:
+        return None
+    return cache_exclusions([root], excluded, patterns)
+
+
 def count_documents(
     cache_db: Path,
     search: str | None = None,
@@ -96,10 +136,15 @@ def count_documents(
     conversion_status: str | None = None,
     mime_type: Sequence[str] | None = None,
     subfolder: str | None = None,
+    excluded: Sequence[Path] = (),
+    patterns: Sequence[str] = (),
 ) -> int:
     """Entradas de ``cache_db`` bajo ``root`` (0 si la caché aún no existe), filtradas por ``search`` en la ruta relativa
-    a ``root``, por estado de conversión y por tipo MIME (alguno de ``mime_type``, 1.6.0)."""
+    a ``root``, por estado de conversión y por tipo MIME (alguno de ``mime_type``, 1.6.0). Sin las cubiertas por
+    ``excluded`` (rutas absolutas) y ``patterns`` (3.2.0, G47)."""
     from doc_organize import CacheManager, CacheNotFoundError
+
+    exclude = _exclude(root, excluded, patterns)
 
     async def _count() -> int:
         async with CacheManager(cache_db, read_only=True) as cache:
@@ -110,6 +155,7 @@ def count_documents(
                     conversion_status=conversion_status,
                     mime_type=list(mime_type) if mime_type else None,
                     folder=subfolder or None,
+                    exclude=exclude,
                 )
             )
 
@@ -131,12 +177,16 @@ def documents_page(
     descending: bool = False,
     mime_type: Sequence[str] | None = None,
     subfolder: str | None = None,
+    excluded: Sequence[Path] = (),
+    patterns: Sequence[str] = (),
 ) -> list[CachedDocument]:
     """Página de ``cache_db`` (vacía si la caché aún no existe), con los mismos filtros, ordenada por ``order_by``
     (por ruta si no se dice otra cosa; empates por ruta y los vacíos al final)."""
     if limit <= 0:
         return []
     from doc_organize import CacheManager, CacheNotFoundError
+
+    exclude = _exclude(root, excluded, patterns)
 
     async def _page() -> list[CachedDocument]:
         async with CacheManager(cache_db, read_only=True) as cache:
@@ -150,6 +200,7 @@ def documents_page(
                 descending=descending,
                 mime_type=list(mime_type) if mime_type else None,
                 folder=subfolder or None,
+                exclude=exclude,
             )
         return [
             CachedDocument(
@@ -207,15 +258,23 @@ def mime_types(
     root: Path,
     conversion_status: str | None = None,
     subfolder: str | None = None,
+    excluded: Sequence[Path] = (),
+    patterns: Sequence[str] = (),
 ) -> list[tuple[str, int]]:
     """``(tipo MIME, entradas)`` de ``cache_db`` bajo ``root`` con los mismos filtros que ``count_documents`` (salvo el
     tipo), de más a menos entradas; vacía si la caché aún no existe o es anterior a 1.5.0 (doc_organize 1.6.0, G43)."""
     from doc_organize import CacheManager, CacheNotFoundError
 
+    exclude = _exclude(root, excluded, patterns)
+
     async def _types() -> list[tuple[str, int]]:
         async with CacheManager(cache_db, read_only=True) as cache:
             found = await cache.list_mime_types(
-                search or None, relative_to=root, conversion_status=conversion_status, folder=subfolder or None
+                search or None,
+                relative_to=root,
+                conversion_status=conversion_status,
+                folder=subfolder or None,
+                exclude=exclude,
             )
         return [(str(mime), int(count)) for mime, count in found]
 
@@ -233,14 +292,19 @@ def subfolders(
     search: str | None = None,
     conversion_status: str | None = None,
     mime_type: Sequence[str] | None = None,
+    excluded: Sequence[Path] = (),
+    patterns: Sequence[str] = (),
 ) -> list[tuple[str, int]]:
     """``(nombre, entradas)`` de las subcarpetas inmediatas de ``parent`` bajo ``root`` con los mismos filtros que
-    ``count_documents`` (doc_organize 2.9.0); vacía si la caché aún no existe.
+    ``count_documents`` (doc_organize 2.9.0); vacía si la caché aún no existe. Una subcarpeta con todo excluido no
+    aparece.
 
     Raises:
         ValueError: ``parent`` no válida (``normalize_cache_folder``).
     """
     from doc_organize import CacheManager, CacheNotFoundError
+
+    exclude = _exclude(root, excluded, patterns)
 
     async def _list() -> list[tuple[str, int]]:
         async with CacheManager(cache_db, read_only=True) as cache:
@@ -250,6 +314,7 @@ def subfolders(
                 search=search or None,
                 conversion_status=conversion_status,
                 mime_type=list(mime_type) if mime_type else None,
+                exclude=exclude,
             )
         return [(str(name), int(count)) for name, count in found]
 

@@ -838,7 +838,8 @@ def test_service_error_is_stored_without_details(
 def test_model_ignoring_the_json_format_is_incompatible(
     user_client: TestClient, ready: str, db: Session, litellm: FakeLiteLLM
 ) -> None:
-    """Un proveedor que ignora ``response_format`` sin rechazarlo y devuelve Markdown (G71): el modelo no sirve."""
+    """Un proveedor que ignora ``response_format`` sin rechazarlo y devuelve Markdown (G71): doc_organize 3.1.0 repite
+    una vez con el esquema en el mensaje del sistema y, si sigue sin JSON, el modelo no sirve."""
     litellm.answers["answer"] = lambda _body: chat_response("## Respuesta\n\nEl corte de luz duró dos horas.")
     turn = _ask(user_client, ready, "turno-ia-g71", operation="answer", text="luz")
 
@@ -849,6 +850,36 @@ def test_model_ignoring_the_json_format_is_incompatible(
     assert run.error_code == "chat_model_incompatible"
     assert stored["state"] == "error"
     assert stored["ai"]["error_code"] == "chat_model_incompatible"
+    sent = litellm.sent("answer")
+    assert [request.response_format for request in sent] == ["json_schema", "json_object"]
+    added = [message for message in sent[1].body["messages"] if message not in sent[0].body["messages"]]
+    assert len(added) == 1
+    assert added[0]["role"] == "system"
+    assert '"claims"' in added[0]["content"]
+
+
+def test_model_following_the_schema_in_the_prompt_answers(
+    user_client: TestClient, ready: str, db: Session, litellm: FakeLiteLLM
+) -> None:
+    """Un modelo que ignora ``json_schema`` pero sigue el esquema del mensaje del sistema (G71, doc_organize 3.1.0):
+    la segunda petición da el JSON y el turno responde; las dos cuentan en el uso."""
+    answer = grounded()
+
+    def _answer(body: dict[str, Any]) -> Any:
+        if (body.get("response_format") or {}).get("type") == "json_schema":
+            return chat_response("## Respuesta\n\nEl corte de luz duró dos horas.")
+        return answer(body)
+
+    litellm.answers["answer"] = _answer
+    turn = _ask(user_client, ready, "turno-ia-g71-ok", operation="answer", text="luz", scope={"corpus": "all"})
+
+    run = _execute(db, turn["run_id"])
+    stored = _get_turn(user_client, ready, turn["id"])
+
+    assert run.status == "succeeded", run.error_message
+    assert stored["ai"]["claims"][0]["citations"][0]["source_id"] == "S1"
+    assert stored["ai"]["usage"]["calls"] == 2
+    assert [request.response_format for request in litellm.sent("answer")] == ["json_schema", "json_object"]
 
 
 def test_call_cut_by_the_turn_deadline_is_a_timeout(

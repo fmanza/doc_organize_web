@@ -1200,7 +1200,6 @@
     "mimeTypeOption_one": "{{type}} ({{formatted}})",
     "mimeTypeOption_other": "{{type}} ({{formatted}})",
     "noMimeTypes": "No types: documents scanned before 1.5 do not have one",
-    "excludedNotice": "This project excludes folders or patterns: anything from them still in the cache is listed here but not used for duplicates, context or exports.",
     "sortNoData": "{{label}} (no data in this project)",
     "retries_one": "{{count}} retry",
     "retries_other": "{{count}} retries",

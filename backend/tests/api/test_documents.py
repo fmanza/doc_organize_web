@@ -99,6 +99,32 @@ def test_subfolders_and_subfolder_filter(user_client: TestClient, project: dict[
     assert user_client.get(base, params={"folder": "2024", "subfolder": ""}).json()["total"] == 3
 
 
+def test_documents_leave_out_the_effective_exclusion(
+    user_client: TestClient, project: dict[str, object], project_locations: dict[str, Location]
+) -> None:
+    """ADR-017 y G47 (doc_organize 3.2.0): lo excluido que siga en la caché no se lista ni cuenta, tampoco en los
+    tipos ni en las subcarpetas."""
+    source = Path(project_locations["source"].container_path)
+    (source / "2024" / "facturas").mkdir(parents=True, exist_ok=True)
+    base = f"/api/v1/projects/{project['id']}"
+
+    before = user_client.get(f"{base}/documents").json()
+    saved = user_client.put(
+        f"{base}/exclusions",
+        json={"excluded": ["2024/facturas"], "ignore_patterns": ["*.txt"], "exclude_system_folders": False},
+    )
+    after = user_client.get(f"{base}/documents").json()
+    folders = user_client.get(f"{base}/documents/subfolders", params={"folder": "2024"}).json()
+    types = user_client.get(f"{base}/documents/mime-types").json()
+
+    assert before["total"] == 4
+    assert saved.status_code == 200, saved.text
+    assert after["total"] == 2
+    assert sorted(row["path"] for row in after["items"]) == ["Café.docx", "roto.pdf"]
+    assert folders == {"items": []}
+    assert "text/plain" not in {item["mime_type"] for item in types["items"]}
+
+
 def test_subfolder_needs_one_source_folder_and_a_valid_path(
     user_client: TestClient, project: dict[str, object]
 ) -> None:
