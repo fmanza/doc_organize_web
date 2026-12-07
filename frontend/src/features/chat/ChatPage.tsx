@@ -2,6 +2,7 @@ import {
   Alert,
   Anchor,
   Badge,
+  Button,
   Card,
   Center,
   Grid,
@@ -14,7 +15,7 @@ import {
   VisuallyHidden,
 } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { type TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams, useSearchParams } from 'react-router';
@@ -44,6 +45,7 @@ import {
   useConversations,
   useCreateTurn,
   useScopeOptions,
+  useTurnDraft,
   useTurns,
 } from './useChat';
 
@@ -66,9 +68,23 @@ function fileName(path: string | null | undefined): string {
   return (path ?? '').split('/').pop() ?? '';
 }
 
+/** Asistente con que se hizo el turno, tal como lo guarda el servidor (`request.assistant`). */
+interface UsedAssistant {
+  ref: string;
+  name: string;
+  version: number;
+  variables?: Record<string, string>;
+}
+
+function usedAssistant(turn: Turn): UsedAssistant | null {
+  const value = (turn.request as { assistant?: UsedAssistant | null }).assistant;
+  return value && typeof value.ref === 'string' ? value : null;
+}
+
 function TurnHeader({ turn }: { turn: Turn }) {
   const { t } = useTranslation();
   const request = turn.request as Partial<TurnCreate> & { scope?: Partial<ChatScope> };
+  const assistant = usedAssistant(turn);
   const what =
     turn.operation === 'search' || turn.operation === 'answer'
       ? `«${request.text ?? ''}»`
@@ -85,6 +101,11 @@ function TurnHeader({ turn }: { turn: Turn }) {
     <Group justify="space-between" gap="xs" wrap="wrap">
       <Group gap="xs">
         <Badge variant="light">{t(`chat.operation.${turn.operation}`)}</Badge>
+        {assistant && (
+          <Badge variant="outline" color="grape">
+            {t('chat.assistant.used', { name: assistant.name, version: assistant.version })}
+          </Badge>
+        )}
         <Text fw={600} style={{ wordBreak: 'break-word' }}>
           {what}
         </Text>
@@ -148,7 +169,13 @@ function TurnError({ error, operation }: { error: unknown; operation: TurnCreate
 /** Cuerpo de un turno ya guardado a partir de su petición (para reintentar con un `client_turn_id` nuevo). */
 function retryBody(turn: Turn): Omit<TurnCreate, 'client_turn_id'> {
   const request = turn.request as Partial<TurnCreate>;
+  const assistant = usedAssistant(turn);
   return {
+    ...(assistant
+      ? {
+          assistant: { ref: assistant.ref, version: assistant.version, variables: assistant.variables ?? {} },
+        }
+      : {}),
     operation: turn.operation,
     scope: request.scope ?? DEFAULT_SCOPE,
     text: request.text || null,
@@ -170,13 +197,21 @@ function TurnCard({
   label,
   active,
   focusWhenDone,
+  header,
+  collapsed,
+  onToggle,
   children,
 }: {
   label: string;
   active: boolean;
   focusWhenDone: boolean;
+  header: ReactNode;
+  collapsed: boolean;
+  onToggle: () => void;
   children: ReactNode;
 }) {
+  const { t } = useTranslation();
+  const bodyId = useId();
   const ref = useRef<HTMLElement>(null);
   const focusInside = useRef(false);
   const wasActive = useRef(active);
@@ -205,7 +240,23 @@ function TurnCard({
         focusInside.current = ref.current?.contains(event.relatedTarget as Node | null) ?? false;
       }}
     >
-      {children}
+      <Stack gap="xs">
+        <Group justify="space-between" wrap="nowrap" align="flex-start">
+          <div style={{ flex: 1, minWidth: 0 }}>{header}</div>
+          <Button
+            variant="subtle"
+            size="compact-xs"
+            aria-expanded={!collapsed}
+            aria-controls={bodyId}
+            onClick={onToggle}
+          >
+            {collapsed ? t('chat.turn.expand') : t('chat.turn.collapse')}
+          </Button>
+        </Group>
+        <div id={bodyId} hidden={collapsed}>
+          {children}
+        </div>
+      </Stack>
     </Card>
   );
 }
@@ -229,6 +280,10 @@ function Conversation({ projectId, conversationId }: { projectId: number; conver
   // Turno con IA en curso (como mucho uno por conversación): su progreso llega por el SSE de su run.
   const activeAi = turns.data?.items.find(isAiActive);
   const { progress } = useRunEvents(activeAi?.run_id ?? '', Boolean(activeAi?.run_id), true);
+  // Con `chat_ai_stream`, lo que lleva escrito una respuesta en marcha (sin verificar; solo `answer`).
+  const streaming =
+    Boolean(options.data?.ai?.stream) && activeAi?.operation === 'answer' && activeAi.state === 'running';
+  const draft = useTurnDraft(projectId, conversationId, activeAi?.id ?? null, streaming);
   const cancel = useCancelRun();
   // Turno con IA cuyos cambios de estado se anuncian: el último enviado o el que está en curso al abrir.
   const [watchedId, setWatchedId] = useState<number | null>(null);
@@ -236,6 +291,17 @@ function Conversation({ projectId, conversationId }: { projectId: number; conver
   const [stoppedId, setStoppedId] = useState<number | null>(null);
   const [retryingId, setRetryingId] = useState<number | null>(null);
   const watched = turns.data?.items.find((item) => item.id === (watchedId ?? activeAi?.id));
+  // Tarjetas contraídas (solo en esta vista; un turno en curso no se contrae para no ocultar su progreso).
+  const [collapsedIds, setCollapsedIds] = useState<ReadonlySet<number>>(new Set());
+  const toggle = (id: number) =>
+    setCollapsedIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const pageIds = (turns.data?.items ?? []).map((item) => item.id);
+  const allCollapsed = pageIds.length > 0 && pageIds.every((id) => collapsedIds.has(id));
 
   if (conversation.isError) {
     return isApiError(conversation.error, 404) ? (
@@ -328,7 +394,18 @@ function Conversation({ projectId, conversationId }: { projectId: number; conver
       {options.data?.updating && <Alert color="blue">{t('chat.index.updating')}</Alert>}
       {options.data && !options.data.has_context && <Alert color="gray">{t('chat.scope.noContext')}</Alert>}
       {turns.isError && <ErrorAlert error={turns.error} />}
-      {pages > 1 && <Pagination size="sm" total={pages} value={page} onChange={setPage} />}
+      <Group justify="space-between" wrap="wrap">
+        {pages > 1 ? <Pagination size="sm" total={pages} value={page} onChange={setPage} /> : <span />}
+        {pageIds.length > 1 && (
+          <Button
+            variant="default"
+            size="xs"
+            onClick={() => setCollapsedIds(allCollapsed ? new Set() : new Set(pageIds))}
+          >
+            {allCollapsed ? t('chat.turn.expandAll') : t('chat.turn.collapseAll')}
+          </Button>
+        )}
+      </Group>
       {turns.data?.items.length === 0 && !create.isPending && <Text c="dimmed">{t('chat.turn.empty')}</Text>}
       {turns.data?.items.map((turn) => (
         <TurnCard
@@ -336,19 +413,26 @@ function Conversation({ projectId, conversationId }: { projectId: number; conver
           label={t('chat.turn.label', { seq: turn.seq })}
           active={isAiActive(turn)}
           focusWhenDone={turn.id === stoppedId}
+          collapsed={collapsedIds.has(turn.id) && !isAiActive(turn)}
+          onToggle={() => toggle(turn.id)}
+          header={
+            <Stack gap={4}>
+              {turn.scope_changed && (
+                <Badge color="orange" variant="light">
+                  {t('chat.scope.changed')}
+                </Badge>
+              )}
+              <TurnHeader turn={turn} />
+            </Stack>
+          }
         >
           <Stack gap="xs">
-            {turn.scope_changed && (
-              <Badge color="orange" variant="light">
-                {t('chat.scope.changed')}
-              </Badge>
-            )}
-            <TurnHeader turn={turn} />
             {turn.mode === 'ai' ? (
               <AiTurnResult
                 projectId={projectId}
                 turn={turn}
                 progress={turn.id === activeAi?.id ? progress : null}
+                draft={streaming && turn.id === activeAi?.id ? (draft.data?.claims ?? []) : []}
                 stopping={cancel.isPending && cancel.variables === turn.run_id}
                 onStop={stop}
                 onRetry={retry}
@@ -419,7 +503,12 @@ export function ChatPage() {
   }
   return (
     <Stack>
-      <Title order={2}>{t('chat.title')}</Title>
+      <Group justify="space-between">
+        <Title order={2}>{t('chat.title')}</Title>
+        <Anchor component={Link} to={`/projects/${projectId}/assistants`}>
+          {t('chat.assistant.manage')}
+        </Anchor>
+      </Group>
       <Grid>
         <Grid.Col span={{ base: 12, md: 3 }}>
           <ConversationList projectId={projectId} selected={selected} onSelect={select} />

@@ -144,6 +144,7 @@ def test_ai_is_unavailable_until_the_destination_is_classified(
         "model": "doc-organize-answer",
         "destination": None,
         "max_passages": 12,
+        "stream": True,
         "local_only_folders": 0,
     }
     assert refused.status_code == 403 and refused.json()["code"] == "chat_ai_disabled"
@@ -833,3 +834,159 @@ def test_service_error_is_stored_without_details(
     assert run.status == "failed" and stored["state"] == "error"
     assert stored["ai"]["error_code"] == run.error_code
     assert KEY not in json.dumps(stored) and KEY not in (run.error_message or "")
+
+
+def test_model_ignoring_the_json_format_is_incompatible(
+    user_client: TestClient, ready: str, db: Session, litellm: FakeLiteLLM
+) -> None:
+    """Un proveedor que ignora ``response_format`` sin rechazarlo y devuelve Markdown (G71): doc_organize 3.1.0 repite
+    una vez con el esquema en el mensaje del sistema y, si sigue sin JSON, el modelo no sirve."""
+    litellm.answers["answer"] = lambda _body: chat_response("## Respuesta\n\nEl corte de luz duró dos horas.")
+    turn = _ask(user_client, ready, "turno-ia-g71", operation="answer", text="luz")
+
+    run = _execute(db, turn["run_id"])
+    stored = _get_turn(user_client, ready, turn["id"])
+
+    assert run.status == "failed"
+    assert run.error_code == "chat_model_incompatible"
+    assert stored["state"] == "error"
+    assert stored["ai"]["error_code"] == "chat_model_incompatible"
+    sent = litellm.sent("answer")
+    assert [request.response_format for request in sent] == ["json_schema", "json_object"]
+    added = [message for message in sent[1].body["messages"] if message not in sent[0].body["messages"]]
+    assert len(added) == 1
+    assert added[0]["role"] == "system"
+    assert '"claims"' in added[0]["content"]
+
+
+def test_model_following_the_schema_in_the_prompt_answers(
+    user_client: TestClient, ready: str, db: Session, litellm: FakeLiteLLM
+) -> None:
+    """Un modelo que ignora ``json_schema`` pero sigue el esquema del mensaje del sistema (G71, doc_organize 3.1.0):
+    la segunda petición da el JSON y el turno responde; las dos cuentan en el uso."""
+    answer = grounded()
+
+    def _answer(body: dict[str, Any]) -> Any:
+        if (body.get("response_format") or {}).get("type") == "json_schema":
+            return chat_response("## Respuesta\n\nEl corte de luz duró dos horas.")
+        return answer(body)
+
+    litellm.answers["answer"] = _answer
+    turn = _ask(user_client, ready, "turno-ia-g71-ok", operation="answer", text="luz", scope={"corpus": "all"})
+
+    run = _execute(db, turn["run_id"])
+    stored = _get_turn(user_client, ready, turn["id"])
+
+    assert run.status == "succeeded", run.error_message
+    assert stored["ai"]["claims"][0]["citations"][0]["source_id"] == "S1"
+    assert stored["ai"]["usage"]["calls"] == 2
+    assert [request.response_format for request in litellm.sent("answer")] == ["json_schema", "json_object"]
+
+
+def test_call_cut_by_the_turn_deadline_is_a_timeout(
+    user_client: TestClient, ready: str, db: Session, litellm: FakeLiteLLM, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """La llamada se acota al tiempo del turno: si se corta por eso, la librería da un error de conexión, pero el turno
+    debe decir que se agotó su tiempo (resumir con un modelo local lento), no que no hay conexión."""
+    from app.integrations.doc_organize.ai import AiServiceError
+    from app.jobs.operations import chat as chat_op
+
+    clock = {"late": 0.0}
+    real = chat_op.time.monotonic
+
+    def cut(*_args: Any, **_kwargs: Any) -> Any:
+        clock["late"] = 10_000.0  # la llamada consumió todo el tiempo del turno
+        raise AiServiceError("ai_connection")
+
+    monkeypatch.setattr(chat_op.time, "monotonic", lambda: real() + clock["late"])
+    monkeypatch.setattr(chat_op.library, "generate", cut)
+    turn = _ask(user_client, ready, "turno-ia-plazo", operation="answer", text="luz")
+
+    run = _execute(db, turn["run_id"])
+    stored = _get_turn(user_client, ready, turn["id"])
+
+    assert run.error_code == "chat_turn_timeout"
+    assert stored["ai"]["error_code"] == "chat_turn_timeout"
+
+
+# --- streaming de la respuesta (fase 15, iteración 2) ------------------------------------------------------------------
+
+
+def test_streamed_answer_leaves_a_private_unverified_draft(
+    user_client: TestClient,
+    ready: str,
+    db: Session,
+    litellm: FakeLiteLLM,
+    project: dict[str, object],
+    make_user: Callable[..., User],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Con ``chat_ai_stream`` (por defecto) la respuesta va en streaming: mientras se escribe, el turno guarda el texto
+    de las afirmaciones sin verificar y solo el dueño de la conversación lo lee; al terminar se vacía."""
+    from app.jobs.operations import chat as chat_op
+
+    member = add_member(user_client, project["id"], make_user, "miembro", "viewer")
+    litellm.answers["answer"] = grounded()
+    litellm.stream_chunk = 5
+    monkeypatch.setattr(library_answer, "DRAFT_INTERVAL_SECONDS", 0.0)
+    turn = _ask(user_client, ready, "turno-ia-stream", operation="answer", text="luz", scope={"corpus": "all"})
+    draft_url = f"{ready}/turns/{turn['id']}/draft"
+    seen: list[dict[str, Any]] = []
+    foreign: list[int] = []
+    real_writer = chat_op._draft_writer
+
+    def _writer(ctx: JobContext, turn_id: int) -> Callable[[list[str]], None]:
+        write = real_writer(ctx, turn_id)
+
+        def _spy(claims: list[str]) -> None:
+            write(claims)
+            seen.append(user_client.get(draft_url).json())
+            foreign.append(member.get(draft_url).status_code)
+
+        return _spy
+
+    monkeypatch.setattr(chat_op, "_draft_writer", _writer)
+
+    run = _execute(db, turn["run_id"])
+    final = user_client.get(draft_url)
+    stored = db.get(ChatTurn, turn["id"])
+
+    assert run.status == "succeeded", run.error_message
+    assert litellm.sent("answer")[0].body.get("stream") is True
+    assert seen and all(d["state"] == "running" for d in seen)
+    assert seen[0]["claims"] and seen[-1]["claims"] == ["Dato de S1", "Dato de S2"]
+    assert any(d["claims"][-1] != "Dato de S1" for d in seen[:3])  # el texto crece según llega
+    assert set(foreign) == {404}
+    assert final.status_code == 200 and final.json()["claims"] == [] and final.json()["state"] != "running"
+    assert stored is not None and stored.draft is None
+    events = db.scalars(select(RunEvent).where(RunEvent.run_id == run.id)).all()
+    assert "Dato de S1" not in json.dumps([e.data for e in events], ensure_ascii=False)  # nunca en los eventos del run
+
+
+def test_streaming_can_be_turned_off(
+    user_client: TestClient, admin_of: TestClient, ready: str, db: Session, litellm: FakeLiteLLM
+) -> None:
+    changed = admin_of.patch("/api/v1/admin/settings", json={"values": {"chat_ai_stream": False}})
+    assert changed.status_code == 200, changed.text
+    litellm.answers["answer"] = grounded()
+    turn = _ask(user_client, ready, "turno-ia-sin-stream", operation="answer", text="luz", scope={"corpus": "all"})
+
+    run = _execute(db, turn["run_id"])
+
+    assert run.status == "succeeded", run.error_message
+    assert "stream" not in litellm.sent("answer")[0].body
+    assert user_client.get(f"{ready}/turns/{turn['id']}/draft").json()["claims"] == []
+
+
+def test_draft_of_an_unknown_turn_is_not_found(user_client: TestClient, ready: str) -> None:
+    assert user_client.get(f"{ready}/turns/999999/draft").status_code == 404
+
+
+def test_draft_claims_reads_a_half_written_answer() -> None:
+    assert library_answer.draft_claims("") == []
+    assert library_answer.draft_claims('{"claims": [{"text": "El corte dur') == ["El corte dur"]
+    assert library_answer.draft_claims('{"status": "complete", "claims": [{"kind": "documented", "text": ') == []
+    assert library_answer.draft_claims('{"claims": [{"text": "  "}, {"text": "Dos horas"}]}') == ["Dos horas"]
+    many = ", ".join('{"text": "%s"}' % ("x" * 3000) for _ in range(60))
+    long = library_answer.draft_claims('{"claims": [' + many)
+    assert len(long) == library_answer.MAX_DRAFT_CLAIMS and len(long[0]) == library_answer.MAX_DRAFT_CHARS

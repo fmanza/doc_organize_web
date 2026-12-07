@@ -312,6 +312,19 @@ anterior a la 2.7 no arranca: el contenedor se para con el mensaje «La base de 
 versión de la web anterior a la 2.7». En ese caso instala antes la 2.8.x, arráncala una vez para que migre y vuelve a
 instalar la versión nueva.
 
+### Actualizar a la 3.13
+
+La migración `3006` añade la columna `chat_turns.draft` (el borrador sin verificar de una respuesta en curso; vacía
+fuera de ese momento). No cambia datos existentes. Para volver atrás: `alembic downgrade 3005` dentro del contenedor con
+la imagen 3.13 y después la imagen 3.12.x.
+
+### Actualizar a la 3.11
+
+La migración `3005` crea las tablas de asistentes del chat (`assistants`, `assistant_versions`) y la columna
+`chat_turns.assistant_version_id`. No cambia datos existentes. Para volver atrás: `alembic downgrade 3004` dentro del
+contenedor con la imagen 3.11 y después la imagen 3.10.x; se pierden los asistentes creados y la marca del asistente en
+los turnos (el texto de los turnos se conserva).
+
 ### Actualizar a la 3.0
 
 La 3.0 retira la compatibilidad heredada de la 1.x y la 2.x y cambia el contrato HTTP (ver el CHANGELOG):

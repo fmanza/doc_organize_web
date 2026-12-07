@@ -97,7 +97,8 @@ def list_documents(
     subfolder: SubfolderQuery = None,
 ) -> DocumentPage:
     """Documentos de la caché de doc_organize (por carpeta de origen y ruta si no se pide otro orden), con su estado
-    de conversión. La búsqueda mira la ruta relativa a la carpeta, nunca la del servidor."""
+    de conversión. La búsqueda mira la ruta relativa a la carpeta, nunca la del servidor. Lo excluido del proyecto que
+    siga en la caché ni aparece ni cuenta (ADR-017)."""
     access = projects.get_access(db, project_id, user)
     rows, total = documents.list_documents(
         settings,
@@ -112,6 +113,7 @@ def list_documents(
         include_owner=access.role == "owner",
         mime_type=mime_type,
         subfolder=subfolder,
+        exclusion=exclusions.effective(db, access.project),
     )
     return DocumentPage(items=[DocumentOut.model_validate(row) for row in rows], total=total)
 
@@ -144,6 +146,7 @@ def list_mime_types(
         search=search_text,
         conversion_status=conversion_status,
         subfolder=subfolder,
+        exclusion=exclusions.effective(db, access.project),
     )
     return MimeTypeList(items=[MimeTypeOut(mime_type=mime, count=count) for mime, count in found])
 
@@ -193,6 +196,7 @@ def list_subfolders(
         search=search_text,
         conversion_status=conversion_status,
         mime_type=mime_type,
+        exclusion=exclusions.effective(db, access.project),
     )
     return SubfolderList(items=[SubfolderOut(name=name, path=path, count=count) for name, path, count in found])
 

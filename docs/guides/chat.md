@@ -3,7 +3,8 @@
 El **Chat** de cada proyecto sirve para buscar en el contenido de los documentos convertidos, contar documentos y
 listarlos, guardando cada consulta en una conversación. Las consultas **sin IA** (buscar, contar, listar) no invocan
 ningún modelo. Desde la 3.10.0 también se puede **responder con IA**: un modelo redacta la respuesta a partir de
-pasajes del proyecto, con cada afirmación citada (ver [Responder con IA](#responder-con-ia)). Los documentos pueden
+pasajes del proyecto, con cada afirmación citada (ver [Responder con IA](#responder-con-ia)); y desde la 3.11.0, con
+[asistentes y plantillas](#asistentes-y-plantillas) guardados. Los documentos pueden
 contener texto que se obtuvo antes, al convertirlos, con OCR o con descripciones automáticas de imágenes.
 
 Lo abre cualquier miembro del proyecto desde **Chat**, en el menú del proyecto. Un administrador puede desactivarlo
@@ -35,7 +36,8 @@ Cada consulta se hace con el formulario de abajo y se elige su **operación**:
   (`ISO-27001`, `PR-SEG-004`, `RD 311/2022`) también es obligatorio.
 - **Palabras**, **Frase exacta** y **Código o referencia** fuerzan una de esas formas.
 - No distingue mayúsculas ni tildes, y las palabras de 4 letras o más cuentan también como principio de palabra
-  («fact» encuentra «factura»; «fac», no). Las palabras muy comunes («de», «la», «the») no cuentan.
+  («fact» encuentra «factura»; «fac», no). Desde la 3.11.0 también se busca la raíz de cada palabra («teletrabajar»
+  encuentra «teletrabajo»), aunque la forma exacta pesa más. Las palabras muy comunes («de», «la», «the») no cuentan.
 - Por omisión no salen los **índices** (tablas de contenido) ni el **texto repetido** en muchas páginas (marcas de
   agua, cabeceras). Se incluyen marcando la casilla correspondiente.
 
@@ -112,6 +114,12 @@ Antes de enviar, el chat dice cuántos pasajes como mucho saldrán, a qué model
 red) o **externo**. La respuesta tarda unos segundos: el turno muestra si está buscando, generando o validando, y
 **Detener** lo cancela (lo ya enviado al proveedor puede facturarse igualmente).
 
+Mientras el modelo escribe una respuesta a **Preguntar**, el turno muestra lo que lleva escrito, marcado **«Sin
+verificar»**: son las afirmaciones tal como llegan, sin referencias, antes de comprobar sus citas. Al terminar las
+sustituye la respuesta validada, que puede tener menos afirmaciones (las que no se pudieron comprobar se retiran). Ese
+borrador solo lo ve el autor de la conversación. Un administrador puede desactivarlo (ajuste **Mostrar la respuesta
+mientras se escribe**).
+
 ### Cómo leer la respuesta
 
 - Cada afirmación lleva sus referencias (`S1`, `S2`…); al pulsarlas se abre el documento en la cita.
@@ -139,6 +147,54 @@ El modo IA aparece deshabilitado, con el motivo, hasta que:
 En esa misma tarjeta, el propietario del proyecto puede marcar **Carpetas sin IA externa**: sus pasajes solo se envían
 a modelos locales. La decisión se describe en el [ADR-020](../adr/ADR-020-destino-de-la-ia.md).
 
+## Asistentes y plantillas
+
+Desde la 3.11.0, **Asistentes y plantillas** (enlace en la cabecera del chat) guarda consultas que se repiten:
+
+- Una **plantilla de pregunta** es el texto de una pregunta o búsqueda con variables (`{{tema}}`). Al usarla, el chat
+  pide el valor de cada variable y el servidor rellena el texto; no lleva indicaciones.
+- Un **asistente** añade **indicaciones** para el modelo («responde en tres frases», «céntrate en importes»), una
+  operación (preguntar, resumir, comparar o buscar), el formato de la respuesta y, si quieres, un máximo de pasajes.
+
+En el formulario de la consulta, el desplegable **Asistente** (con IA) o **Plantilla de búsqueda** (sin IA) ofrece los
+publicados. Al elegir uno, el formulario muestra sus variables: texto, una opción de una lista, un dominio del contexto
+o un documento (resumir) o dos versiones (comparar). El turno guarda qué asistente y qué versión se usó y lo muestra en
+su cabecera: «Asistente Resumir documento (v1)». **Reintentar** repite el turno con la misma versión.
+
+### Lo que un asistente no puede hacer
+
+- **No amplía nada**: el ámbito, los permisos, las carpetas «sin IA externa» y los límites de la instancia se aplican
+  igual. Un máximo de pasajes del asistente solo puede bajar el de la instancia.
+- **No cambia las reglas**: sus indicaciones llegan al modelo delimitadas y por debajo de las reglas de la aplicación
+  (citar cada afirmación, abstenerse sin evidencia). Si dicen lo contrario, mandan las reglas.
+- **No llama a ningún modelo** al editarlo: la **vista previa** solo rellena la plantilla.
+
+### Quién gestiona qué
+
+| | Lo ven | Lo crean y editan |
+|---|---|---|
+| **Iniciales** (Buscar evidencias, Resumir documento, Comparar versiones) | Todos los miembros | Nadie: son de solo lectura; **Duplicar como personal** crea una copia editable |
+| **Personales** | Solo su dueño | Cualquier miembro, los suyos |
+| **Del proyecto** | Todos los miembros, cuando están publicados | Editor y propietario del proyecto |
+
+### Versiones
+
+Guardar cambia el **borrador**; **Publicar versión** crea una versión nueva, que ya no cambia. Los turnos guardan la
+versión que usaron, así que editar un asistente no altera las respuestas anteriores. Si dos personas editan a la vez,
+la segunda recibe «ha cambiado desde que lo abriste» y tiene que volver a abrirlo.
+
+**Archivar** deja de ofrecerlo en el chat sin perder nada; **Desarchivar** lo devuelve. **Borrar** pide confirmación;
+si algún turno ya lo usó, no se borra: se archiva y lo dice.
+
+Si se borra un usuario, sus asistentes personales se borran con él; los del proyecto pasan a otro propietario del
+proyecto (o, si no queda ninguno, a otro miembro, archivados).
+
+### Importar y exportar
+
+**Exportar JSON** descarga la versión visible en un formato propio (`doc_organize_web.assistant`, versión 1), sin dueño
+ni datos del proyecto. **Importar JSON** valida el fichero (como mucho 64 KiB, formato, versión y cada campo; sin HTML)
+y lo crea como **borrador personal**: nunca se publica ni se comparte solo.
+
 ## La búsqueda del proyecto
 
 El chat y [Buscar en el contenido](documentos.md#buscar-en-el-contenido) usan la misma búsqueda, que se pone al día al
@@ -158,5 +214,26 @@ En **Administración › Ajustes**, sección **Chat documental**:
 | Llamadas por turno | 6 | Incluye el reintento de validación y las llamadas de un resumen |
 | Tiempo por turno (s) | 180 | Pasado ese tiempo, el turno se detiene |
 | Respuestas con IA a la vez por usuario | 2 | Además, solo una en curso por conversación |
+| Mostrar la respuesta mientras se escribe | Activado | En «Preguntar», el texto aparece según llega, marcado «Sin verificar» |
+| Reordenar las fuentes con embeddings | Desactivado | En las preguntas con IA, ordena los pasajes también por significado (ver abajo) |
+| Pasajes que se reordenan | 60 | Pasajes de la búsqueda que se envían al modelo de embeddings en cada pregunta |
+
+### Reordenar las fuentes con embeddings
+
+Activado, cada **pregunta** con IA (no el resumen ni la comparación, que usan el documento entero) toma los pasajes
+de la búsqueda y los ordena también por parecido de significado con la pregunta, usando el modelo de la tarea
+**embed** (*IA › Conexión*). Así llegan al modelo de respuestas pasajes relevantes que no repiten las palabras de la
+pregunta. La búsqueda sin IA no cambia.
+
+Viene **desactivado**: en las mediciones mejoró las fuentes que llegan al modelo en unas consultas y las empeoró en
+otras, y añade tiempo a cada pregunta (sobre todo con un modelo de embeddings local en una GPU pequeña). Actívalo si
+tus preguntas usan palabras distintas de las de los documentos y compruébalo con tus propias preguntas.
+
+- La tarea **embed** necesita su **destino clasificado**, como la de respuestas. Con destino externo, el proyecto debe
+  admitir IA externa, y los pasajes de las carpetas «sin IA externa» no se envían (solo cuentan por la búsqueda).
+  Si no se cumple, la respuesta dice «No se reordenaron las fuentes» y no se envía nada.
+- Si el modelo de embeddings falla, la respuesta sigue con el orden de la búsqueda y lo avisa.
+- Los vectores se guardan en el volumen de datos del proyecto para no volver a pedirlos; se borran con el proyecto.
+- El consumo aparece en *IA › Consumo* como tarea **embed**. La respuesta dice «Fuentes reordenadas con embeddings».
 
 Vaciar el histórico de un proyecto o borrarlo borra también sus conversaciones.

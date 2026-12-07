@@ -5,6 +5,99 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.13.0] - 2026-12-07
+
+doc_organize 3.4.0 (antes 3.0.0): se retiran los rodeos de G47 y G71
+([DOC_ORGANIZE_GAPS](docs/plan/DOC_ORGANIZE_GAPS.md)). Chat documental, fase 15 (iteración 2): la respuesta mientras se
+escribe ([ADR-019](docs/adr/ADR-019-chat-documental.md) §12), con doc_organize 3.4.0.
+
+### Added
+
+- **Chat con IA**: la respuesta a «Preguntar» se ve mientras el modelo la escribe, como texto plano marcado «Sin
+  verificar», solo para el autor de la conversación; al terminar la sustituye la respuesta validada (mismas citas,
+  reintento y validación que antes). Ajuste `chat_ai_stream` (activado por defecto) y `ChatAiOut.stream`.
+- **API**: `GET /api/v1/projects/{id}/conversations/{cid}/turns/{tid}/draft` (`TurnDraftOut`: `state` y `claims`), con
+  los permisos de la conversación. El borrador no va por los eventos del run.
+- **Base de datos**: migración `3006`, columna `chat_turns.draft`.
+
+### Changed
+
+- **Documentos**: lo excluido del proyecto que siga en la caché ya no aparece en el listado ni cuenta en su total, en
+  los tipos ni en las subcarpetas (doc_organize 3.2.0, G47: `exclude=` filtra en SQL). Se retira el aviso «lo que de
+  ellas siga en la caché aparece aquí».
+- **Exclusiones**: el filtro del worker (duplicados, contexto, exportaciones) y la vista previa de «Forzar
+  reconversión» usan `CacheExclusions` de doc_organize en vez de su copia del criterio (`PathFilter`, retirado).
+- **Chat con IA** (G71): si el modelo no devuelve JSON, doc_organize 3.1.0 repite una vez con el esquema en el mensaje
+  del sistema; un modelo que ignora `json_schema` pero sigue el esquema así ya responde (dos peticiones en el uso del
+  turno). Si sigue sin JSON, el turno termina como antes en `chat_model_incompatible`. `AiResponseError` y
+  `AiStructuredOutputUnsupportedError` se importan de la API pública de doc_organize.
+
+### Dependencies
+
+- `doc_organize` 3.4.0 (wheel de la release v3.4.0, hash en `uv.lock`), con las mismas dependencias que la 3.0.0.
+
+## [3.12.0] - 2026-12-07
+
+Chat documental, fase 15 (iteración 1): reordenación de las fuentes con embeddings
+([ADR-019](docs/adr/ADR-019-chat-documental.md) §11, sesión `.ai/sessions/2026-12-06-chat-fase15/`).
+
+### Added
+
+- Ajustes de instancia «Reordenar las fuentes con embeddings» (`chat_ai_rerank`, desactivado por defecto) y «Pasajes
+  que se reordenan» (`chat_ai_rerank_candidates`, 60): las preguntas con IA combinan el orden de la búsqueda con la
+  similitud de los embeddings (tarea `embed`, RRF). Misma política de destino que las respuestas; los pasajes de
+  carpetas «sin IA externa» no se envían a un modelo externo; si falla, sigue el orden de la búsqueda con aviso.
+- La respuesta dice «Fuentes reordenadas con embeddings» (`ai.rerank`) y los avisos `rerank_unavailable` y
+  `rerank_failed`; el consumo de `embed` aparece en *IA › Consumo*.
+- `scripts/measure_chat_answers.py --rerank` y las columnas «Fuentes esperadas en el contexto» y «p95 recuperación».
+  Medido con `qwen3.5:9b` y `gpt-4.1`: no cumple la puerta para activarse por defecto (ADR-019 §11).
+
+## [3.11.1] - 2026-12-06
+
+Actualizaciones de seguridad de dependencias; sin cambios funcionales.
+
+### Security
+
+- `dompurify` 3.5.0 (alerta alta: bypass de `SAFE_FOR_TEMPLATES`), `minimatch` 11.0.10 y `filelock` 4.3.3
+  (transitiva vía doc_organize); cierra las 32 alertas abiertas de Dependabot.
+
+## [3.11.0] - 2026-12-06
+
+Chat documental, fase 14: asistentes y plantillas de pregunta ([ADR-019](docs/adr/ADR-019-chat-documental.md) §10,
+sesión `.ai/sessions/2026-12-06-chat-fase14/`); recuperación por raíz de la palabra y modelo incompatible en el chat con
+IA (§9). Migración `3005` de `config.db` (reversible: `alembic downgrade 3004`).
+
+### Added
+
+- **backend**: asistentes y plantillas de pregunta por proyecto (`/api/v1/projects/{id}/assistants`): personales, del
+  proyecto (editor y owner) e iniciales de solo lectura (buscar evidencias, resumir, comparar); borrador y versiones
+  publicadas inmutables, conflicto de edición (409), archivar, duplicar, borrar (si se usó, archiva), vista previa sin
+  modelo e importar/exportar en JSON propio (`doc_organize_web.assistant` v1, 64 KiB). Un turno puede usar uno
+  (`TurnCreate.assistant`): el servidor rellena la plantilla, valida las variables y guarda la versión usada
+  (`chat_turns.assistant_version_id`). Las indicaciones van al modelo delimitadas y por debajo de las reglas; el
+  asistente nunca amplía ámbito, permisos ni límites. Auditoría `assistant.*`.
+- **frontend**: página **Asistentes y plantillas** (lista con filtros, editor con variables tipadas, vista previa,
+  importar y exportar); selector de asistente o plantilla con sus variables en el chat; el turno muestra «Asistente X
+  (vN)».
+- **frontend**: las tarjetas de la conversación se contraen y expanden (una a una o **Contraer todo**), con
+  `aria-expanded`.
+
+### Changed
+
+- **backend**: la búsqueda por palabras (Buscar en el contenido, el chat sin IA y los pasajes que recibe la IA) busca
+  cada palabra tal cual y por su raíz: «teletrabajar» encuentra «teletrabajo», y la forma exacta puntúa más. Sin
+  reindexar.
+- **backend**: si el modelo de respuestas no devuelve el JSON pedido (p. ej. un proveedor que ignora `response_format`,
+  G71), el turno termina con «modelo no compatible» (`chat_model_incompatible`) en vez de un error genérico.
+
+### Fixed
+
+- **backend**: un turno con IA que agota su tiempo durante una llamada (p. ej. **resumir** un documento con un modelo
+  local lento) decía «No se ha podido conectar con el servicio de IA»; ahora termina con `chat_turn_timeout` y el
+  mensaje dice que un administrador puede subir «Tiempo por turno (s)».
+- **frontend**: los ajustes del chat con IA (pasajes, tokens de contexto, llamadas y tiempo por turno, respuestas a la
+  vez) salían en Administración › Ajustes sin nombre ni explicación.
+
 ## [3.10.0] - 2026-12-06
 
 Chat documental, fase 13: consulta con IA ([ADR-019](docs/adr/ADR-019-chat-documental.md) §8,

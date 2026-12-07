@@ -12,7 +12,7 @@ cerrar el run, ``end``:
 5. **Recuento y truncado** (G70): antes de llamar, el proxy cuenta los tokens de la petición (``/utils/token_counter``,
    no facturable, en ``info_requests``); si no caben en la ventana del modelo, ``chat_model_incompatible`` sin llamar.
    Tras la llamada, ``prompt_tokens`` < 0,5 × recuento (o la estimación por caracteres si el proxy no sabe contar) →
-   ``chat_model_incompatible`` (sin respuesta).
+   ``chat_model_incompatible`` (sin respuesta). También si el modelo no devuelve el JSON pedido (G71).
 6. **Validar** (``validate_citations``) y, si se retiró una afirmación ``documented`` por no tener cita válida, **un**
    reintento; después, ``partial``. Sin bucles.
 7. **Componer** el texto visible en el servidor y guardar el turno (resultado, fuentes citadas con su cita, modelo,
@@ -38,11 +38,12 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Any, Final
 
-from sqlalchemy import select
+from sqlalchemy import select, update
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.db.models import ChatTurn, ChatTurnSource, Conversation, Project, User, utcnow
 from app.domain.chat import answer as compose
-from app.domain.chat import availability
+from app.domain.chat import availability, rerank
 from app.domain.chat.answer import ClaimView, ContextSource, TurnOperation
 from app.domain.chat.errors import CHAT_MODEL_INCOMPATIBLE
 from app.domain.chat.scope import ChatScope, ResolvedScope, resolve
@@ -56,6 +57,7 @@ from app.domain.runs.results import ChatAnswerResult
 from app.domain.search.errors import SearchTooBroadError
 from app.domain.settings.service import effective_settings
 from app.integrations.doc_organize import answer as library
+from app.integrations.doc_organize import embeddings
 from app.integrations.doc_organize.ai import AiConnection, AiServiceError
 from app.jobs.context import JobCancelled, JobContext, JobFailed
 from app.jobs.operations.common import require_project
@@ -73,10 +75,14 @@ MESSAGES: Final[dict[str, str]] = {
     "chat_scope_empty": "El ámbito ya no tiene documentos.",
     "search_too_broad": "La pregunta es demasiado amplia: concreta más.",
     CHAT_MODEL_INCOMPATIBLE: (
-        "El modelo no es compatible con el chat: leyó menos texto del enviado (ventana pequeña) o su ventana no admite "
-        "el contexto mínimo. Un administrador debe revisar el modelo de respuestas."
+        "El modelo no es compatible con el chat: leyó menos texto del enviado (ventana pequeña), su ventana no admite "
+        "el contexto mínimo o no devuelve la respuesta en el formato pedido. Un administrador debe revisar el modelo "
+        "de respuestas."
     ),
-    "chat_turn_timeout": "La respuesta superó el tiempo máximo del turno.",
+    "chat_turn_timeout": (
+        "La respuesta superó el tiempo máximo del turno. Un administrador puede subir «Tiempo por turno (s)» en "
+        "Administración › Ajustes (los modelos locales pequeños necesitan más para resumir)."
+    ),
     "chat_turn_budget": "La respuesta agotó las llamadas al modelo del turno.",
     "ai_auth": "El servicio de IA rechazó la clave del modelo de respuestas.",
     "ai_connection": "No se pudo conectar con el servicio de IA.",
@@ -107,6 +113,8 @@ class _State:
     max_calls: int
     deadline: float
     calls: int = 0
+    #: Tope de pasajes del asistente (fase 14): solo baja el ajuste.
+    max_passages: int | None = None
     prompt_tokens: int = 0
     completion_tokens: int = 0
     estimated: bool = False
@@ -121,6 +129,13 @@ class _State:
     info_requests: int = 0
     #: Vuelve a autorizar antes de cada llamada (lanza ``_TurnFailed``); ``None`` = no se comprueba (medición).
     recheck: Callable[[], None] | None = None
+    #: Reordenación con embeddings (fase 15): ``embeddings``, ``bm25`` o ``None`` (desactivada).
+    rerank: str | None = None
+    embed_model: str | None = None
+    embedded: int = 0
+    embed_reused: int = 0
+    #: Guarda el borrador de la respuesta mientras se escribe (fase 15, iteración 2); ``None`` = sin streaming.
+    draft: Callable[[list[str]], None] | None = None
 
     def _count(self) -> None:
         self.calls += 1
@@ -160,6 +175,10 @@ class _State:
             tokens_estimated=self.estimated,
             info_requests=self.info_requests,
             phases_ms=dict(self.phases),
+            rerank=self.rerank,
+            embed_model=self.embed_model,
+            embedded=self.embedded if self.embed_model else None,
+            embed_reused=self.embed_reused if self.embed_model else None,
             **extra,
         )
 
@@ -172,8 +191,8 @@ class _State:
             "info_requests": self.info_requests,
         }
 
-    def call(self, messages: list[dict[str, str]], *, soft: bool = False) -> library.Generation:
-        """Una llamada al modelo con los controles del turno.
+    def call(self, messages: list[dict[str, str]], *, soft: bool = False, stream: bool = False) -> library.Generation:
+        """Una llamada al modelo con los controles del turno; con ``stream`` (y ``draft``), en streaming.
 
         Raises:
             JobCancelled: Se pidió cancelar (antes de llamar).
@@ -202,10 +221,20 @@ class _State:
         before = self.calls
         try:
             generation = library.generate(
-                self.bounded(self.max_calls - self.calls, remaining_time), messages, on_request=self._count
+                self.bounded(self.max_calls - self.calls, remaining_time),
+                messages,
+                on_request=self._count,
+                on_draft=self.draft if stream else None,
             )
+        except library.AnswerFormatError:
+            self.calls = max(self.calls, before + 1)
+            raise _TurnFailed(CHAT_MODEL_INCOMPATIBLE) from None
         except AiServiceError as exc:
             self.calls = max(self.calls, before + 1)
+            # La llamada se acota al tiempo que le queda al turno: si se corta por eso, la librería lo da como
+            # error de conexión, pero es el tiempo del turno (con un modelo lento, resumir supera 180 s).
+            if exc.code == "ai_connection" and time.monotonic() >= self.deadline - 1.0:
+                raise _TurnFailed("chat_turn_timeout") from None
             raise _TurnFailed(exc.code) from None
         self.calls = max(self.calls, before + 1)
         self.model, self.served_model = generation.model, generation.served_model
@@ -275,9 +304,12 @@ def run(ctx: JobContext, params: ChatAnswerParams, project: Project | None) -> C
     state.phase("scope")
     try:
         loaded = _load(ctx, params, project)
+        _apply_limits(state, loaded)
         state.destination = loaded.availability.destination
         state.model = loaded.availability.model
         state.recheck = _rechecker(ctx, project.id, params.conversation_id, state.destination)
+        if settings.chat_ai_stream:
+            state.draft = _draft_writer(ctx, loaded.turn_id)
         outcome = _OPERATIONS[loaded.operation](state, project, loaded)
     except _TurnFailed as exc:
         _fail(ctx, params.turn_id, exc.code, state)
@@ -387,6 +419,26 @@ def _rechecker(ctx: JobContext, project_id: int, conversation_id: int, destinati
     return _recheck
 
 
+def _draft_writer(ctx: JobContext, turn_id: int) -> Callable[[list[str]], None]:
+    """Guarda en el turno el texto de las afirmaciones según llega (fase 15, iteración 2), sin validar; solo mientras
+    el turno sigue siendo de este run y está en marcha. Lo lee el dueño de la conversación (``GET …/draft``). Es un
+    avance: si no se puede guardar, la respuesta sigue (se registra sin el texto)."""
+
+    def _write(claims: list[str]) -> None:
+        try:
+            with ctx.session_factory() as db:
+                db.execute(
+                    update(ChatTurn)
+                    .where(ChatTurn.id == turn_id, ChatTurn.run_id == ctx.run_id, ChatTurn.status == "running")
+                    .values(draft={"claims": claims})
+                )
+                db.commit()
+        except SQLAlchemyError as exc:
+            logger.warning("No se pudo guardar el borrador del turno %s: %s", turn_id, type(exc).__name__)
+
+    return _write
+
+
 def _redactor(state: _State) -> Callable[[str], str]:
     return library.redact if state.connection.redact_credentials else (lambda text: text)
 
@@ -405,10 +457,32 @@ def _budget(state: _State, fixed: list[dict[str, str]]) -> int:
     return available
 
 
+def _instructions(loaded: _Loaded) -> str | None:
+    """Indicaciones del asistente del turno (fase 14), o ``None``."""
+    assistant = loaded.request.get("assistant")
+    text = str(assistant.get("instructions") or "").strip() if isinstance(assistant, dict) else ""
+    return text or None
+
+
+def _apply_limits(state: _State, loaded: _Loaded) -> None:
+    """Los límites del asistente solo bajan los del turno (nunca los suben)."""
+    assistant = loaded.request.get("assistant")
+    limits = assistant.get("limits") if isinstance(assistant, dict) else None
+    if not isinstance(limits, dict):
+        return
+    if isinstance(calls := limits.get("max_calls"), int) and calls > 0:
+        state.max_calls = min(state.max_calls, calls)
+    if isinstance(passages := limits.get("max_passages"), int) and passages > 0:
+        state.max_passages = passages
+
+
 def _passage_budget(state: _State) -> int:
-    """Pasajes como mucho: el ajuste o, si es menor, el presupuesto de la tarea ``answer`` (``budget_answer``)."""
+    """Pasajes como mucho: el ajuste o, si es menor, el presupuesto de la tarea ``answer`` (``budget_answer``) o el
+    tope del asistente."""
     raw = state.connection.values.get("budget_answer")
     limit = state.ctx.settings.chat_ai_max_passages
+    if state.max_passages is not None:
+        limit = min(limit, state.max_passages)
     return min(limit, int(raw)) if raw else limit
 
 
@@ -432,10 +506,12 @@ def _generate_and_validate(
     *,
     compare: bool = False,
     soft: bool = False,
+    stream: bool = False,
 ) -> _Checked:
-    """Genera, valida y, si hace falta y quedan llamadas, reintenta **una** vez con la lista de citas que no valen."""
+    """Genera, valida y, si hace falta y quedan llamadas, reintenta **una** vez con la lista de citas que no valen.
+    Con ``stream`` las dos llamadas dejan su borrador en el turno mientras se escriben."""
     state.phase("generate")
-    generation = state.call(messages, soft=soft)
+    generation = state.call(messages, soft=soft, stream=stream)
     state.phase("validate")
     source_texts = [s.as_source() for s in sources]
     validation = library.validate(generation.answer, source_texts)
@@ -444,7 +520,7 @@ def _generate_and_validate(
         state.phase("generate")
         retry = compose.retry_messages(messages, generation.answer, validation)
         try:
-            second = state.call(retry, soft=True)
+            second = state.call(retry, soft=True, stream=stream)
         except _OutOfCalls:
             second = None
         state.phase("validate")
@@ -472,12 +548,13 @@ def _answer(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
     settings = state.ctx.settings
     state.phase("retrieve")
     max_passages = _passage_budget(state)
+    candidates = max(settings.chat_ai_rerank_candidates, max_passages * 2) if settings.chat_ai_rerank else 0
     try:
         retrieval = retrieve_passages(
             state_dir(settings, project.id),
             question,
             visible=loaded.scope.visible,
-            limit=max_passages * 2,
+            limit=candidates or max_passages * 2,
             per_document=compose.PER_DOCUMENT,
             expected_keys=loaded.scope.expected_keys,
         )
@@ -489,6 +566,10 @@ def _answer(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
     passages, dropped = _without_local_only(project, state, retrieval.passages)
     if dropped:
         warnings.append("local_only_removed")
+    if candidates and len(passages) > 1:
+        passages, rerank_warning = _rerank(state, project, question, passages)
+        if rerank_warning:
+            warnings.append(rerank_warning)
     passages = passages[:max_passages]
     if not passages:
         return _Outcome(
@@ -501,7 +582,9 @@ def _answer(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
             generation=retrieval.generation,
             extra={"local_only_removed": dropped},
         )
-    fixed = compose.messages_for("answer", request=question, sources=[], history=loaded.history)
+    fixed = compose.messages_for(
+        "answer", request=question, sources=[], history=loaded.history, instructions=_instructions(loaded)
+    )
     selection = compose.select_sources(
         passages, budget_tokens=_budget(state, fixed), max_passages=max_passages, redact=_redactor(state)
     )
@@ -510,8 +593,14 @@ def _answer(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
     if selection.dropped_budget:
         warnings.append("context_budget")
     state.passages = len(selection.sources)
-    messages = compose.messages_for("answer", request=question, sources=selection.sources, history=loaded.history)
-    checked = _generate_and_validate(state, messages, selection.sources)
+    messages = compose.messages_for(
+        "answer",
+        request=question,
+        sources=selection.sources,
+        history=loaded.history,
+        instructions=_instructions(loaded),
+    )
+    checked = _generate_and_validate(state, messages, selection.sources, stream=True)
     result = checked.validation.answer
     return _Outcome(
         status=result.status,
@@ -526,6 +615,52 @@ def _answer(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
         retried=checked.retried,
         extra={"local_only_removed": dropped, "budget_dropped": selection.dropped_budget},
     )
+
+
+#: Parte del tiempo que le queda al turno que pueden gastar los embeddings (el resto es para responder).
+RERANK_TIME_SHARE: Final = 0.25
+RERANK_MAX_SECONDS: Final = 30.0
+
+
+def _rerank(
+    state: _State, project: Project, question: str, passages: list[RetrievedPassage]
+) -> tuple[list[RetrievedPassage], str | None]:
+    """Reordena ``passages`` (orden de BM25) con embeddings y RRF (fase 15, D2–D5).
+
+    Con la tarea ``embed`` sin destino clasificado, o externo sin que el proyecto lo admita, no se envía nada
+    (``rerank_unavailable``). Con destino externo, los pasajes de carpetas «sin IA externa» no se embeben y solo cuentan
+    por BM25. Si fallan los embeddings, sigue el orden de BM25 (``rerank_failed``).
+    """
+    state.rerank = "bm25"
+    destination = state.connection.destination_for("embed")
+    if destination is None or (destination == "external" and not project.ai_external_allowed):
+        return passages, "rerank_unavailable"
+    local_only = availability.local_only_filter(project) if destination == "external" else None
+    eligible = [i for i, p in enumerate(passages) if local_only is None or not local_only(p.output, p.source)]
+    if not eligible:
+        return passages, "rerank_unavailable"
+    if state.ctx.cancelled:
+        raise JobCancelled(state.result(turn_status="cancelled"))
+    if state.recheck is not None:
+        state.recheck()
+    remaining = min(RERANK_MAX_SECONDS, (state.deadline - time.monotonic()) * RERANK_TIME_SHARE)
+    if remaining < 1.0:
+        return passages, "rerank_failed"
+    texts = [question, *(passages[i].text for i in eligible)]
+    try:
+        result = embeddings.embed_texts(
+            state.bounded(1, remaining), state_dir(state.ctx.settings, project.id), texts, on_request=state._count_info
+        )
+    except AiServiceError as exc:
+        logger.warning("Reordenación del chat sin embeddings", extra={"run_id": state.ctx.run_id, "error": exc.code})
+        return passages, "rerank_failed"
+    state.embed_model = result.model
+    state.embedded += result.embedded
+    state.embed_reused += result.reused
+    query, *vectors = result.vectors
+    similarity = {index: rerank.cosine(query, vector) for index, vector in zip(eligible, vectors, strict=False)}
+    state.rerank = "embeddings"
+    return rerank.fuse(passages, similarity), None
 
 
 def _without_local_only(
@@ -576,7 +711,7 @@ def _summarize(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
     sections = compose.sections_of(doc.passages)
     if not doc.passages:
         return _Outcome("no_evidence", [], [], None, {}, [*warnings, "no_passages"], generation=doc.generation)
-    fixed = compose.messages_for("summarize", request=instructions, sources=[])
+    fixed = compose.messages_for("summarize", request=instructions, sources=[], instructions=_instructions(loaded))
     budget = _budget(state, fixed)
     max_passages = _passage_budget(state)
     groups = compose.plan_groups(doc.passages, budget_tokens=budget, max_passages=max_passages)
@@ -596,7 +731,9 @@ def _summarize(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
             warnings.append("context_budget")
         if not selection.sources:
             continue
-        messages = compose.messages_for("summarize", request=instructions, sources=selection.sources)
+        messages = compose.messages_for(
+            "summarize", request=instructions, sources=selection.sources, instructions=_instructions(loaded)
+        )
         try:
             checked = _generate_and_validate(state, messages, selection.sources, soft=True)
         except _OutOfCalls:
@@ -661,7 +798,9 @@ def _compare(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
         status = "partial" if compose.has_coverage_warning(warnings) else "complete"
         return _Outcome(status, [], [], None, {}, [*warnings, "no_differences"], extra, doc_b.generation)
     describe = diff.describe()
-    fixed = compose.messages_for("compare", request=instructions, sources=[], extra=describe)
+    fixed = compose.messages_for(
+        "compare", request=instructions, sources=[], extra=describe, instructions=_instructions(loaded)
+    )
     budget = _budget(state, fixed)
     max_passages = _passage_budget(state)
     redact = _redactor(state)
@@ -682,7 +821,9 @@ def _compare(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
     if side_a.dropped_budget or side_b.dropped_budget:
         warnings.append("context_budget")
     state.passages = len(sources)
-    messages = compose.messages_for("compare", request=instructions, sources=sources, extra=describe)
+    messages = compose.messages_for(
+        "compare", request=instructions, sources=sources, extra=describe, instructions=_instructions(loaded)
+    )
     checked = _generate_and_validate(state, messages, sources, compare=True)
     result = checked.validation.answer
     status = result.status
@@ -752,6 +893,7 @@ def _save(ctx: JobContext, loaded: _Loaded, outcome: _Outcome, state: _State) ->
         "validation": {"removed": outcome.removed, "downgraded": outcome.downgraded, "retried": outcome.retried},
         "sources_supplied": len(outcome.sources),
         "phases_ms": dict(state.phases),
+        "rerank": state.rerank,
         "ai_generated": True,
         **outcome.extra,
     }
@@ -763,6 +905,7 @@ def _save(ctx: JobContext, loaded: _Loaded, outcome: _Outcome, state: _State) ->
             return status, turn_status
         turn.status = turn_status
         turn.result = result
+        turn.draft = None
         turn.generation = outcome.generation
         for ordinal, (source_id, quote) in enumerate(quotes.items(), start=1):
             source = outcome.sources.get(source_id)
@@ -801,6 +944,7 @@ def _fail(ctx: JobContext, turn_id: int, code: str, state: _State) -> None:
         if turn is None or turn.run_id != ctx.run_id or turn.status not in ("queued", "running"):
             return
         turn.status = "error"
+        turn.draft = None
         turn.result = {
             "error_code": code,
             "message": MESSAGES.get(code, MESSAGES["ai_error"]),

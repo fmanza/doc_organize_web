@@ -31,10 +31,24 @@ test('chat: buscar sin IA y abrir una fuente en el visor', async ({ page }) => {
   await page.getByRole('button', { name: 'Buscar', exact: true }).click();
 
   const turn = page.getByRole('article', { name: 'Consulta 1' });
-  await expect(turn.getByText(/documento con coincidencias/)).toBeVisible();
+  await expect(turn.getByText(/documentos? con coincidencias/)).toBeVisible();
   await expect(turn.getByText('Todos los convertidos', { exact: false })).toBeVisible();
   // El nombre de la conversación sale de la primera búsqueda.
   await expect(page.getByRole('heading', { name: 'sintetica' })).toBeVisible();
+
+  // Fase 14: la plantilla inicial «Buscar evidencias» rellena la búsqueda con su variable y el turno dice cuál se usó.
+  await page.getByRole('combobox', { name: 'Plantilla de búsqueda' }).click();
+  await page.getByRole('option', { name: 'Buscar evidencias (v1)' }).click();
+  await page.getByRole('textbox', { name: /Qué buscar/ }).fill('sintetica');
+  await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+  const second = page.getByRole('article', { name: 'Consulta 2' });
+  await expect(second.getByText('Asistente Buscar evidencias (v1)')).toBeVisible();
+  await expect(second.getByText(/documentos? con coincidencias/)).toBeVisible();
+
+  // Tarjetas contraíbles: la primera se contrae y se vuelve a expandir.
+  await turn.getByRole('button', { name: 'Contraer' }).click();
+  await expect(turn.getByText(/documentos? con coincidencias/)).toBeHidden();
+  await turn.getByRole('button', { name: 'Expandir' }).click();
 
   await turn.getByRole('link', { name: 'Nota sintética' }).click();
   await expect(page.getByRole('heading', { name: 'Nota sintética' })).toBeVisible();

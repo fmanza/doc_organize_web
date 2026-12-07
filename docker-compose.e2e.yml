@@ -1,4 +1,5 @@
-# E2E (CI y local): carpetas sintéticas como ubicaciones bajo /mnt, montadas igual en `web` y `worker`.
+# E2E (CI y local): carpetas sintéticas como ubicaciones bajo /mnt, montadas igual en `web` y en todos los workers:
+# el sondeo periódico de ubicaciones lo hace el worker que lo reclame, y uno sin el montaje las marca «no disponible».
 #   sh scripts/e2e_data.sh              # datos sintéticos (e2e-out con 777: el contenedor escribe con el uid 10001)
 #   docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d
 # Solo carpetas sintéticas creadas por el propio CI (repositorio público).
@@ -23,6 +24,10 @@ services:
     environment:
       # Un tramo por documento: el escaneo E2E (2 documentos) recorre de verdad el reciclado del subproceso (G38).
       DOW_SCAN_RECYCLE_DOCUMENTS: "1"
+  worker-chat:
+    volumes: *e2e-volumes
+  worker-gpu:
+    volumes: *e2e-volumes
   litellm-fake:
     image: doc_organize_web:${DOW_TAG:-dev}
     entrypoint: ["python", "/e2e/fake_litellm.py"]

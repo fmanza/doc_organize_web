@@ -367,6 +367,38 @@
         "label": "Chat documental",
         "hint": "Si está activado, los miembros de cada proyecto pueden buscar, contar y listar documentos desde el chat. Sin IA no se envía nada fuera."
       },
+      "chat_ai_max_passages": {
+        "label": "Pasajes por respuesta con IA",
+        "hint": "Pasajes que como mucho se envían al modelo en un turno."
+      },
+      "chat_ai_context_tokens": {
+        "label": "Tokens de contexto por respuesta",
+        "hint": "Tope del contexto enviado al modelo; si su ventana admite menos, manda la ventana."
+      },
+      "chat_ai_max_calls": {
+        "label": "Llamadas por turno",
+        "hint": "Llamadas al modelo como mucho en un turno, con el reintento de validación y las de un resumen por partes."
+      },
+      "chat_ai_turn_timeout_seconds": {
+        "label": "Tiempo por turno (s)",
+        "hint": "Pasado este tiempo el turno se detiene. Resumir un documento largo con un modelo local pequeño puede necesitar 600 s o más."
+      },
+      "chat_ai_user_concurrency": {
+        "label": "Respuestas con IA a la vez por usuario",
+        "hint": "Turnos con IA en curso a la vez por usuario; además, solo uno por conversación."
+      },
+      "chat_ai_rerank": {
+        "label": "Reordenar las fuentes con embeddings",
+        "hint": "En las preguntas con IA, ordena los pasajes de la búsqueda también por significado con el modelo de embeddings (tarea «embed», con su destino clasificado). Si falla, se usa el orden de la búsqueda."
+      },
+      "chat_ai_rerank_candidates": {
+        "label": "Pasajes que se reordenan",
+        "hint": "Pasajes de la búsqueda que se envían al modelo de embeddings para reordenarlos en cada pregunta."
+      },
+      "chat_ai_stream": {
+        "label": "Mostrar la respuesta mientras se escribe",
+        "hint": "En las preguntas con IA, el texto aparece según lo escribe el modelo, marcado «Sin verificar», y se sustituye por la respuesta con las citas comprobadas al terminar. No cambia la respuesta ni su coste."
+      },
       "chat_retention_days": {
         "label": "Retención de conversaciones (días)",
         "hint": "Las conversaciones sin actividad durante este plazo se borran. 0 = no se borran nunca."
@@ -1172,7 +1204,6 @@
     "mimeTypeOption_one": "{{type}} ({{formatted}})",
     "mimeTypeOption_other": "{{type}} ({{formatted}})",
     "noMimeTypes": "Sin tipos: los documentos escaneados antes de la 1.5 no lo tienen",
-    "excludedNotice": "Este proyecto excluye carpetas o patrones: lo que de ellas siga en la caché aparece aquí, pero no se usa en duplicados, contexto ni exportaciones.",
     "sortNoData": "{{label}} (sin datos en este proyecto)",
     "retries_one": "{{count}} reintento",
     "retries_other": "{{count}} reintentos",
@@ -2310,7 +2341,11 @@
       "label": "Consulta {{seq}}",
       "empty": "Haz la primera consulta con el formulario de abajo.",
       "restricted": "Este resultado dependía de documentos que ya no puedes ver (exclusión o permisos). Vuelve a lanzar la consulta.",
-      "error": "Esta consulta no se completó."
+      "error": "Esta consulta no se completó.",
+      "expand": "Expandir",
+      "collapse": "Contraer",
+      "expandAll": "Expandir todo",
+      "collapseAll": "Contraer todo"
     },
     "search": {
       "none": "Sin coincidencias en este ámbito.",
@@ -2416,6 +2451,11 @@
         "localOnly_other": "Los pasajes de {{count}} carpetas «sin IA externa» no se envían."
       },
       "stopHint": "«Detener» cancela la respuesta; lo ya enviado al proveedor puede facturarse igualmente.",
+      "draft": {
+        "label": "Borrador de la respuesta",
+        "unverified": "Sin verificar",
+        "hint": "Así se está escribiendo la respuesta. Las citas se comprueban al terminar: lo que no se pueda comprobar desaparecerá."
+      },
       "state": {
         "queued": "En cola",
         "searching": "Buscando",
@@ -2465,6 +2505,8 @@
         "no_passages": "No hay pasajes relevantes en este ámbito: no se ha llamado al modelo.",
         "summary_budget": "El presupuesto de llamadas no alcanzó para todo el documento.",
         "no_differences": "Las dos versiones no tienen diferencias de texto.",
+        "rerank_unavailable": "No se reordenaron las fuentes: el modelo de embeddings no tiene un destino admitido en este proyecto.",
+        "rerank_failed": "No se pudieron reordenar las fuentes con embeddings: se usó el orden de la búsqueda.",
         "downgraded_one": "{{count}} afirmación pasó a inferencia: su cita no bastaba.",
         "downgraded_other": "{{count}} afirmaciones pasaron a inferencia: sus citas no bastaban.",
         "other_version_removed_one": "{{count}} afirmación se retiró por apoyarse solo en la otra versión.",
@@ -2496,6 +2538,7 @@
         "model": "Modelo: {{model}}",
         "modelServed": "Modelo: {{model}} → {{served}}",
         "destination": "Destino: {{destination}}",
+        "reranked": "Fuentes reordenadas con embeddings",
         "usageMeasured_one": "Consumo medido: {{prompt}} tokens enviados y {{completion}} generados en {{count}} llamada",
         "usageMeasured_other": "Consumo medido: {{prompt}} tokens enviados y {{completion}} generados en {{count}} llamadas",
         "usageEstimated_one": "Consumo estimado: {{prompt}} tokens enviados y {{completion}} generados en {{count}} llamada",
@@ -2517,13 +2560,125 @@
       },
       "errorCode": {
         "chat_model_incompatible": "El modelo configurado no admite un contexto tan grande y la respuesta se descartó. Un administrador puede elegir otro modelo o reducir los tokens de contexto.",
-        "chat_turn_timeout": "La respuesta tardó demasiado y se detuvo. Prueba con una pregunta o un ámbito más acotados.",
+        "chat_turn_timeout": "La respuesta superó el tiempo máximo del turno y se detuvo. Prueba con una pregunta o un ámbito más acotados; si resumías un documento con un modelo local, un administrador puede subir «Tiempo por turno (s)» en Ajustes.",
         "ai_auth": "El servicio de IA rechazó la clave: avisa a un administrador.",
         "ai_connection": "No se ha podido conectar con el servicio de IA. Inténtalo más tarde.",
         "ai_error": "El servicio de IA no ha podido responder. Inténtalo más tarde."
       },
       "fileName": "respuesta-ia-{{id}}",
       "passages": "Pasajes enviados: {{sent}} de {{total}}."
+    },
+    "assistant": {
+      "label": "Asistente",
+      "template": "Plantilla de búsqueda",
+      "none": "Ninguno (consulta libre)",
+      "option": "{{name}} (v{{version}})",
+      "used": "Asistente {{name}} (v{{version}})",
+      "instructionsNote": "Este asistente añade sus indicaciones a la petición; las reglas de citas y de abstención siguen mandando.",
+      "manage": "Asistentes y plantillas"
+    }
+  },
+  "assistants": {
+    "title": "Asistentes y plantillas",
+    "back": "Volver al chat",
+    "new": "Nuevo asistente",
+    "intro": "Un asistente guarda unas indicaciones, una operación y unos límites; una plantilla, una pregunta con variables. Nunca amplían el ámbito ni los permisos: se aplican dentro de los del usuario. Los iniciales son de solo lectura: duplícalos para adaptarlos.",
+    "empty": "No hay asistentes con esos filtros.",
+    "versionShort": "v{{version}}",
+    "actionsFor": "Acciones de {{name}}",
+    "kind": {
+      "label": "Tipo",
+      "assistant": "Asistente",
+      "template": "Plantilla de pregunta",
+      "assistantHint": "Indicaciones, operación y límites para responder con IA (o una búsqueda).",
+      "templateHint": "Una pregunta o búsqueda con variables, sin indicaciones."
+    },
+    "scope": {
+      "label": "Alcance",
+      "hint": "Los del proyecto los crean y publican editor y owner; los ven todos los miembros cuando se publican.",
+      "personal": "Personal",
+      "project": "Del proyecto",
+      "builtin": "Inicial"
+    },
+    "status": {
+      "draft": "Borrador",
+      "published": "Publicado",
+      "archived": "Archivado"
+    },
+    "filter": {
+      "search": "Buscar por nombre",
+      "status": "Estado",
+      "any": "Cualquiera"
+    },
+    "field": {
+      "name": "Nombre",
+      "description": "Descripción",
+      "operation": "Operación",
+      "instructions": "Indicaciones",
+      "instructionsHint": "Van al modelo delimitadas y por debajo de las reglas de la aplicación (citas, abstención, ámbito).",
+      "template": "Plantilla",
+      "templateHint": "Texto de la pregunta o búsqueda; usa {{variable}} para las variables de texto, opción o dominio. Vacía: el usuario escribe la pregunta.",
+      "unknownVariables": "La plantilla usa variables que no existen: {{names}}.",
+      "outputFormat": "Formato de la respuesta",
+      "maxPassages": "Máximo de pasajes",
+      "limitHint": "Nunca por encima del de la instancia."
+    },
+    "outputFormat": {
+      "text": "Texto",
+      "list": "Lista",
+      "table": "Tabla"
+    },
+    "variables": {
+      "title": "Variables",
+      "empty": "Sin variables.",
+      "name": "Nombre",
+      "label": "Etiqueta",
+      "type": "Tipo",
+      "options": "Opciones",
+      "required": "Obligatoria",
+      "add": "Añadir variable",
+      "remove": "Quitar la variable {{name}}",
+      "removeShort": "Quitar",
+      "types": {
+        "text": "Texto",
+        "enum": "Opción de una lista",
+        "domain": "Dominio del contexto",
+        "document": "Documento (resumir)",
+        "version": "Versión (comparar)"
+      }
+    },
+    "preview": {
+      "title": "Vista previa",
+      "run": "Ver cómo queda",
+      "hint": "Con el borrador guardado; no llama a ningún modelo."
+    },
+    "editor": {
+      "new": "Nuevo asistente",
+      "edit": "Editar «{{name}}»",
+      "saveDraft": "Guardar borrador",
+      "publish": "Publicar versión",
+      "publishHint": "Publicar crea una versión nueva; las publicadas no cambian y los turnos guardan la que usaron."
+    },
+    "action": {
+      "duplicate": "Duplicar como personal",
+      "export": "Exportar JSON",
+      "archive": "Archivar",
+      "unarchive": "Desarchivar"
+    },
+    "delete": {
+      "title": "¿Borrar «{{name}}»?",
+      "message": "Si algún turno lo usó, no se borra: se archiva y los turnos conservan la versión que usaron."
+    },
+    "import": {
+      "button": "Importar JSON",
+      "notJson": "El fichero no es un asistente exportado en JSON.",
+      "tooBig": "El fichero pasa de {{kib}} KiB."
+    },
+    "notice": {
+      "duplicated": "Duplicado como borrador personal.",
+      "deleted": "Borrado.",
+      "archivedInUse": "Ya se había usado en algún turno: se ha archivado en lugar de borrarse.",
+      "imported": "Importado como borrador personal."
     }
   }
 }

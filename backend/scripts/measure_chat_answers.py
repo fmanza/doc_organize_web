@@ -79,6 +79,8 @@ class _Row:
     retried: bool
     expected: int
     expected_cited: int
+    expected_supplied: int
+    retrieve_ms: int
     calls: int
     prompt_tokens: int
     completion_tokens: int
@@ -87,8 +89,9 @@ class _Row:
     warnings: list[str] = field(default_factory=list)
 
 
-def connection_from_env(destination: str) -> Any:
-    """Conexión de la tarea ``answer`` con las variables de doc_organize (la clave no sale del proceso)."""
+def connection_from_env(destination: str, *, rerank: bool = False) -> Any:
+    """Conexión de la tarea ``answer`` (y, con ``rerank``, de ``embed``, con el mismo destino) con las variables de
+    doc_organize (la clave no sale del proceso)."""
     from app.integrations.doc_organize.ai import ENV_PREFIX, AiConnection
 
     values = {
@@ -96,7 +99,9 @@ def connection_from_env(destination: str) -> Any:
         "virtual_key": os.environ.get(f"{ENV_PREFIX}VIRTUAL_KEY", ""),
         "destination_answer": destination,
     }
-    for name in ("MODEL_ANSWER", "VIRTUAL_KEY_ANSWER"):
+    if rerank:
+        values["destination_embed"] = destination
+    for name in ("MODEL_ANSWER", "VIRTUAL_KEY_ANSWER", "MODEL_EMBED", "VIRTUAL_KEY_EMBED"):
         if value := os.environ.get(f"{ENV_PREFIX}{name}"):
             values[name.lower()] = value
     if not values["base_url"] or not values["virtual_key"]:
@@ -105,13 +110,15 @@ def connection_from_env(destination: str) -> Any:
     return AiConnection(family="litellm", values={k: v for k, v in values.items() if v}, timeout_s=timeout, retries=1)
 
 
-def _settings(data_dir: Path) -> Any:
-    """Los ajustes del chat que lee el job, con los valores por defecto de la 3.10.0."""
+def _settings(data_dir: Path, *, rerank: bool = False) -> Any:
+    """Los ajustes del chat que lee el job, con los valores por defecto (y, con ``rerank``, la reordenación)."""
     from app.core.config import Settings
 
     defaults = Settings.model_fields
     return SimpleNamespace(
         data_dir=data_dir,
+        chat_ai_rerank=rerank,
+        chat_ai_rerank_candidates=defaults["chat_ai_rerank_candidates"].default,
         **{
             name: defaults[name].default
             for name in (
@@ -167,7 +174,9 @@ def answer_one(question: str, *, settings: Any, connection: Any, destination: st
         history=[],
         availability=None,
     )
-    project = SimpleNamespace(id=PROJECT_ID, ai_local_only_folders=[], source_subpaths=[])
+    project = SimpleNamespace(
+        id=PROJECT_ID, ai_local_only_folders=[], source_subpaths=[], ai_external_allowed=destination == "external"
+    )
     state.phase("scope")
     try:
         outcome = chat._answer(state, cast(Any, project), cast(Any, loaded))
@@ -177,7 +186,9 @@ def answer_one(question: str, *, settings: Any, connection: Any, destination: st
     return outcome, state
 
 
-def measure(conversion: Path, queries: QuerySet, *, connection: Any, destination: str, work: Path) -> dict[str, Any]:
+def measure(
+    conversion: Path, queries: QuerySet, *, connection: Any, destination: str, work: Path, rerank: bool = False
+) -> dict[str, Any]:
     """Construye el índice en ``work`` y responde cada consulta. Solo cifras."""
     from app.domain.chat.answer import final_status, has_coverage_warning
     from app.domain.passages.store import update
@@ -187,7 +198,12 @@ def measure(conversion: Path, queries: QuerySet, *, connection: Any, destination
     project_state = data_dir / "projects" / str(PROJECT_ID)
     project_state.mkdir(parents=True)
     stats = update(project_state, conversion, folders=[], read_json=read_conversion_json)
-    settings = _settings(data_dir)
+    settings = _settings(data_dir, rerank=rerank)
+    if rerank:
+        from app.jobs.operations import chat
+
+        # El tiempo de los embeddings no se resta al de responder (comparable con la medición sin reordenar).
+        settings.chat_ai_turn_timeout_seconds += int(chat.RERANK_MAX_SECONDS)
     rows: list[_Row] = []
     for query in queries.queries:
         start = time.perf_counter()
@@ -203,6 +219,7 @@ def measure(conversion: Path, queries: QuerySet, *, connection: Any, destination
             removed=outcome.removed > 0,
         )
         cited = nfc_paths(outcome.sources[sid].passage.output for claim in outcome.claims for sid, _ in claim.citations)
+        supplied = nfc_paths(source.passage.output for source in outcome.sources.values())
         rows.append(
             _row(
                 query,
@@ -217,6 +234,7 @@ def measure(conversion: Path, queries: QuerySet, *, connection: Any, destination
                 retried=outcome.retried,
                 expected=len(expected),
                 expected_cited=len(expected & cited),
+                expected_supplied=len(expected & supplied),
                 warnings=sorted({w.split(":")[0] for w in outcome.warnings}),
             )
         )
@@ -239,6 +257,7 @@ def _row(query: Any, state: Any, seconds: float, **values: Any) -> _Row:
         completion_tokens=state.completion_tokens,
         estimated=state.estimated,
         seconds=seconds,
+        retrieve_ms=state.phases.get("retrieve", 0),
         **{
             "claims": 0,
             "citations": 0,
@@ -247,6 +266,7 @@ def _row(query: Any, state: Any, seconds: float, **values: Any) -> _Row:
             "downgraded": 0,
             "retried": False,
             "expected_cited": 0,
+            "expected_supplied": 0,
             "error": None,
             **values,
         },
@@ -271,6 +291,8 @@ def summarize(rows: Sequence[_Row]) -> dict[str, Any]:
         statuses[row.status] = statuses.get(row.status, 0) + 1
     abstention = sum(1 for r in unanswerable if r.status in ABSTENTION) / len(unanswerable) if unanswerable else None
     recall = sum(r.expected_cited for r in answerable) / expected if expected else None
+    supplied = sum(r.expected_supplied for r in answerable) / expected if expected else None
+    retrieve = [r.retrieve_ms / 1000 for r in rows]
     altered = sum(r.removed + r.downgraded for r in rows) / proposed if proposed else 0.0
     invalid = sum(r.invalid_published for r in rows)
     seconds = [r.seconds for r in rows]
@@ -285,6 +307,8 @@ def summarize(rows: Sequence[_Row]) -> dict[str, Any]:
         "invalid_citations_published": invalid,
         "abstention_unanswerable": None if abstention is None else round(abstention, 4),
         "expected_cited_recall": None if recall is None else round(recall, 4),
+        "expected_supplied_recall": None if supplied is None else round(supplied, 4),
+        "retrieve_p95_seconds": round(_percentile(retrieve, 0.95), 2),
         "removed_or_downgraded": round(altered, 4),
         "retried": sum(1 for r in rows if r.retried),
         "warnings": sorted({w for r in rows for w in r.warnings}),
@@ -316,18 +340,19 @@ def summary_markdown(report: dict[str, Any]) -> str:
         "",
         f"- Generado: {report['generated_at']} · corpus {report['corpus']} · destino {report['destination']}",
         f"- Índice: {report['result']['index']['documents']} documentos, {report['result']['index']['passages']} pasajes",
+        f"- Reordenación: {report.get('rerank') or 'no (BM25)'}",
         "",
-        "| Conjunto | Consultas | Citas inválidas publicadas | Abstención | Fuentes esperadas citadas | Retiradas o "
-        "rebajadas | p95 (s) | Llamadas |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Conjunto | Consultas | Citas inválidas publicadas | Abstención | Fuentes esperadas en el contexto | Fuentes "
+        "esperadas citadas | Retiradas o rebajadas | p95 (s) | p95 recuperación (s) | Llamadas |",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
     for name, data in report["result"].items():
         if name == "index":
             continue
         lines.append(
             f"| {name} | {data['queries']} | {data['invalid_citations_published']} | {data['abstention_unanswerable']} "
-            f"| {data['expected_cited_recall']} | {data['removed_or_downgraded']} | {data['latency_seconds']['p95']} "
-            f"| {data['usage']['calls']} |"
+            f"| {data['expected_supplied_recall']} | {data['expected_cited_recall']} | {data['removed_or_downgraded']} "
+            f"| {data['latency_seconds']['p95']} | {data['retrieve_p95_seconds']} | {data['usage']['calls']} |"
         )
     lines += ["", f"Umbrales: `{json.dumps(THRESHOLDS)}`", ""]
     return "\n".join(lines)
@@ -340,8 +365,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--synthetic", action="store_true", help="Corpus sintético de los tests")
     parser.add_argument("--destination", choices=("local", "external"), default="external")
     parser.add_argument("--out", type=Path, default=BACKEND.parent / "build" / "logs" / "chat_answers.json")
+    parser.add_argument("--rerank", action="store_true", help="Reordenar con embeddings (tarea embed, fase 15)")
     args = parser.parse_args(argv)
-    connection = connection_from_env(args.destination)
+    connection = connection_from_env(args.destination, rerank=args.rerank)
+    rerank_seconds = None
+    if args.rerank:
+        # Mide la calidad de la reordenación, no la carga del modelo: con una GPU pequeña, Ollama alterna el modelo de
+        # respuestas y el de embeddings, y cargarlo supera el tope del turno (30 s). Se anota en el informe.
+        from app.jobs.operations import chat
+
+        rerank_seconds = float(os.environ.get("DOW_MEASURE_RERANK_SECONDS", "120"))
+        chat.RERANK_MAX_SECONDS = rerank_seconds
+        chat.RERANK_TIME_SHARE = 0.75
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         if args.synthetic or args.conversion is None:
@@ -356,13 +391,22 @@ def main(argv: Sequence[str] | None = None) -> int:
             conversion = Path(args.conversion)
             queries = QuerySet.model_validate_json(args.queries.read_text(encoding="utf-8"))
             corpus = "proporcionado"
-        result = measure(conversion, queries, connection=connection, destination=args.destination, work=work / "w")
+        result = measure(
+            conversion,
+            queries,
+            connection=connection,
+            destination=args.destination,
+            work=work / "w",
+            rerank=args.rerank,
+        )
     report = {
         "report_version": REPORT_VERSION,
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "corpus": corpus,
         "destination": args.destination,
         "model": connection.model_for("answer"),
+        "rerank": connection.model_for("embed") if args.rerank else None,
+        "rerank_max_seconds": rerank_seconds,
         "thresholds": THRESHOLDS,
         "result": result,
     }

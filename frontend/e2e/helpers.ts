@@ -92,6 +92,7 @@ export async function createProject(page: Page, name: string, folders: string[] 
       new_folder: name,
     },
   });
-  expect(response.status()).toBe(201);
+  // Con el cuerpo: un 503 intermitente en CI («ubicación no disponible») no decía qué comprobación falló.
+  expect(response.status(), await response.text()).toBe(201);
   return ((await response.json()) as { id: number }).id;
 }

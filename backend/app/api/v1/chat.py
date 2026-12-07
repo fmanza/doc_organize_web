@@ -18,6 +18,7 @@ from sqlalchemy import select
 from app.api.deps import Context, CurrentUser, DbSession, SettingsDep
 from app.api.v1.listing import LimitQuery, OffsetQuery
 from app.api.v1.schemas.chat import (
+    SEARCH_TEXT_MAX,
     AiTurnOut,
     ChatAiOut,
     ChatScopeOptions,
@@ -31,12 +32,13 @@ from app.api.v1.schemas.chat import (
     ScopeOptionOut,
     SourceOut,
     TurnCreate,
+    TurnDraftOut,
     TurnOut,
     TurnPage,
 )
 from app.core.config import Settings
 from app.db.models import ContextDocumentAxisValue, Project, ProjectContext, User
-from app.domain.chat import ai_turns, availability
+from app.domain.chat import ai_turns, assistants, availability
 from app.domain.chat import service as chat
 from app.domain.chat.ai_turns import AiTurnRequest
 from app.domain.chat.answer import TurnOperation
@@ -252,16 +254,41 @@ def create_turn(
     )
     is_ai = body.operation in ("answer", "summarize", "compare")
     ai_turns.check_client_turn(db, conversation, body.client_turn_id, ai=is_ai)
+    text, output = body.text, body.output
+    outputs = (body.outputs[0], body.outputs[1]) if body.outputs else None
+    applied: assistants.AppliedAssistant | None = None
+    if body.assistant is not None:
+        applied = assistants.apply(
+            db,
+            projects.get_access(db, project_id, user),
+            user,
+            body.assistant.ref,
+            body.assistant.version,
+            body.assistant.variables,
+            operation=body.operation,
+            text=body.text,
+        )
+        text, output, outputs = applied.text, applied.output or output, applied.outputs or outputs
+        if body.operation == "search" and text and len(text) > SEARCH_TEXT_MAX:
+            raise assistants.AssistantVariableError(f"La búsqueda resultante pasa de {SEARCH_TEXT_MAX} caracteres.")
+    assistant_data = applied.as_request() if applied else None
+    assistant_version_id = applied.version_id if applied else None
     if is_ai:
-        if body.operation == "answer" and not (body.text or "").strip():
+        if body.operation == "answer" and not (text or "").strip():
             raise ChatTextRequiredError("Escribe tu pregunta.")
+        if body.operation == "summarize" and not output:
+            raise assistants.AssistantVariableError("Falta el documento que resumir.")
+        if body.operation == "compare" and (not outputs or outputs[0] == outputs[1]):
+            raise assistants.AssistantVariableError("Para comparar hacen falta dos documentos distintos.")
         ai_request = AiTurnRequest(
             client_turn_id=body.client_turn_id,
             operation=cast(TurnOperation, body.operation),
             scope=scope,
-            text=(body.text or "").strip() or None,
-            output=body.output,
-            outputs=(body.outputs[0], body.outputs[1]) if body.outputs else None,
+            text=(text or "").strip() or None,
+            output=output,
+            outputs=outputs,
+            assistant=assistant_data,
+            assistant_version_id=assistant_version_id,
         )
         turn, _ = ai_turns.create(db, settings, project, conversation, ai_request, actor=user, ctx=ctx)
         response.status_code = status.HTTP_202_ACCEPTED
@@ -270,14 +297,16 @@ def create_turn(
         client_turn_id=body.client_turn_id,
         operation=cast(Operation, body.operation),
         scope=scope,
-        text=body.text,
+        text=text,
         search_mode=body.search_mode,
         include_hidden=body.include_hidden,
         group_by=body.group_by,
         list_filter=body.list_filter,
         list_value=body.list_value,
+        assistant=assistant_data,
+        assistant_version_id=assistant_version_id,
     )
-    if body.operation == "search" and not (body.text or "").strip():
+    if body.operation == "search" and not (text or "").strip():
         raise ChatTextRequiredError("Escribe qué quieres buscar.")
     return _turn_out(chat.create_turn(db, settings, project, conversation, request))
 
@@ -303,6 +332,26 @@ def list_turn_items(
     conversation = chat.get_conversation(db, project, user, conversation_id)
     items, total = chat.list_items(db, project, chat.get_turn(db, conversation, turn_id), limit=limit, offset=offset)
     return ListItemPage(items=[ListItemOut.model_validate(item) for item in items], total=total)
+
+
+@router.get(
+    "/{project_id}/conversations/{conversation_id}/turns/{turn_id}/draft",
+    response_model=TurnDraftOut,
+    summary="Borrador sin verificar de un turno con IA en curso",
+    responses=_ERRORS,
+)
+def get_turn_draft(
+    project_id: int, conversation_id: int, turn_id: int, user: CurrentUser, db: DbSession, settings: SettingsDep
+) -> TurnDraftOut:
+    """Lo que el modelo lleva escrito de la respuesta, **sin verificar** (``chat_ai_stream``). Privado como la
+    conversación: no va por los eventos del run, que ve cualquier miembro del proyecto."""
+    project = _project(db, settings, project_id, user)
+    turn = chat.get_turn(db, chat.get_conversation(db, project, user, conversation_id), turn_id)
+    claims = (turn.draft or {}).get("claims") if turn.status == "running" else None
+    return TurnDraftOut(
+        state=cast(Any, turn.status),
+        claims=[claim for claim in claims if isinstance(claim, str)] if isinstance(claims, list) else [],
+    )
 
 
 @router.get(
@@ -378,6 +427,7 @@ def scope_options(project_id: int, user: CurrentUser, db: DbSession, settings: S
             model=found.model,
             destination=found.destination,
             max_passages=settings.chat_ai_max_passages,
+            stream=settings.chat_ai_stream,
             local_only_folders=len(project.ai_local_only_folders or []),
         ),
     )

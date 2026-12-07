@@ -7,6 +7,9 @@ Imita lo que el cliente único (``LlmClient``) espera del proxy:
   ``strict: true`` y responde un JSON que lo cumple (generado del propio esquema, con sus ``enum``, o el que dé el
   test). Con ``json_schema=False`` responde 400 a ``json_schema``, como un modelo que no lo admite, y el cliente cae
   una vez a ``json_object``. Toda respuesta se valida contra el esquema recibido antes de enviarla.
+- ``POST /chat/completions`` con ``stream: true`` (``LlmClient.stream_json``, fase 15): la misma respuesta, troceada
+  en eventos SSE de ``stream_chunk`` caracteres, con el uso al final y ``[DONE]``. Las respuestas que no son un
+  ``200`` con ``choices`` (errores) salen tal cual.
 - ``POST /chat/completions`` con ``tools`` (agentes): responde las ``tool_calls`` que dé el test o un mensaje final.
 - ``POST /embeddings``: vectores deterministas a partir del texto.
 - ``GET /key/info``: la información de la clave (modelos permitidos).
@@ -151,6 +154,7 @@ class FakeLiteLLM:
             del fijo ``120``: lo que hace un modelo de verdad (los turnos del chat detectan truncados con él).
         token_counter: Si el proxy tiene ``/utils/token_counter`` (si no, 404, como un LiteLLM antiguo).
         count_offset: Tokens que el recuento suma a los de los mensajes (un tokenizador que cuenta más que el modelo).
+        stream_chunk: Caracteres de cada trozo cuando la petición pide ``stream``.
     """
 
     keys: set[str]
@@ -163,6 +167,7 @@ class FakeLiteLLM:
     measured_usage: bool = False
     token_counter: bool = True
     count_offset: int = 0
+    stream_chunk: int = 12
     requests: list[SentRequest] = field(default_factory=list)
     #: Último esquema pedido por tarea: con ``json_object`` el «modelo» sigue las instrucciones del prompt, que piden ese
     #: mismo JSON (lo que hace un modelo real tras la caída de ``json_schema``).
@@ -221,6 +226,10 @@ class FakeLiteLLM:
         return httpx.Response(404)
 
     def _chat(self, task: str | None, body: dict[str, Any]) -> httpx.Response:
+        response = self._chat_response(task, body)
+        return _as_stream(response, self.stream_chunk) if body.get("stream") else response
+
+    def _chat_response(self, task: str | None, body: dict[str, Any]) -> httpx.Response:
         if "tools" in body:
             calls = self.tool_calls.pop(0) if self.tool_calls else []
             message: dict[str, Any] = {"role": "assistant", "content": None if calls else self.final_text}
@@ -246,6 +255,26 @@ class FakeLiteLLM:
         if self.measured_usage:
             return chat_response(content, usage=(_tokens(body.get("messages", [])), 60))
         return chat_response(content)
+
+
+def _as_stream(response: httpx.Response, chunk: int) -> httpx.Response:
+    """``response`` (un ``/chat/completions`` completo) como el stream SSE que manda el proxy con ``stream: true``."""
+    if response.status_code != 200:
+        return response
+    payload = response.json()
+    choices = payload.get("choices") or []
+    if not choices:
+        return response
+    text = choices[0]["message"].get("content") or ""
+    pieces = [text[i : i + chunk] for i in range(0, len(text), chunk)] or [""]
+    events = [
+        {"choices": [{"index": 0, "delta": {"content": piece}, "finish_reason": "stop" if last else None}]}
+        for last, piece in ((i == len(pieces) - 1, piece) for i, piece in enumerate(pieces))
+    ]
+    if "usage" in payload:
+        events.append({"choices": [], "usage": payload["usage"]})
+    raw = "".join(f"data: {json.dumps(event, ensure_ascii=False)}\n\n" for event in events) + "data: [DONE]\n\n"
+    return httpx.Response(200, content=raw.encode("utf-8"), headers={"content-type": "text/event-stream"})
 
 
 def _tokens(messages: list[dict[str, Any]]) -> int:

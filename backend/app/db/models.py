@@ -914,6 +914,14 @@ class ChatTurn(Base):
     status: Mapped[str] = mapped_column(String(16), default="completed")
     #: Run del turno con IA (cola ``chat``); ``NULL`` sin IA o si se purgó el run.
     run_id: Mapped[str | None] = mapped_column(ForeignKey("runs.id", ondelete="SET NULL"), default=None)
+    #: Borrador de la respuesta mientras el modelo la escribe (fase 15, migración ``3006``): ``{"claims": [texto, ...]}``
+    #: sin validar; se vacía al guardar el resultado o el error. Solo lo lee el dueño de la conversación.
+    draft: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)
+    #: Versión del asistente usada (fase 14, migración ``3005``); ``request["assistant"]`` guarda además su nombre y
+    #: número, por si el asistente se borra (``SET NULL``). ``NULL`` sin asistente o con uno de los iniciales.
+    assistant_version_id: Mapped[int | None] = mapped_column(
+        ForeignKey("assistant_versions.id", ondelete="SET NULL"), default=None
+    )
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
 
@@ -943,3 +951,68 @@ class ChatTurnSource(Base):
     snippet: Mapped[str] = mapped_column(String(600))
     content_hash: Mapped[str] = mapped_column(String(64))
     source_id: Mapped[str | None] = mapped_column(String(16), default=None)
+
+
+#: Tipos, ámbitos y estados de un asistente (fase 14, ADR-019 §10).
+ASSISTANT_KINDS: tuple[str, ...] = ("assistant", "template")
+ASSISTANT_SCOPES: tuple[str, ...] = ("personal", "project")
+ASSISTANT_STATUSES: tuple[str, ...] = ("draft", "published", "archived")
+
+
+class Assistant(Base):
+    """Asistente o plantilla de pregunta de un proyecto (fase 14, migración ``3005``; §11.1).
+
+    ``personal``: solo lo ve su dueño. ``project``: lo ven los miembros y lo gestionan ``editor`` y ``owner``. Las
+    versiones publicadas son inmutables (``assistant_versions``); el borrador es la versión con ``published = false``
+    (como mucho una). ``lock_version`` sube con cada cambio: editar con uno antiguo da ``409``.
+    """
+
+    __tablename__ = "assistants"
+    __table_args__ = (
+        CheckConstraint("kind IN ('assistant', 'template')", name="kind"),
+        CheckConstraint("scope IN ('personal', 'project')", name="scope"),
+        CheckConstraint("status IN ('draft', 'published', 'archived')", name="status"),
+        Index("ix_assistants_project_id", "project_id"),
+        Index("ix_assistants_owner_id", "owner_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(16))
+    scope: Mapped[str] = mapped_column(String(16))
+    status: Mapped[str] = mapped_column(String(16), default="draft")
+    lock_version: Mapped[int] = mapped_column(Integer, default=1)
+    #: Número de la última versión publicada (``NULL`` si nunca se publicó).
+    current_version: Mapped[int | None] = mapped_column(Integer, default=None)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+
+
+class AssistantVersion(Base):
+    """Una versión de un asistente: el borrador (``published = false``) o una publicada, que ya no cambia."""
+
+    __tablename__ = "assistant_versions"
+    __table_args__ = (
+        UniqueConstraint("assistant_id", "version", name="uq_assistant_versions_assistant_version"),
+        CheckConstraint("operation IN ('search', 'answer', 'summarize', 'compare')", name="operation"),
+        CheckConstraint("output_format IN ('text', 'list', 'table')", name="output_format"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    assistant_id: Mapped[int] = mapped_column(ForeignKey("assistants.id", ondelete="CASCADE"))
+    version: Mapped[int] = mapped_column(Integer)
+    published: Mapped[bool] = mapped_column(default=False, server_default=false())
+    name: Mapped[str] = mapped_column(String(120))
+    description: Mapped[str] = mapped_column(String(500), default="")
+    instructions: Mapped[str] = mapped_column(Text, default="")
+    #: Texto de la pregunta con ``{{variable}}`` (plantillas); vacío en un asistente que solo da instrucciones.
+    template: Mapped[str] = mapped_column(Text, default="")
+    variables: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    operation: Mapped[str] = mapped_column(String(16))
+    default_scope: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    output_format: Mapped[str] = mapped_column(String(16), default="text")
+    limits: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    examples: Mapped[list[str]] = mapped_column(JSON, default=list)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), default=None)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)

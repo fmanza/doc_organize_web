@@ -394,6 +394,45 @@ describe('ChatPage: responder con IA (fase 13)', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('con chat_ai_stream muestra lo que lleva escrito la respuesta, marcado sin verificar', async () => {
+    const fetchMock = stubApi(
+      routes({
+        [`GET ${BASE}/chat/scope`]: { body: { ...OPTIONS, ai: { ...AI_LOCAL, stream: true } } },
+        [`GET ${BASE}/conversations/3/turns`]: { body: { items: [aiTurn({ state: 'running' })], total: 1 } },
+        [`GET ${BASE}/conversations/3/turns/20/draft`]: {
+          body: { state: 'running', claims: ['El corte duró dos horas', 'Lo reparó Eléctrica'] },
+        },
+      }),
+    );
+
+    renderRoute('/projects/7/chat?c=3');
+
+    const article = await screen.findByRole('article', { name: 'Consulta 1' });
+    const draft = await within(article).findByRole('group', { name: 'Borrador de la respuesta' });
+    expect(within(draft).getByText('Sin verificar')).toBeInTheDocument();
+    expect(within(draft).getByText('El corte duró dos horas')).toBeInTheDocument();
+    expect(within(draft).getByText('Lo reparó Eléctrica')).toBeInTheDocument();
+    expect(within(draft).queryByRole('link')).not.toBeInTheDocument();
+    expect(callsTo(fetchMock, 'GET', `${BASE}/conversations/3/turns/20/draft`).length).toBeGreaterThan(0);
+  });
+
+  it('sin chat_ai_stream no pide el borrador', async () => {
+    const fetchMock = stubApi(
+      routes({
+        [`GET ${BASE}/conversations/3/turns`]: { body: { items: [aiTurn({ state: 'running' })], total: 1 } },
+      }),
+    );
+
+    renderRoute('/projects/7/chat?c=3');
+
+    const article = await screen.findByRole('article', { name: 'Consulta 1' });
+    expect(within(article).getByRole('button', { name: 'Detener' })).toBeInTheDocument();
+    expect(
+      within(article).queryByRole('group', { name: 'Borrador de la respuesta' }),
+    ).not.toBeInTheDocument();
+    expect(callsTo(fetchMock, 'GET', `${BASE}/conversations/3/turns/20/draft`)).toHaveLength(0);
+  });
+
   it('con una respuesta en curso, el modo IA no deja enviar otra y dice por qué', async () => {
     stubApi(
       routes({

@@ -61,6 +61,17 @@ QUESTION_MAX = 2000
 OutputPath = Annotated[str, StringConstraints(min_length=1, max_length=4096)]
 
 
+class AssistantUse(BaseModel):
+    """Asistente o plantilla con que se hace el turno (fase 14): ``ref`` (id o ``builtin.<clave>``), versión publicada y
+    valores de sus variables. El servidor rellena la plantilla, comprueba la operación y guarda la versión usada."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ref: str = Field(pattern=r"^(\d{1,12}|builtin\.[a-z_]{1,40})$")
+    version: int = Field(ge=1)
+    variables: dict[str, Annotated[str, Field(max_length=4096)]] = Field(default_factory=dict, max_length=10)
+
+
 class TurnCreate(BaseModel):
     """Turno. Sin IA (respuesta inmediata, 201): ``search`` (``text`` ≤ 200 y ``search_mode``), ``count``
     (``group_by``) y ``list`` (``list_filter`` y ``list_value``). Con IA (fase 13, 202: se encola): ``answer``
@@ -86,9 +97,12 @@ class TurnCreate(BaseModel):
     group_by: Literal["domain", "material_type", "folder", "classification", "version"] = "domain"
     list_filter: Literal["all", "domain", "material_type", "unclassified"] = "all"
     list_value: str | None = Field(default=None, max_length=128)
+    assistant: AssistantUse | None = Field(default=None, description="Asistente o plantilla usada (fase 14)")
 
     @model_validator(mode="after")
     def _fields_of_the_operation(self) -> TurnCreate:
+        if self.assistant is not None:
+            return self  # el texto y los documentos salen de las variables del asistente
         if self.operation == "search" and self.text is not None and len(self.text) > SEARCH_TEXT_MAX:
             raise ValueError(f"El texto de una búsqueda tiene como mucho {SEARCH_TEXT_MAX} caracteres")
         if self.operation == "summarize" and not self.output:
@@ -173,7 +187,8 @@ class AiTurnOut(BaseModel):
     nunca con avisos de cobertura). ``error_code`` en los turnos ``error`` (``chat_model_incompatible``,
     ``chat_turn_timeout``, ``ai_auth``, ``ai_connection``, ``ai_error``…). ``text``: compuesto en el servidor (texto
     plano). ``warnings``: ``coverage:<motivo>``, ``local_only_removed``, ``context_budget``, ``claims_removed``,
-    ``validation_retry``, ``no_passages``, ``summary_budget``, ``no_differences``."""
+    ``validation_retry``, ``no_passages``, ``summary_budget``, ``no_differences``, ``rerank_unavailable``,
+    ``rerank_failed``."""
 
     status: Literal["complete", "partial", "no_evidence", "needs_clarification"] | None = None
     text: str | None = None
@@ -204,6 +219,10 @@ class AiTurnOut(BaseModel):
     )
     groups: int | None = Field(default=None, description="summarize: partes en que se repartió el documento")
     phases_ms: dict[str, int] = Field(default_factory=dict)
+    rerank: Literal["bm25", "embeddings"] | None = Field(
+        default=None,
+        description="Orden de las fuentes (fase 15): `embeddings` (BM25 + embeddings) o `bm25`; sin valor, sin reordenar",
+    )
     error_code: str | None = None
     message: str | None = None
     ai_generated: bool = True
@@ -230,6 +249,17 @@ class TurnOut(BaseModel):
     created_at: datetime
     sources: list[SourceOut]
     scope_changed: bool = Field(description="El ámbito cambió respecto al turno anterior")
+
+
+class TurnDraftOut(BaseModel):
+    """Borrador de la respuesta de un turno con IA mientras se escribe (``chat_ai_stream``; fase 15, iteración 2).
+
+    **Sin verificar**: son las afirmaciones tal como llegan del modelo, antes de comprobar sus citas; pueden cambiar
+    o desaparecer. ``claims`` está vacío si el turno no está en curso, si aún no ha llegado texto o si el streaming está
+    desactivado. La respuesta buena es la del turno (``GET …/turns``) cuando termina."""
+
+    state: Literal["queued", "running", "completed", "partial", "error", "cancelled", "interrupted"]
+    claims: list[str] = Field(default_factory=list, description="Afirmaciones sin verificar, en el orden en que llegan")
 
 
 class TurnPage(BaseModel):
@@ -274,6 +304,9 @@ class ChatAiOut(BaseModel):
     model: str | None
     destination: Literal["local", "external"] | None
     max_passages: int = Field(description="Pasajes que se envían como mucho por turno (aviso antes de enviar)")
+    stream: bool = Field(
+        default=False, description="Las respuestas se ven mientras se escriben, sin verificar (``chat_ai_stream``)"
+    )
     local_only_folders: int = Field(description="Carpetas «sin IA externa» del proyecto")
 
 

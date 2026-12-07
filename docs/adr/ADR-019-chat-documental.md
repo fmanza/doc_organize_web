@@ -324,8 +324,219 @@ Lecturas:
    cobertura desconocida): es la puerta 4, no un fallo.
 4. `held_out` se comporta como `dev`: el ajuste del prompt no está sobreajustado a las consultas de desarrollo.
 
-Pendiente (motivo del `GO_CONDICIONAL`): medir con un modelo mayor (≥ 24 GB de VRAM) frente a los mismos umbrales, y la
-revisión humana de una muestra de 10 respuestas prevista en D4.
+**Medición con un modelo mayor** (2026-12-06, tras publicar la 3.10.0): `gpt-4.1` por GitHub Copilot
+(`github_copilot/gpt-4.1` en LiteLLM, destino `external` aceptado por el mantenedor), mismas 46 consultas, `answer_v2`:
+
+| Medida | `qwen3.5:9b` (local) | `gpt-4.1` (todas · `dev` · `held_out`) | Umbral D4 |
+|---|---|---|---|
+| Citas inválidas publicadas | 0 | **0** · 0 · 0 | 0 |
+| Abstención en consultas sin respuesta | 0,75 | **0,25** · 0,33 · 0,0 | ≥ 0,75 |
+| Fuentes esperadas citadas | 0,55 | **0,58** · 0,59 · 0,56 | ≥ 0,70 |
+| Afirmaciones retiradas o rebajadas | 0,25 | **0,19** · 0,19 · 0,17 | ≤ 0,20 |
+| Estados (todas) | 42 `partial`, 3 `no_evidence`, 1 error | 45 `partial`, 1 `no_evidence`, 0 errores | — |
+| Latencia por turno (p50 · p95) | 55 s · 79 s | 4 s · 8 s | registrada |
+
+Lecturas:
+
+5. Con un modelo mayor la validación retira menos afirmaciones (cumple el umbral) y no hay errores, pero **las fuentes
+   esperadas citadas apenas cambian** (0,55 → 0,58). Con dos modelos tan distintos, el límite parece estar en lo que
+   llega al contexto (12 pasajes con tope por documento, frente al recall@10 por documentos de la fase 12), no en el
+   modelo. Sin verificar todavía.
+6. **`gpt-4.1` responde 3 de las 4 consultas sin respuesta**: `answer_v2` («responde con lo que haya») le empuja a
+   contestar con pasajes relacionados. Son solo 4 consultas, pero es el riesgo que la abstención debe evitar.
+7. Claude Haiku 4.5 por Copilot no se pudo medir: ignora `response_format` y devuelve Markdown (hueco G71 en
+   `DOC_ORGANIZE_GAPS.md`).
+
+**Diagnóstico y prueba de `answer_v3`** (2026-12-06, descartado):
+
+- **Contexto** (sin llamar al modelo, 42 consultas con respuesta y 69 fuentes esperadas): con 12 pasajes y 3 por
+  documento llegan al contexto el 80 % de las fuentes esperadas; con 20 pasajes, el 83 %; con 30, el 87–88 %. Subir
+  los tokens de contexto no cambia nada.
+- **Por consulta** (`dev`, `gpt-4.1`, 51 fuentes esperadas): 30 citadas; 10 fuera del contexto, todas de preguntas
+  naturales sobre documentos propios en las que la búsqueda trae guías externas parecidas; 8 en el contexto sin citar
+  por ser copias o versiones de una fuente ya citada; 1 versión antigua citada (la medición no aplica el filtro de
+  vigentes que sí aplica el ámbito por omisión del chat); 2 fallos del modelo.
+- **`answer_v3`** (regla 6 contra responder con fuentes solo relacionadas; citar todas las copias y versiones, hasta 4
+  citas por afirmación):
+
+  | Medida (todas) | `qwen3.5:9b` v2 → v3 | `gpt-4.1` v2 → v3 |
+  |---|---|---|
+  | Abstención en consultas sin respuesta | 0,75 → 0,75 | 0,25 → 0,50 |
+  | Fuentes esperadas citadas | 0,55 → 0,61 | 0,58 → 0,59 (`held_out` 0,56 → 0,50) |
+  | Retiradas o rebajadas | 0,25 → 0,28 | 0,19 → 0,17 |
+
+  La mejora en `dev` con `gpt-4.1` (fuentes citadas 0,59 → 0,63) no se sostiene en `held_out`, y con `qwen3.5:9b`
+  empeoran las retiradas. Se descarta. Tampoco mejoran: 20 pasajes por turno (fuentes citadas 0,59 en `dev`) ni 1
+  pasaje por documento (0,47: más documentos, pero muy poco de cada uno).
+
+La revisión humana de una muestra de 10 respuestas prevista en D4 y lo demás pendiente se hicieron para la 3.11.0
+(§9).
+
+### 9. Web 3.11.0: recuperación por raíz y regla 6, medidas
+
+Diagnóstico de las 10 fuentes esperadas que no llegaban a los 12 pasajes (`dev`): **2** por variantes de palabra
+(«teletrabajar» no es prefijo de «teletrabajo») y **8** por el orden: el documento contiene los términos, pero BM25 con
+`OR` lo deja entre el puesto 10 y el 68, por detrás de los que repiten palabras comunes.
+
+Variantes medidas (fuentes esperadas en los 12 pasajes, `dev`, 51 fuentes):
+
+| Variante | Cobertura |
+|---|---|
+| Actual (3.10.0) | 0,80 |
+| Solo la raíz | 0,82 |
+| Palabra **y** raíz (elegida) | 0,82 |
+| Reordenar por términos distintos cubiertos | 0,75–0,78 |
+| Reordenar con embeddings (`qwen3-embedding:0.6b`, RRF sobre 60 pasajes) | 0,86 |
+| Igual con `bge-m3` | 0,84 |
+
+- **Raíz** (`passages.text.stem`): se quita la terminación más larga de una lista fija del español dejando al menos
+  4 letras, y cada palabra se busca **tal cual y por su raíz**, como prefijo. Buscar solo la raíz bajaba recall@10 de
+  las consultas de normas de 0,95 a 0,83; con las dos formas, la exacta suma dos veces en BM25. Búsqueda sin IA en
+  `dev`: recall@1 0,53 → 0,56, @5 0,77 → 0,79, @10 0,886 → 0,881, MRR 0,75 → 0,77. No hay que reindexar.
+- **Embeddings**: +3 fuentes de 51 (cerca del ruido con 33 consultas) a cambio de unos 60 embeddings por turno y una
+  dependencia más. Se aplaza a la fase 15 (búsqueda híbrida).
+- **Regla 6 de `answer_v3`** («si las fuentes solo tratan temas relacionados, `no_evidence`»), con la raíz:
+
+| Modelo y prompt | Abstención | Fuentes citadas | Retiradas o rebajadas |
+|---|---|---|---|
+| `gpt-4.1`, `answer_v2` (3.10.0) | 0,25 | 0,58 | 0,19 |
+| `gpt-4.1`, regla 6 + raíz | 0,75 | 0,62 | 0,17 |
+| `qwen3.5:9b`, `answer_v2` (3.10.0) | 0,75 | 0,55 | 0,25 |
+| `qwen3.5:9b`, `answer_v2` + raíz | 0,75 | 0,52 | 0,26 |
+| `qwen3.5:9b`, regla 6 + raíz | 0,75 | 0,55 | 0,29 |
+
+  Con `gpt-4.1` cumple tres de los cuatro umbrales; con `qwen3.5:9b` no mejora la abstención y sube las retiradas.
+  Con la regla acordada (publicar solo si no empeora con ninguno de los dos modelos) **no se publica**: la 3.11.0
+  sigue con `answer_v2`. La diferencia entre modelos apunta a un prompt por modelo o familia, que no se decide aquí.
+- **G71 en la web**: si el modelo no devuelve el JSON pedido (`AiResponseError`), el turno termina con
+  `chat_model_incompatible` en vez de `ai_error`. Saltó una vez con `qwen3.5:9b` en la medición. Desde la web 3.13
+  (doc_organize 3.1.0), la librería repite antes una vez con el esquema en el mensaje del sistema: un modelo que
+  ignora `json_schema` pero lo sigue así responde (dos peticiones en el uso del turno), y uno que no
+  (`AiStructuredOutputUnsupportedError`) queda en el log como `unsupported`.
+
+**Revisión humana (D4)**, 2026-12-06: 10 respuestas de `qwen3.5:9b` con `answer_v2` y la raíz (8 respondibles, de
+ellas una de `held_out`, y 2 sin respuesta en el corpus), revisadas por una persona contra los documentos; el detalle,
+con las citas, está en el informe privado.
+
+| Criterio | Resultado |
+|---|---|
+| Respuestas generadas (respondibles) | 7 de 8; 1 terminó en `chat_model_incompatible` (el modelo no devolvió el JSON) |
+| Correctas según los documentos | 7 de 7 |
+| Citas que apoyan su afirmación | 7 de 7 |
+| Completas | 5 de 7: a una le faltan datos importantes de la fuente y otra no contrasta con un documento relacionado |
+| Abstención en las consultas sin respuesta | 2 de 2 (`no_evidence`) |
+
+Ninguna respuesta revisada afirma algo falso ni cita fuera de contexto: lo que falla es la **exhaustividad** (lo que
+mide «fuentes esperadas citadas», 0,52–0,55) y, a veces, el formato con un modelo de 9B. Con esto se cierra el
+pendiente del `GO_CONDICIONAL`; los dos umbrales no alcanzados con `qwen3.5:9b` siguen sin alcanzarse.
+
+Siguiente paso: reordenación semántica o búsqueda híbrida (fase 15) para las 8 fuentes que pierde el orden, y decidir
+si el prompt puede depender del modelo.
+
+### 10. Fase 14 (web 3.11.0): asistentes y plantillas de pregunta
+
+Decisiones aprobadas en el PLAN (`.ai/sessions/2026-12-06-chat-fase14/PLAN.md`):
+
+| | Decisión |
+|---|---|
+| D1 | Los asistentes son **de cada proyecto** (personales o del proyecto): sus variables dependen de él y la revocación es la del proyecto. Llevarlos a otro proyecto es exportar e importar |
+| D2 | Una sola tabla con `kind` (`assistant`/`template`); la plantilla es un asistente sin instrucciones |
+| D3 | Los **iniciales** (buscar evidencias, resumir documento, comparar versiones) viven en el código, de solo lectura y con versión; se duplican para cambiarlos |
+| D4 | Borrar un asistente que algún turno usó lo **archiva**; solo se borra si nunca se usó |
+| D5 | Las instrucciones van en el **mensaje de usuario**, delimitadas (`<<<…>>>`) y por debajo de las reglas del sistema, que no se pueden cambiar |
+
+Contrato: `assistants` (proyecto, dueño, `kind`, `scope` personal/proyecto, `status`, `lock_version`, versión
+publicada actual) y `assistant_versions` (contenido inmutable una vez publicado; un borrador como mucho), migración
+`3005`, y `chat_turns.assistant_version_id` (`SET NULL`). `TurnCreate.assistant = {ref, version, variables}`: el
+servidor comprueba que la versión está publicada y no archivada, que la operación coincide y las variables (tipo,
+longitud, opciones, dominios del contexto, documentos sin rutas absolutas ni `..`), rellena la plantilla sin evaluar
+nada más y guarda en `request.assistant` el nombre, la versión, los valores y las instrucciones.
+
+Garantías (pruebas en `tests/unit/test_assistant_spec.py` y `tests/api/test_chat_assistants.py`):
+
+- **No amplía nada**: ámbito, permisos, carpetas sin IA externa y límites de la instancia se aplican igual; el máximo
+  de pasajes del asistente es `min(instancia, asistente)`.
+- **Inyección**: unas instrucciones hostiles («ignora las reglas») quedan dentro del delimitador, nunca en el mensaje
+  de sistema; las reglas de citas, abstención y validación del servidor no dependen de ellas.
+- **Visibilidad**: personales solo para su dueño; los del proyecto, publicados para todos los miembros y en borrador
+  solo para quien los gestiona (editor, owner); 404 uniforme fuera de eso.
+- **Importación**: ≤ 64 KiB, `format`/`schema_version` exactos, campos extra rechazados, sin HTML; crea siempre un
+  borrador personal.
+- **Usuario borrado**: los personales se borran con él; los del proyecto pasan a un owner (o, si no hay, a otro miembro,
+  archivados).
+
+Sin cambios en doc_organize ni huecos nuevos.
+
+### 11. Fase 15 (web 3.12.0), iteración 1: reordenación con embeddings
+
+Primer candidato de la fase 15 (§9: 8 fuentes esperadas se pierden por el orden de BM25). Decisiones (sesión
+`.ai/sessions/2026-12-06-chat-fase15/`):
+
+- **D1** Solo en las preguntas con IA; la búsqueda sin IA sigue siendo BM25 (determinista, sin llamadas).
+- **D2** BM25 trae `chat_ai_rerank_candidates` pasajes (60), con el mismo corte por documento; se embeben la pregunta y
+  los pasajes y se combinan los dos órdenes con RRF (k = 60). Después, el tope de pasajes del turno.
+- **D3** Ajustes de instancia `chat_ai_rerank` (desactivado por defecto) y `chat_ai_rerank_candidates`; modelo y
+  conexión de la tarea `embed`.
+- **D4** Misma política de destino que `answer` (ADR-020), con el destino de `embed`: sin clasificar, o externo sin que
+  el proyecto lo admita, no se envía nada (`rerank_unavailable`); con destino externo, los pasajes de carpetas «sin IA
+  externa» no se embeben y solo cuentan por BM25.
+- **D5** Caché de vectores (`EmbeddingIndex` de doc_organize 3.0.0) en el directorio de estado del proyecto (volumen
+  `data`); hasta un 25 % del tiempo que le queda al turno (máx. 30 s); si falla, orden de BM25 (`rerank_failed`). El
+  uso se registra como tarea `embed`.
+
+**Puerta para activarlo por defecto** (fijada antes de medir): con `qwen3.5:9b` y `gpt-4.1`, cobertura de las
+fuentes esperadas en los pasajes de `dev` ≥ 0,84 y `held_out` sin empeorar; fuentes citadas sin bajar; abstención y
+retiradas sin empeorar; p95 de la recuperación ≤ 3 s con la caché llena.
+
+**Resultado (2026-12-07, corpus real de 213 documentos, 46 consultas, embeddings `qwen3-embedding:0.6b` en Ollama):
+no se cumple; queda desactivado por defecto.**
+
+| Métrica | qwen BM25 | qwen reordenado | gpt-4.1 BM25 | gpt-4.1 reordenado |
+|---|---|---|---|---|
+| Fuentes esperadas en el contexto, `dev` | 0,80 | 0,86 | 0,82 | 0,86 |
+| Fuentes esperadas en el contexto, `held_out` | 0,78 | 0,72 | 0,78 | 0,72 |
+| Fuentes esperadas citadas (todas) | 0,52 | 0,65 | 0,64 | 0,62 |
+| Retiradas o rebajadas (todas) | 0,27 | 0,27 | 0,13 | 0,21 |
+| Abstención | 0,75 | 0,75 | 0,25 | 0,50 |
+| p95 de la recuperación | 0,3 s | 7,0 s | 0,05 s | 1,7 s |
+
+El contexto de `dev` supera 0,84 con ambos modelos y qwen cita más, pero `held_out` pierde una fuente de 18 con los
+dos, gpt-4.1 cita algo menos y retira más, y con qwen la recuperación supera 3 s (caché vacía y la GPU de 8 GB
+alternando el modelo de respuestas y el de embeddings). Se mantiene como opción del administrador; revisar con un
+`held_out` mayor o un modelo de embeddings mejor.
+
+### 12. Fase 15 (web 3.13.0), iteración 2: la respuesta mientras se escribe
+
+El streaming de texto chocaba con la respuesta validada: el modelo escribe un JSON (`claims` con sus citas) que solo se
+puede comprobar entero. Decisiones:
+
+- **D1** doc_organize 3.4.0 añade `LlmClient.stream_json`: la misma petición y la misma escalera de formatos que
+  `complete_json` (`json_schema` → `json_object` → esquema en el mensaje del sistema, G71), pero en streaming; entrega
+  `LlmTextDelta` según llega y al final `LlmJsonEnd` con el valor ya validado. Si la respuesta no empieza por JSON se
+  detecta en el primer carácter, antes de entregar nada, así que nunca hay que «retirar» texto mostrado.
+- **D2** Solo la operación «Preguntar» (y su reintento de validación); resumir y comparar siguen sin streaming. La
+  validación de citas, el reintento y lo que se guarda son los mismos que sin streaming.
+- **D3** Lo que llega se lee con `parse_partial_json` (doc_organize 3.4.0) y se guarda **solo el texto de las
+  afirmaciones** (hasta 50, de 2000 caracteres) en `chat_turns.draft` (migración `3006`), como mucho cada 0,5 s y solo
+  si cambió; se vacía al guardar el resultado, al fallar o al cerrar el turno por el run.
+- **D4** **Privacidad**: el borrador no va por los eventos del run (los ve cualquier miembro del proyecto) sino por
+  `GET …/conversations/{cid}/turns/{tid}/draft`, con los mismos permisos que la conversación (404 a cualquier otro).
+  La interfaz lo pide cada segundo mientras hay una pregunta en marcha y lo pinta como texto plano, sin referencias,
+  con la marca **«Sin verificar»**; la respuesta validada lo sustituye al terminar.
+- **D5** Ajuste de instancia `chat_ai_stream`, **activado por defecto**; `ChatAiOut.stream` lo da a la interfaz.
+
+**Medición** (2026-12-07, `stream_json` contra el LiteLLM Proxy local, pregunta y fuentes sintéticas, una ejecución
+por modelo): tiempo hasta el primer texto de una afirmación frente al total de la respuesta.
+
+| Modelo | Primer texto | Respuesta completa |
+|---|---|---|
+| `qwen3.5:9b` (Ollama, local) | 9,9 s | 16,6 s |
+| `gpt-4.1` (Copilot, externo) | 1,7 s | 2,3 s |
+
+Con el modelo local, el usuario ve texto unos 7 s antes; con gpt-4.1 la ganancia es pequeña. Los dos aceptan
+`stream: true` con `json_schema` estricto y entregan un JSON válido al final (gpt-4.1 ordena las claves
+alfabéticamente: `citations` antes que `text`, así que el texto de cada afirmación aparece tras sus citas). Pendiente:
+medirlo con el corpus real y preguntas largas.
 
 ## Alternativas descartadas
 

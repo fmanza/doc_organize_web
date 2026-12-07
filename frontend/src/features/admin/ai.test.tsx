@@ -550,7 +550,8 @@ describe('AiUsagePage', () => {
       '/admin/ai/parameters',
     );
     // La redirección deja abierto el grupo «IA» con la página actual.
-    expect(screen.getByRole('link', { name: 'Uso' })).toHaveAttribute('aria-current', 'page');
+    // El grupo del menú se abre tras la redirección: esperar al enlace en lugar de buscarlo al momento.
+    expect(await screen.findByRole('link', { name: 'Uso' })).toHaveAttribute('aria-current', 'page');
   });
 });
 

@@ -177,6 +177,8 @@ def rows_from_result(
                 tokens_estimated=parsed.tokens_estimated,
             )
         )
+        if parsed.embed_model:
+            found.append(_row("embed", model=parsed.embed_model, calls=parsed.embedded, cached=parsed.embed_reused))
     elif isinstance(parsed, ContextDryRunResult) and parsed.ai is not None and parsed.ai.scope not in (None, "off"):
         ai = parsed.ai
         found.append(

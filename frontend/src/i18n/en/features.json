@@ -367,6 +367,38 @@
         "label": "Document chat",
         "hint": "When on, project members can search, count and list documents from the chat. Without AI nothing is sent anywhere."
       },
+      "chat_ai_max_passages": {
+        "label": "Passages per AI answer",
+        "hint": "Maximum passages sent to the model in one turn."
+      },
+      "chat_ai_context_tokens": {
+        "label": "Context tokens per answer",
+        "hint": "Cap on the context sent to the model; if its window allows less, the window wins."
+      },
+      "chat_ai_max_calls": {
+        "label": "Calls per turn",
+        "hint": "Maximum model calls in one turn, including the validation retry and the calls of a summary in parts."
+      },
+      "chat_ai_turn_timeout_seconds": {
+        "label": "Time per turn (s)",
+        "hint": "After this time the turn stops. Summarising a long document with a small local model may need 600 s or more."
+      },
+      "chat_ai_user_concurrency": {
+        "label": "AI answers at once per user",
+        "hint": "AI turns running at once per user; also, only one per conversation."
+      },
+      "chat_ai_rerank": {
+        "label": "Rerank sources with embeddings",
+        "hint": "For AI questions, also orders the search passages by meaning with the embeddings model (task \"embed\", with its destination classified). If it fails, the search order is used."
+      },
+      "chat_ai_rerank_candidates": {
+        "label": "Passages to rerank",
+        "hint": "Search passages sent to the embeddings model to rerank them on each question."
+      },
+      "chat_ai_stream": {
+        "label": "Show the answer while it is written",
+        "hint": "For AI questions, the text appears as the model writes it, marked \"Unverified\", and is replaced by the answer with its citations checked when it finishes. It does not change the answer or its cost."
+      },
       "chat_retention_days": {
         "label": "Conversation retention (days)",
         "hint": "Conversations with no activity for this long are deleted. 0 = never deleted."
@@ -1172,7 +1204,6 @@
     "mimeTypeOption_one": "{{type}} ({{formatted}})",
     "mimeTypeOption_other": "{{type}} ({{formatted}})",
     "noMimeTypes": "No types: documents scanned before 1.5 do not have one",
-    "excludedNotice": "This project excludes folders or patterns: anything from them still in the cache is listed here but not used for duplicates, context or exports.",
     "sortNoData": "{{label}} (no data in this project)",
     "retries_one": "{{count}} retry",
     "retries_other": "{{count}} retries",
@@ -2310,7 +2341,11 @@
       "label": "Query {{seq}}",
       "empty": "Make the first query with the form below.",
       "restricted": "This result depended on documents you can no longer see (exclusion or permissions). Run the query again.",
-      "error": "This query did not complete."
+      "error": "This query did not complete.",
+      "expand": "Expand",
+      "collapse": "Collapse",
+      "expandAll": "Expand all",
+      "collapseAll": "Collapse all"
     },
     "search": {
       "none": "No matches in this scope.",
@@ -2416,6 +2451,11 @@
         "localOnly_other": "Passages from {{count}} “no external AI” folders are not sent."
       },
       "stopHint": "“Stop” cancels the answer; whatever was already sent to the provider may still be billed.",
+      "draft": {
+        "label": "Answer draft",
+        "unverified": "Unverified",
+        "hint": "This is the answer as it is being written. Citations are checked when it finishes: anything that cannot be checked will disappear."
+      },
       "state": {
         "queued": "Queued",
         "searching": "Searching",
@@ -2465,6 +2505,8 @@
         "no_passages": "There are no relevant passages in this scope: the model was not called.",
         "summary_budget": "The call budget was not enough for the whole document.",
         "no_differences": "The two versions have no text differences.",
+        "rerank_unavailable": "Sources were not reranked: the embeddings model has no destination allowed in this project.",
+        "rerank_failed": "Sources could not be reranked with embeddings: the search order was used.",
         "downgraded_one": "{{count}} statement became an inference: its citation was not enough.",
         "downgraded_other": "{{count}} statements became inferences: their citations were not enough.",
         "other_version_removed_one": "{{count}} statement was removed because it relied only on the other version.",
@@ -2496,6 +2538,7 @@
         "model": "Model: {{model}}",
         "modelServed": "Model: {{model}} → {{served}}",
         "destination": "Destination: {{destination}}",
+        "reranked": "Sources reranked with embeddings",
         "usageMeasured_one": "Measured usage: {{prompt}} tokens sent and {{completion}} generated in {{count}} call",
         "usageMeasured_other": "Measured usage: {{prompt}} tokens sent and {{completion}} generated in {{count}} calls",
         "usageEstimated_one": "Estimated usage: {{prompt}} tokens sent and {{completion}} generated in {{count}} call",
@@ -2517,13 +2560,125 @@
       },
       "errorCode": {
         "chat_model_incompatible": "The configured model does not accept such a large context and the answer was discarded. An administrator can choose another model or reduce the context tokens.",
-        "chat_turn_timeout": "The answer took too long and was stopped. Try a narrower question or scope.",
+        "chat_turn_timeout": "The answer exceeded the turn time limit and was stopped. Try a narrower question or scope; if you were summarising a document with a local model, an administrator can raise “Time per turn (s)” in Settings.",
         "ai_auth": "The AI service rejected the key: tell an administrator.",
         "ai_connection": "Could not connect to the AI service. Try again later.",
         "ai_error": "The AI service could not answer. Try again later."
       },
       "fileName": "ai-answer-{{id}}",
       "passages": "Passages sent: {{sent}} of {{total}}."
+    },
+    "assistant": {
+      "label": "Assistant",
+      "template": "Search template",
+      "none": "None (free query)",
+      "option": "{{name}} (v{{version}})",
+      "used": "Assistant {{name}} (v{{version}})",
+      "instructionsNote": "This assistant adds its instructions to the request; the citation and abstention rules still prevail.",
+      "manage": "Assistants and templates"
+    }
+  },
+  "assistants": {
+    "title": "Assistants and templates",
+    "back": "Back to chat",
+    "new": "New assistant",
+    "intro": "An assistant stores instructions, an operation and limits; a template, a question with variables. They never widen the scope or permissions: they apply within the user's. Built-in ones are read-only: duplicate them to adapt them.",
+    "empty": "No assistants match those filters.",
+    "versionShort": "v{{version}}",
+    "actionsFor": "Actions for {{name}}",
+    "kind": {
+      "label": "Type",
+      "assistant": "Assistant",
+      "template": "Question template",
+      "assistantHint": "Instructions, operation and limits to answer with AI (or a search).",
+      "templateHint": "A question or search with variables, without instructions."
+    },
+    "scope": {
+      "label": "Scope",
+      "hint": "Project ones are created and published by editors and owners; all members see them once published.",
+      "personal": "Personal",
+      "project": "Project",
+      "builtin": "Built-in"
+    },
+    "status": {
+      "draft": "Draft",
+      "published": "Published",
+      "archived": "Archived"
+    },
+    "filter": {
+      "search": "Search by name",
+      "status": "Status",
+      "any": "Any"
+    },
+    "field": {
+      "name": "Name",
+      "description": "Description",
+      "operation": "Operation",
+      "instructions": "Instructions",
+      "instructionsHint": "They reach the model delimited and below the application's rules (citations, abstention, scope).",
+      "template": "Template",
+      "templateHint": "Text of the question or search; use {{variable}} for text, option or domain variables. Empty: the user types the question.",
+      "unknownVariables": "The template uses variables that do not exist: {{names}}.",
+      "outputFormat": "Answer format",
+      "maxPassages": "Maximum passages",
+      "limitHint": "Never above the instance limit."
+    },
+    "outputFormat": {
+      "text": "Text",
+      "list": "List",
+      "table": "Table"
+    },
+    "variables": {
+      "title": "Variables",
+      "empty": "No variables.",
+      "name": "Name",
+      "label": "Label",
+      "type": "Type",
+      "options": "Options",
+      "required": "Required",
+      "add": "Add variable",
+      "remove": "Remove variable {{name}}",
+      "removeShort": "Remove",
+      "types": {
+        "text": "Text",
+        "enum": "Option from a list",
+        "domain": "Context domain",
+        "document": "Document (summarize)",
+        "version": "Version (compare)"
+      }
+    },
+    "preview": {
+      "title": "Preview",
+      "run": "See the result",
+      "hint": "Uses the saved draft; it does not call any model."
+    },
+    "editor": {
+      "new": "New assistant",
+      "edit": "Edit “{{name}}”",
+      "saveDraft": "Save draft",
+      "publish": "Publish version",
+      "publishHint": "Publishing creates a new version; published versions never change and turns keep the one they used."
+    },
+    "action": {
+      "duplicate": "Duplicate as personal",
+      "export": "Export JSON",
+      "archive": "Archive",
+      "unarchive": "Unarchive"
+    },
+    "delete": {
+      "title": "Delete “{{name}}”?",
+      "message": "If any turn used it, it is archived instead of deleted and the turns keep the version they used."
+    },
+    "import": {
+      "button": "Import JSON",
+      "notJson": "The file is not an assistant exported as JSON.",
+      "tooBig": "The file is larger than {{kib}} KiB."
+    },
+    "notice": {
+      "duplicated": "Duplicated as a personal draft.",
+      "deleted": "Deleted.",
+      "archivedInUse": "It had already been used in a turn: it was archived instead of deleted.",
+      "imported": "Imported as a personal draft."
     }
   }
 }

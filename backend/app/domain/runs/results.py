@@ -559,6 +559,11 @@ class ChatAnswerResult(RunResult):
     tokens_estimated: bool | None = None
     info_requests: int | None = None
     phases_ms: dict[str, int] | None = None
+    #: Reordenación con embeddings (fase 15): ``embeddings`` o ``bm25``; textos pedidos al modelo y salidos de la caché.
+    rerank: str | None = None
+    embed_model: str | None = None
+    embedded: int | None = None
+    embed_reused: int | None = None
 
 
 #: Modelo del resultado de cada operación (las mismas claves que ``OPERATIONS``).
