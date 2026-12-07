@@ -281,7 +281,8 @@ function Conversation({ projectId, conversationId }: { projectId: number; conver
   const activeAi = turns.data?.items.find(isAiActive);
   const { progress } = useRunEvents(activeAi?.run_id ?? '', Boolean(activeAi?.run_id), true);
   // Con `chat_ai_stream`, lo que lleva escrito una respuesta en marcha (sin verificar; solo `answer`).
-  const streaming = Boolean(options.data?.ai?.stream) && activeAi?.operation === 'answer' && activeAi.state === 'running';
+  const streaming =
+    Boolean(options.data?.ai?.stream) && activeAi?.operation === 'answer' && activeAi.state === 'running';
   const draft = useTurnDraft(projectId, conversationId, activeAi?.id ?? null, streaming);
   const cancel = useCancelRun();
   // Turno con IA cuyos cambios de estado se anuncian: el último enviado o el que está en curso al abrir.

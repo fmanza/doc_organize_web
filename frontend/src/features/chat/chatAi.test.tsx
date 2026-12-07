@@ -427,7 +427,9 @@ describe('ChatPage: responder con IA (fase 13)', () => {
 
     const article = await screen.findByRole('article', { name: 'Consulta 1' });
     expect(within(article).getByRole('button', { name: 'Detener' })).toBeInTheDocument();
-    expect(within(article).queryByRole('group', { name: 'Borrador de la respuesta' })).not.toBeInTheDocument();
+    expect(
+      within(article).queryByRole('group', { name: 'Borrador de la respuesta' }),
+    ).not.toBeInTheDocument();
     expect(callsTo(fetchMock, 'GET', `${BASE}/conversations/3/turns/20/draft`)).toHaveLength(0);
   });
 

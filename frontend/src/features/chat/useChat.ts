@@ -194,7 +194,12 @@ export function useTurns(projectId: number, conversationId: number | null, page:
  * del modelo, antes de comprobar sus citas. Se pide cada `DRAFT_POLL_MS` solo mientras `enabled` (turno `answer` en
  * marcha con `chat_ai_stream`); es privado como la conversación, por eso no va por el SSE del run.
  */
-export function useTurnDraft(projectId: number, conversationId: number, turnId: number | null, enabled: boolean) {
+export function useTurnDraft(
+  projectId: number,
+  conversationId: number,
+  turnId: number | null,
+  enabled: boolean,
+) {
   return useQuery({
     queryKey: ['chat', 'draft', projectId, conversationId, turnId],
     enabled: enabled && turnId !== null,
