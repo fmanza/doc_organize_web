@@ -56,7 +56,8 @@ export function renderViewer(
 
 function sanitized(markdown: string, imageUrl: (relative: string) => string | null): DocumentFragment {
   const html = marked.parse(markdown, { async: false, gfm: true });
-  const fragment = DOMPurify.sanitize(html, {
+  // Desde dompurify 3.4 el fragmento se tipa como posiblemente null: sin fragmento, nada que mostrar.
+  const purified: DocumentFragment | null = DOMPurify.sanitize(html, {
     RETURN_DOM_FRAGMENT: true,
     FORBID_TAGS: [
       'style',
@@ -73,6 +74,7 @@ function sanitized(markdown: string, imageUrl: (relative: string) => string | nu
     ],
     FORBID_ATTR: ['style', 'srcset', 'id', 'name'],
   });
+  const fragment = purified ?? document.createDocumentFragment();
   for (const img of Array.from(fragment.querySelectorAll('img'))) {
     const src = img.getAttribute('src') ?? '';
     const url = isRelative(src) ? imageUrl(decodeSafe(src)) : null;
