@@ -32,6 +32,7 @@ from app.api.v1.schemas.chat import (
     ScopeOptionOut,
     SourceOut,
     TurnCreate,
+    TurnDraftOut,
     TurnOut,
     TurnPage,
 )
@@ -334,6 +335,26 @@ def list_turn_items(
 
 
 @router.get(
+    "/{project_id}/conversations/{conversation_id}/turns/{turn_id}/draft",
+    response_model=TurnDraftOut,
+    summary="Borrador sin verificar de un turno con IA en curso",
+    responses=_ERRORS,
+)
+def get_turn_draft(
+    project_id: int, conversation_id: int, turn_id: int, user: CurrentUser, db: DbSession, settings: SettingsDep
+) -> TurnDraftOut:
+    """Lo que el modelo lleva escrito de la respuesta, **sin verificar** (``chat_ai_stream``). Privado como la
+    conversación: no va por los eventos del run, que ve cualquier miembro del proyecto."""
+    project = _project(db, settings, project_id, user)
+    turn = chat.get_turn(db, chat.get_conversation(db, project, user, conversation_id), turn_id)
+    claims = (turn.draft or {}).get("claims") if turn.status == "running" else None
+    return TurnDraftOut(
+        state=cast(Any, turn.status),
+        claims=[claim for claim in claims if isinstance(claim, str)] if isinstance(claims, list) else [],
+    )
+
+
+@router.get(
     "/{project_id}/chat/scope", response_model=ChatScopeOptions, summary="Opciones del ámbito", responses=_ERRORS
 )
 def scope_options(project_id: int, user: CurrentUser, db: DbSession, settings: SettingsDep) -> ChatScopeOptions:
@@ -406,6 +427,7 @@ def scope_options(project_id: int, user: CurrentUser, db: DbSession, settings: S
             model=found.model,
             destination=found.destination,
             max_passages=settings.chat_ai_max_passages,
+            stream=settings.chat_ai_stream,
             local_only_folders=len(project.ai_local_only_folders or []),
         ),
     )

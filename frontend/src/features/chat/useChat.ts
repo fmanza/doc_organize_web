@@ -19,12 +19,15 @@ export type ChatAi = components['schemas']['ChatAiOut'];
 export type AiOperation = Extract<Operation, 'answer' | 'summarize' | 'compare'>;
 export type SearchOperation = Exclude<Operation, AiOperation>;
 export type ListFilter = TurnCreate['list_filter'];
+export type TurnDraft = components['schemas']['TurnDraftOut'];
 
 export const CONVERSATION_PAGE = 20;
 export const TURN_PAGE = 50;
 export const LIST_PAGE = 50;
 /** Respaldo del SSE: cada cuánto se vuelve a pedir el historial mientras una respuesta con IA está en curso. */
 export const AI_POLL_MS = 5_000;
+/** Cada cuánto se pide el borrador sin verificar de una respuesta que se está escribiendo (`chat_ai_stream`). */
+export const DRAFT_POLL_MS = 1_000;
 /** Longitud máxima de una pregunta con IA (`TurnCreate.text`). */
 export const QUESTION_MAX = 2000;
 export const AI_OPERATIONS: readonly AiOperation[] = ['answer', 'summarize', 'compare'];
@@ -183,6 +186,26 @@ export function useTurns(projectId: number, conversationId: number | null, page:
     placeholderData: keepPreviousData,
     // El SSE del run refresca el historial al terminar; esto es el respaldo si la conexión no llega.
     refetchInterval: (query) => (query.state.data?.items.some(isAiActive) ? AI_POLL_MS : false),
+  });
+}
+
+/**
+ * Borrador **sin verificar** de una respuesta con IA en curso (fase 15, iteración 2): las afirmaciones tal como llegan
+ * del modelo, antes de comprobar sus citas. Se pide cada `DRAFT_POLL_MS` solo mientras `enabled` (turno `answer` en
+ * marcha con `chat_ai_stream`); es privado como la conversación, por eso no va por el SSE del run.
+ */
+export function useTurnDraft(projectId: number, conversationId: number, turnId: number | null, enabled: boolean) {
+  return useQuery({
+    queryKey: ['chat', 'draft', projectId, conversationId, turnId],
+    enabled: enabled && turnId !== null,
+    queryFn: async () =>
+      unwrap(
+        await api.GET('/api/v1/projects/{project_id}/conversations/{conversation_id}/turns/{turn_id}/draft', {
+          params: { path: { project_id: projectId, conversation_id: conversationId, turn_id: turnId ?? 0 } },
+        }),
+      ),
+    refetchInterval: enabled ? DRAFT_POLL_MS : false,
+    retry: false,
   });
 }
 

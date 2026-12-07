@@ -38,7 +38,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Any, Final
 
-from sqlalchemy import select
+from sqlalchemy import select, update
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.db.models import ChatTurn, ChatTurnSource, Conversation, Project, User, utcnow
 from app.domain.chat import answer as compose
@@ -133,6 +134,8 @@ class _State:
     embed_model: str | None = None
     embedded: int = 0
     embed_reused: int = 0
+    #: Guarda el borrador de la respuesta mientras se escribe (fase 15, iteración 2); ``None`` = sin streaming.
+    draft: Callable[[list[str]], None] | None = None
 
     def _count(self) -> None:
         self.calls += 1
@@ -188,8 +191,8 @@ class _State:
             "info_requests": self.info_requests,
         }
 
-    def call(self, messages: list[dict[str, str]], *, soft: bool = False) -> library.Generation:
-        """Una llamada al modelo con los controles del turno.
+    def call(self, messages: list[dict[str, str]], *, soft: bool = False, stream: bool = False) -> library.Generation:
+        """Una llamada al modelo con los controles del turno; con ``stream`` (y ``draft``), en streaming.
 
         Raises:
             JobCancelled: Se pidió cancelar (antes de llamar).
@@ -218,7 +221,10 @@ class _State:
         before = self.calls
         try:
             generation = library.generate(
-                self.bounded(self.max_calls - self.calls, remaining_time), messages, on_request=self._count
+                self.bounded(self.max_calls - self.calls, remaining_time),
+                messages,
+                on_request=self._count,
+                on_draft=self.draft if stream else None,
             )
         except library.AnswerFormatError:
             self.calls = max(self.calls, before + 1)
@@ -302,6 +308,8 @@ def run(ctx: JobContext, params: ChatAnswerParams, project: Project | None) -> C
         state.destination = loaded.availability.destination
         state.model = loaded.availability.model
         state.recheck = _rechecker(ctx, project.id, params.conversation_id, state.destination)
+        if settings.chat_ai_stream:
+            state.draft = _draft_writer(ctx, loaded.turn_id)
         outcome = _OPERATIONS[loaded.operation](state, project, loaded)
     except _TurnFailed as exc:
         _fail(ctx, params.turn_id, exc.code, state)
@@ -411,6 +419,26 @@ def _rechecker(ctx: JobContext, project_id: int, conversation_id: int, destinati
     return _recheck
 
 
+def _draft_writer(ctx: JobContext, turn_id: int) -> Callable[[list[str]], None]:
+    """Guarda en el turno el texto de las afirmaciones según llega (fase 15, iteración 2), sin validar; solo mientras
+    el turno sigue siendo de este run y está en marcha. Lo lee el dueño de la conversación (``GET …/draft``). Es un
+    avance: si no se puede guardar, la respuesta sigue (se registra sin el texto)."""
+
+    def _write(claims: list[str]) -> None:
+        try:
+            with ctx.session_factory() as db:
+                db.execute(
+                    update(ChatTurn)
+                    .where(ChatTurn.id == turn_id, ChatTurn.run_id == ctx.run_id, ChatTurn.status == "running")
+                    .values(draft={"claims": claims})
+                )
+                db.commit()
+        except SQLAlchemyError as exc:
+            logger.warning("No se pudo guardar el borrador del turno %s: %s", turn_id, type(exc).__name__)
+
+    return _write
+
+
 def _redactor(state: _State) -> Callable[[str], str]:
     return library.redact if state.connection.redact_credentials else (lambda text: text)
 
@@ -478,10 +506,12 @@ def _generate_and_validate(
     *,
     compare: bool = False,
     soft: bool = False,
+    stream: bool = False,
 ) -> _Checked:
-    """Genera, valida y, si hace falta y quedan llamadas, reintenta **una** vez con la lista de citas que no valen."""
+    """Genera, valida y, si hace falta y quedan llamadas, reintenta **una** vez con la lista de citas que no valen.
+    Con ``stream`` las dos llamadas dejan su borrador en el turno mientras se escriben."""
     state.phase("generate")
-    generation = state.call(messages, soft=soft)
+    generation = state.call(messages, soft=soft, stream=stream)
     state.phase("validate")
     source_texts = [s.as_source() for s in sources]
     validation = library.validate(generation.answer, source_texts)
@@ -490,7 +520,7 @@ def _generate_and_validate(
         state.phase("generate")
         retry = compose.retry_messages(messages, generation.answer, validation)
         try:
-            second = state.call(retry, soft=True)
+            second = state.call(retry, soft=True, stream=stream)
         except _OutOfCalls:
             second = None
         state.phase("validate")
@@ -570,7 +600,7 @@ def _answer(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
         history=loaded.history,
         instructions=_instructions(loaded),
     )
-    checked = _generate_and_validate(state, messages, selection.sources)
+    checked = _generate_and_validate(state, messages, selection.sources, stream=True)
     result = checked.validation.answer
     return _Outcome(
         status=result.status,
@@ -875,6 +905,7 @@ def _save(ctx: JobContext, loaded: _Loaded, outcome: _Outcome, state: _State) ->
             return status, turn_status
         turn.status = turn_status
         turn.result = result
+        turn.draft = None
         turn.generation = outcome.generation
         for ordinal, (source_id, quote) in enumerate(quotes.items(), start=1):
             source = outcome.sources.get(source_id)
@@ -913,6 +944,7 @@ def _fail(ctx: JobContext, turn_id: int, code: str, state: _State) -> None:
         if turn is None or turn.run_id != ctx.run_id or turn.status not in ("queued", "running"):
             return
         turn.status = "error"
+        turn.draft = None
         turn.result = {
             "error_code": code,
             "message": MESSAGES.get(code, MESSAGES["ai_error"]),

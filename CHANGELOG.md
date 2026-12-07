@@ -6,7 +6,17 @@ ROADMAP (`0.<fase+1>.0`).
 ## [Unreleased]
 
 doc_organize 3.3.0 (antes 3.0.0): se retiran los rodeos de G47 y G71
-([DOC_ORGANIZE_GAPS](docs/plan/DOC_ORGANIZE_GAPS.md)).
+([DOC_ORGANIZE_GAPS](docs/plan/DOC_ORGANIZE_GAPS.md)). Chat documental, fase 15 (iteración 2): la respuesta mientras se
+escribe ([ADR-019](docs/adr/ADR-019-chat-documental.md) §12), con doc_organize 3.4.0.
+
+### Added
+
+- **Chat con IA**: la respuesta a «Preguntar» se ve mientras el modelo la escribe, como texto plano marcado «Sin
+  verificar», solo para el autor de la conversación; al terminar la sustituye la respuesta validada (mismas citas,
+  reintento y validación que antes). Ajuste `chat_ai_stream` (activado por defecto) y `ChatAiOut.stream`.
+- **API**: `GET /api/v1/projects/{id}/conversations/{cid}/turns/{tid}/draft` (`TurnDraftOut`: `state` y `claims`), con
+  los permisos de la conversación. El borrador no va por los eventos del run.
+- **Base de datos**: migración `3006`, columna `chat_turns.draft`.
 
 ### Changed
 

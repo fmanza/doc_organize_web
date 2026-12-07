@@ -914,6 +914,9 @@ class ChatTurn(Base):
     status: Mapped[str] = mapped_column(String(16), default="completed")
     #: Run del turno con IA (cola ``chat``); ``NULL`` sin IA o si se purgó el run.
     run_id: Mapped[str | None] = mapped_column(ForeignKey("runs.id", ondelete="SET NULL"), default=None)
+    #: Borrador de la respuesta mientras el modelo la escribe (fase 15, migración ``3006``): ``{"claims": [texto, ...]}``
+    #: sin validar; se vacía al guardar el resultado o el error. Solo lo lee el dueño de la conversación.
+    draft: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)
     #: Versión del asistente usada (fase 14, migración ``3005``); ``request["assistant"]`` guarda además su nombre y
     #: número, por si el asistente se borra (``SET NULL``). ``NULL`` sin asistente o con uno de los iniciales.
     assistant_version_id: Mapped[int | None] = mapped_column(

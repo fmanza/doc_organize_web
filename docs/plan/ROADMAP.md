@@ -250,7 +250,7 @@ Especificación: [PROMPT_CHAT_DOCUMENTAL.md](PROMPT_CHAT_DOCUMENTAL.md) (v1.5, �
 | 12 | Consulta sin IA — **cerrada** (2026-12-05, 3.9.0) | 3.9.0 | — (consume 2.15.2; rodeos de G53–G57, G59, G62, G67 y G68) |
 | 13 | Consulta con IA — **cerrada** (2026-12-06, 3.10.0, `GO_CONDICIONAL`) | 3.10.0 | Tarea `answer` (G63), 3.0.0 (G70) |
 | 14 | Reutilización y entrega — **cerrada** (2026-12-06, 3.11.0, `GO_CONDICIONAL`) | 3.11.0 | — (consume 3.0.0) |
-| 15 | Ampliaciones justificadas — iteración 1 (reordenación) publicada desactivada (2026-12-07, 3.12.0) | 3.12.0 | Según el caso (G58, G60, G61, G66…) |
+| 15 | Ampliaciones justificadas — iteración 1 (reordenación, desactivada, 3.12.0); iteración 2 (respuesta mientras se escribe, 3.13.0) | 3.12.0, 3.13.0 | Según el caso (G58, G60, G61, G66…) |
 
 ### Fase 11 — Inspección y línea base
 
@@ -328,7 +328,12 @@ descartado o pendiente se registra. **Cierre**: mejora demostrada sin degradar p
 > **Iteración 1 (2026-12-07, 3.12.0)**: reordenación de los pasajes con embeddings (RRF) como ajuste de instancia
 > **desactivado**. Medida con `qwen3.5:9b` y `gpt-4.1`: sube las fuentes en el contexto de `dev` a 0,86, pero no
 > cumple la puerta (`held_out` pierde una fuente; con gpt-4.1 cita menos y retira más; con qwen la recuperación pasa de
-> 3 s). Cifras en [ADR-019 §11](../adr/ADR-019-chat-documental.md). Siguen pendientes las demás ampliaciones.
+> 3 s). Cifras en [ADR-019 §11](../adr/ADR-019-chat-documental.md).
+
+> **Iteración 2 (2026-12-07, 3.13.0)**: la respuesta a «Preguntar» se ve mientras se escribe, marcada «Sin verificar»
+> y solo para el autor (doc_organize 3.4.0: `stream_json` y `parse_partial_json`), **activada** por defecto. Primer
+> texto a 9,9 s de 16,6 s con `qwen3.5:9b` y a 1,7 s de 2,3 s con `gpt-4.1`
+> ([ADR-019 §12](../adr/ADR-019-chat-documental.md)). Siguen pendientes las demás ampliaciones.
 
 ## Mejoras opcionales (decidir al planificar)
 
