@@ -6,7 +6,7 @@
 inmutables, para que el dominio y el worker no dependan de los modelos Pydantic de doc_organize. doc_organize se
 importa **dentro** de cada función (G15): la API nunca carga este módulo en caliente.
 
-Firmas verificadas en el wheel 3.0.0 (y sin cambios en 3.3.0, salvo lo que se indica)::
+Firmas verificadas en el wheel 3.0.0 (y sin cambios en 3.4.0, salvo lo que se indica)::
 
     grounded_answer_schema() -> dict
     validate_citations(answer: GroundedAnswer, passages: Sequence[SourcePassage]) -> CitationReport

@@ -3,8 +3,9 @@
 Contrato: **no se parchea doc_organize desde la web**; cada hueco tiene un rodeo en
 `backend/app/integrations/doc_organize/` hasta que la librería lo resuelva (tareas `L-*` de `TAREAS_DOC_ORGANIZE.md`).
 
-**Estado (2026-12-07)**: la web 3.13.0 consume **doc_organize 3.3.0**, la última release publicada
-(3.1.0: G66, G71 y H1; 3.2.0: G47; 3.3.0: G58 y G60, todas compatibles hacia atrás con la 3.0.0). Queda abierto **G49**;
+**Estado (2026-12-07)**: la web 3.13.0 consume **doc_organize 3.4.0**, la última release publicada
+(3.1.0: G66, G71 y H1; 3.2.0: G47; 3.3.0: G58 y G60; 3.4.0: `stream_json` y `parse_partial_json`, para la respuesta
+del chat mientras se escribe; todas compatibles hacia atrás con la 3.0.0). Queda abierto **G49**;
 G61 no se hace tras medirlo, como G50. La 3.13.0 de la web retira los rodeos de G47 y G71. G63–G65 se resolvieron en 2.16.0, G53–G57, G59, G62 y
 G67–G69 en 2.17.0 (formato de conversión 2) y G70 en 3.0.0. La 3.0 de la web retira los últimos rodeos de huecos ya
 resueltos (G23 y G30). El historial de versiones fijadas desde la 0.9.3 está en la columna «Resuelto en» de la tabla
