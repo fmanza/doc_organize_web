@@ -5,6 +5,8 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.13.0] - 2026-12-07
+
 doc_organize 3.4.0 (antes 3.0.0): se retiran los rodeos de G47 y G71
 ([DOC_ORGANIZE_GAPS](docs/plan/DOC_ORGANIZE_GAPS.md)). Chat documental, fase 15 (iteración 2): la respuesta mientras se
 escribe ([ADR-019](docs/adr/ADR-019-chat-documental.md) §12), con doc_organize 3.4.0.
