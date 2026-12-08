@@ -87,6 +87,8 @@ class _Row:
     estimated: bool
     seconds: float
     warnings: list[str] = field(default_factory=list)
+    #: Con ``--stream`` (F1, M1): segundos hasta la primera afirmación visible en el borrador, o ``None`` si no hubo.
+    first_draft_seconds: float | None = None
 
 
 def connection_from_env(destination: str, *, rerank: bool = False) -> Any:
@@ -155,8 +157,26 @@ def _published_invalid(claims: Sequence[Any], sources: dict[str, Any]) -> int:
     return invalid
 
 
-def answer_one(question: str, *, settings: Any, connection: Any, destination: str) -> tuple[Any, Any]:
-    """Responde ``question`` con el camino del job; devuelve el resultado y el estado (uso, llamadas)."""
+class _FirstDraft:
+    """Borrador de ``--stream``: anota cuándo llega la primera afirmación visible y descarta el texto."""
+
+    def __init__(self) -> None:
+        self.start = time.perf_counter()
+        self.seconds: float | None = None
+
+    def __call__(self, claims: list[str]) -> None:
+        if self.seconds is None and any(claim.strip() for claim in claims):
+            self.seconds = time.perf_counter() - self.start
+
+
+def answer_one(
+    question: str, *, settings: Any, connection: Any, destination: str, draft: _FirstDraft | None = None
+) -> tuple[Any, Any]:
+    """Responde ``question`` con el camino del job; devuelve el resultado y el estado (uso, llamadas).
+
+    Con ``draft``, las llamadas van en streaming como con ``chat_ai_stream`` y ``draft.seconds`` dice cuándo se vio
+    la primera afirmación.
+    """
     from app.jobs.operations import chat
 
     state = chat._State(
@@ -166,6 +186,7 @@ def answer_one(question: str, *, settings: Any, connection: Any, destination: st
         deadline=time.monotonic() + settings.chat_ai_turn_timeout_seconds,
     )
     state.destination = destination
+    state.draft = draft
     loaded = SimpleNamespace(
         turn_id=0,
         operation="answer",
@@ -187,7 +208,14 @@ def answer_one(question: str, *, settings: Any, connection: Any, destination: st
 
 
 def measure(
-    conversion: Path, queries: QuerySet, *, connection: Any, destination: str, work: Path, rerank: bool = False
+    conversion: Path,
+    queries: QuerySet,
+    *,
+    connection: Any,
+    destination: str,
+    work: Path,
+    rerank: bool = False,
+    stream: bool = False,
 ) -> dict[str, Any]:
     """Construye el índice en ``work`` y responde cada consulta. Solo cifras."""
     from app.domain.chat.answer import final_status, has_coverage_warning
@@ -206,12 +234,26 @@ def measure(
         settings.chat_ai_turn_timeout_seconds += int(chat.RERANK_MAX_SECONDS)
     rows: list[_Row] = []
     for query in queries.queries:
+        draft = _FirstDraft() if stream else None
         start = time.perf_counter()
-        outcome, state = answer_one(query.question, settings=settings, connection=connection, destination=destination)
+        outcome, state = answer_one(
+            query.question, settings=settings, connection=connection, destination=destination, draft=draft
+        )
         seconds = time.perf_counter() - start
+        first = draft.seconds if draft is not None else None
         expected = nfc_paths(query.expected_sources)
         if isinstance(outcome, str):
-            rows.append(_row(query, state, seconds, status="error", error=outcome, expected=len(expected)))
+            rows.append(
+                _row(
+                    query,
+                    state,
+                    seconds,
+                    status="error",
+                    error=outcome,
+                    expected=len(expected),
+                    first_draft_seconds=first,
+                )
+            )
             continue
         status = final_status(
             outcome.status,
@@ -236,6 +278,7 @@ def measure(
                 expected_cited=len(expected & cited),
                 expected_supplied=len(expected & supplied),
                 warnings=sorted({w.split(":")[0] for w in outcome.warnings}),
+                first_draft_seconds=first,
             )
         )
     return {
@@ -268,6 +311,7 @@ def _row(query: Any, state: Any, seconds: float, **values: Any) -> _Row:
             "expected_cited": 0,
             "expected_supplied": 0,
             "error": None,
+            "first_draft_seconds": None,
             **values,
         },
     )
@@ -296,6 +340,7 @@ def summarize(rows: Sequence[_Row]) -> dict[str, Any]:
     altered = sum(r.removed + r.downgraded for r in rows) / proposed if proposed else 0.0
     invalid = sum(r.invalid_published for r in rows)
     seconds = [r.seconds for r in rows]
+    first_drafts = [r.first_draft_seconds for r in rows if r.first_draft_seconds is not None]
     return {
         "queries": len(rows),
         "answerable": len(answerable),
@@ -315,6 +360,12 @@ def summarize(rows: Sequence[_Row]) -> dict[str, Any]:
         "latency_seconds": {
             "p50": round(statistics.median(seconds), 2) if seconds else 0.0,
             "p95": round(_percentile(seconds, 0.95), 2),
+        },
+        # M1: tiempo hasta la primera afirmación visible (solo con --stream; las abstenciones no muestran ninguna).
+        "first_draft_seconds": {
+            "turns": len(first_drafts),
+            "p50": round(statistics.median(first_drafts), 2) if first_drafts else None,
+            "p95": round(_percentile(first_drafts, 0.95), 2) if first_drafts else None,
         },
         "usage": {
             "calls": sum(r.calls for r in rows),
@@ -354,6 +405,19 @@ def summary_markdown(report: dict[str, Any]) -> str:
             f"| {data['expected_supplied_recall']} | {data['expected_cited_recall']} | {data['removed_or_downgraded']} "
             f"| {data['latency_seconds']['p95']} | {data['retrieve_p95_seconds']} | {data['usage']['calls']} |"
         )
+    if report.get("stream"):
+        lines += [
+            "",
+            "Primera afirmación visible (streaming):",
+            "",
+            "| Conjunto | Turnos con borrador | p50 (s) | p95 (s) |",
+            "|---|---|---|---|",
+        ]
+        for name, data in report["result"].items():
+            if name == "index":
+                continue
+            first = data["first_draft_seconds"]
+            lines.append(f"| {name} | {first['turns']} | {first['p50']} | {first['p95']} |")
     lines += ["", f"Umbrales: `{json.dumps(THRESHOLDS)}`", ""]
     return "\n".join(lines)
 
@@ -366,6 +430,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--destination", choices=("local", "external"), default="external")
     parser.add_argument("--out", type=Path, default=BACKEND.parent / "build" / "logs" / "chat_answers.json")
     parser.add_argument("--rerank", action="store_true", help="Reordenar con embeddings (tarea embed, fase 15)")
+    parser.add_argument(
+        "--stream", action="store_true", help="Responder en streaming y medir la primera afirmación visible (F1, M1)"
+    )
     args = parser.parse_args(argv)
     connection = connection_from_env(args.destination, rerank=args.rerank)
     rerank_seconds = None
@@ -398,6 +465,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             destination=args.destination,
             work=work / "w",
             rerank=args.rerank,
+            stream=args.stream,
         )
     report = {
         "report_version": REPORT_VERSION,
@@ -407,6 +475,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "model": connection.model_for("answer"),
         "rerank": connection.model_for("embed") if args.rerank else None,
         "rerank_max_seconds": rerank_seconds,
+        "stream": args.stream,
         "thresholds": THRESHOLDS,
         "result": result,
     }

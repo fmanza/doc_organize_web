@@ -93,3 +93,26 @@ def test_synthetic_measurement_with_rerank_embeds_and_reports_coverage(litellm: 
     assert litellm.sent(path="/embeddings")
     assert overall["expected_supplied_recall"] is not None and overall["retrieve_p95_seconds"] >= 0
     assert "rerank_unavailable" not in overall["warnings"] and "rerank_failed" not in overall["warnings"]
+
+
+def test_synthetic_measurement_with_stream_reports_first_draft(litellm: FakeLiteLLM, tmp_path: Path) -> None:
+    """F1 (M1): con ``--stream`` las respuestas van en streaming y se mide la primera afirmación visible."""
+    out = tmp_path / "stream.json"
+    assert script.main(["--synthetic", "--stream", "--out", str(out)]) == 0
+    report = json.loads(out.read_text(encoding="utf-8"))
+    overall = report["result"]["all"]
+    assert report["stream"] is True
+    assert any(r.body.get("stream") for r in litellm.sent())
+    first = overall["first_draft_seconds"]
+    assert 0 < first["turns"] <= overall["queries"]
+    assert 0 <= first["p50"] <= first["p95"] <= overall["latency_seconds"]["p95"]
+    assert "Primera afirmación visible" in out.with_suffix(".md").read_text(encoding="utf-8")
+
+
+def test_without_stream_there_is_no_first_draft(litellm: FakeLiteLLM, tmp_path: Path) -> None:
+    out = tmp_path / "plain.json"
+    assert script.main(["--synthetic", "--out", str(out)]) == 0
+    report = json.loads(out.read_text(encoding="utf-8"))
+    assert report["stream"] is False
+    assert report["result"]["all"]["first_draft_seconds"] == {"turns": 0, "p50": None, "p95": None}
+    assert not any(r.body.get("stream") for r in litellm.sent())
