@@ -5,6 +5,8 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.14.2] - 2026-12-08
+
 ### Fixed
 
 - **Chat con Claude por GitHub Copilot**: doc_organize 3.4.2 (antes 3.4.1). Claude Sonnet 4.6 ignoraba el esquema y
