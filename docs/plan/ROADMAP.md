@@ -318,6 +318,8 @@ administración; despliegue reversible. En la conversación, las tarjetas de cad
 > **Cerrada el 2026-12-06 (3.11.0)** con veredicto `GO_CONDICIONAL`: asistentes y plantillas versionados, importación y
 > exportación, tarjetas contraíbles y migración reversible `3005`. Pendiente: confirmar en CI el E2E del tema, que
 > falla en local sin relación con la fase.
+>
+> **Condición cumplida el 2026-12-08**: el E2E del tema (`theme.spec.ts`) pasa en CI, en la ejecución de `develop`.
 
 ### Fase 15 — Ampliaciones justificadas
 
@@ -340,6 +342,12 @@ descartado o pendiente se registra. **Cierre**: mejora demostrada sin degradar p
 > ([ADR-019 §13](../adr/ADR-019-chat-documental.md)): la siguiente candidata son los agentes (búsqueda iterativa);
 > el análisis exhaustivo no se hace por ahora; compartir en el tenant espera decisión de negocio; la consulta visual es
 > viable con los modelos actuales, a falta de decidir el destino de las imágenes.
+
+> **Plan del resto (2026-12-08)**: compartir conversaciones en el tenant **se descarta por el momento** (decisión del
+> mantenedor). Orden aprobado: mantenimiento de dependencias (3.14.2), mediciones con un `held_out` ampliado a mano,
+> agentes, análisis exhaustivo como operación aparte, Agent Skills (subconjunto) y consulta visual describiendo las
+> figuras al convertir (imágenes solo a destinos locales). Como `gpt-4.1` está retirado en Copilot, las mediciones
+> pasan a usar también Claude Sonnet 5.5 y Claude Haiku 5.5.
 
 ## Mejoras opcionales (decidir al planificar)
 

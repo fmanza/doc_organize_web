@@ -32,6 +32,16 @@ def test_verify_accepts_right_and_rejects_wrong_password() -> None:
 
 
 @pytest.mark.parametrize(
+    "stored",
+    ["no-es-un-hash", "$argon2id$v=19$m=65536,t=3,p=4$abc$def", "$argon2id$v=19$m=x65536,t=3,p=4$abc$def"],
+)
+def test_malformed_stored_hash_counts_as_wrong_password(stored: str, caplog: pytest.LogCaptureFixture) -> None:
+    # pwdlib >= 0.4.1 lanza HashVerificationError (y UnknownHashError) en vez de devolver False.
+    assert verify_password("correcto-caballo-bateria", stored) == (False, None)
+    assert stored not in caplog.text
+
+
+@pytest.mark.parametrize(
     ("password", "fragment"),
     [
         ("corta", "al menos 12"),

@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import logging
 import re
 import secrets
 from functools import lru_cache
 from importlib.resources import files
 
 from pwdlib import PasswordHash
+from pwdlib.exceptions import HashVerificationError, UnknownHashError
 from pwdlib.hashers.argon2 import Argon2Hasher
 
 from app.domain.identity.errors import PasswordPolicyError
+
+logger = logging.getLogger(__name__)
 
 MAX_PASSWORD_LENGTH = 128  # acota el coste de Argon2 ante entradas enormes
 
@@ -53,9 +57,16 @@ def verify_password(password: str, password_hash: str) -> tuple[bool, str | None
 
     Returns:
         ``(válida, hash_nuevo)``; ``hash_nuevo`` no es ``None`` si los parámetros de Argon2 han cambiado y conviene
-        guardar el hash recalculado.
+        guardar el hash recalculado. Un hash guardado mal formado o de un algoritmo desconocido cuenta como contraseña
+        incorrecta (pwdlib >= 0.4.1 lanza ``HashVerificationError``): se registra sin el hash y se verifica contra el
+        ficticio para que tarde lo mismo.
     """
-    return _HASHER.verify_and_update(password, password_hash)
+    try:
+        return _HASHER.verify_and_update(password, password_hash)
+    except (HashVerificationError, UnknownHashError) as exc:
+        logger.warning("Hash de contraseña guardado no válido", extra={"error": type(exc).__name__})
+        burn_verification(password)
+        return False, None
 
 
 def burn_verification(password: str) -> None:

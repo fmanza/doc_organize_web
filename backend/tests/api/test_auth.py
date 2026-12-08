@@ -75,6 +75,20 @@ def test_inactive_user_cannot_login(client: TestClient, user: User, db: Session)
     assert _login(client, "ana", USER_PASSWORD) == 401
 
 
+def test_malformed_stored_hash_is_401_not_500(
+    client: TestClient, user: User, db: Session, caplog: pytest.LogCaptureFixture
+) -> None:
+    user.password_hash = "$argon2id$v=19$m=65536,t=3,p=4$roto$roto"
+    db.commit()
+
+    with caplog.at_level(logging.WARNING):
+        assert _login(client, "ana", USER_PASSWORD) == 401
+
+    assert "$roto$" not in caplog.text
+    db.refresh(user)
+    assert user.failed_attempts == 1
+
+
 def test_login_without_csrf_is_forbidden(client: TestClient, user: User) -> None:
     client.get("/api/v1/auth/csrf")
 
