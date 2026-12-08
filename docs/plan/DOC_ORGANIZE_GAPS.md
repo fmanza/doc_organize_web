@@ -3,9 +3,10 @@
 Contrato: **no se parchea doc_organize desde la web**; cada hueco tiene un rodeo en
 `backend/app/integrations/doc_organize/` hasta que la librería lo resuelva (tareas `L-*` de `TAREAS_DOC_ORGANIZE.md`).
 
-**Estado (2026-12-08)**: la web 3.13.0 consume **doc_organize 3.4.0**, la última release publicada
+**Estado (2026-12-08)**: la web 3.14.2 consume **doc_organize 3.4.2**, la última release publicada
 (3.1.0: G66, G71 y H1; 3.2.0: G47; 3.3.0: G58 y G60; 3.4.0: `stream_json` y `parse_partial_json`, para la respuesta
-del chat mientras se escribe; todas compatibles hacia atrás con la 3.0.0). G49 y
+del chat mientras se escribe; 3.4.1: frescura del contexto con versiones antiguas; 3.4.2: G74 y G75, Claude por GitHub
+Copilot; todas compatibles hacia atrás con la 3.0.0). G49 y
 G61 no se hacen tras medirlos, como G50. La 3.13.0 de la web retira los rodeos de G47 y G71. G63–G65 se resolvieron en 2.16.0, G53–G57, G59, G62 y
 G67–G69 en 2.17.0 (formato de conversión 2) y G70 en 3.0.0. La 3.0 de la web retira los últimos rodeos de huecos ya
 resueltos (G23 y G30). El historial de versiones fijadas desde la 0.9.3 está en la columna «Resuelto en» de la tabla
@@ -25,6 +26,8 @@ Todos resueltos en doc_organize 3.1.0–3.3.0, salvo G61, que no se hace (tabla 
 
 | # | Resuelto en | Cómo | Rodeo retirado |
 |---|---|---|---|
+| G74 | doc_organize 3.4.2 (2026-12-08) | Claude Sonnet 4.6 por GitHub Copilot ignora `json_schema` y escribe su propio JSON en un bloque de código, así que `parse` fallaba sin repetir. `complete_json` repite una vez con el esquema en el mensaje del sistema si un bloque de código no pasa `parse`, y `stream_json` corta una valla inicial antes de entregar nada; los dos lo recuerdan para el modelo | Sin rodeo: se encontró al añadir el modelo al proxy (F0) |
+| G75 | doc_organize 3.4.2 (2026-12-08) | GitHub Copilot devuelve con Claude el texto en una `choice` y los `tool_calls` en otra; `complete_with_tools` solo leía la primera. Ahora une las `choices` (primer texto y todos los `tool_calls`) | Sin rodeo: los agentes (F2) aún no existen |
 | G58 | doc_organize 3.3.0 (2026-12-07) | `ScanOptions.page_markers: bool = False` y `page_markers=` (solo por nombre) en `DocumentConverter.convert_document` y `OCRScheduler.process_with_ocr`: una línea `<!-- page: N -->` delante del primer bloque de cada página (PDF, imágenes, PowerPoint por diapositiva, Excel por hoja; Word, HTML y Markdown no llevan). Los números siempre crecen; una página vacía no lleva marcador y un bloque que cruza de página no se parte. Docling escapa `<!--` en el texto, así que un documento no puede colar un marcador. Serializador propio, no `page_break_placeholder` (pierde el número y coloca mal los saltos en PowerPoint). Sin la opción, el Markdown no cambia. Clave `conversion.options.page_markers`; `format_version` sigue en 2 | Ninguno (no lo había); el visor podrá navegar por página en la fase 15 |
 | G60 | doc_organize 3.3.0 (2026-12-07) | `ScanOptions.images_scale: float = 1.0` (0 < x ≤ `MAX_IMAGES_SCALE` = 4) e `images_scale=` en las mismas funciones; solo se aplica con `extract_images=True` (fuera de ahí encarecería todos los PDF sin efecto). Clave `conversion.options.images_scale` (`null` si no se extrajeron imágenes o el formato no es PDF ni imagen). Medido con 2.0 frente a 1.0: × 1,03 en tiempo por página, × 2,87 en `img/`, × 1,02 en memoria. Por defecto sigue en 1.0 | Ninguno (no lo había) |
 | G49 | No se hace (2026-12-08) | Pedía una opción para puntuar los ejes que organizan (dominio y tipo) como los que etiquetan (`AxisRuleScorer`: palabras completas en el título y el comienzo, confianza por términos distintos) en vez de `score_catalog` (subcadenas en todo el texto, aciertos ÷ términos). Medido en doc_organize 2.10.0 (ablaciones `terms` y `terms_title` del benchmark, contra la referencia etiquetada a mano): el tipo mejora (exactitud 0,20 → 0,54) pero no supera a la clase mayoritaria (0,55) y el dominio no mejora con significación. No pasa la puerta de la 2.7.0 y la librería lo descarta en su registro de decisiones (plantillas corregidas, 2026-12-03). Si se retoma, con una referencia mayor y un PLAN propio | Ninguno: la guía [Taxonomías](../guides/taxonomias.md#cómo-puntúan-las-reglas) sigue explicando los dos criterios y cómo escribir palabras clave para cada uno |

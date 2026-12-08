@@ -5,12 +5,12 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
-## [3.14.1] - 2026-12-08
-
 ### Fixed
 
-- **Contexto**: doc_organize 3.4.1 (antes 3.4.0). Un proyecto que deja fuera las versiones antiguas ya no sale como
-  «desactualizado» con esas versiones como documentos nuevos sin incluir después de reconstruir.
+- **Chat con Claude por GitHub Copilot**: doc_organize 3.4.2 (antes 3.4.1). Claude Sonnet 4.6 ignoraba el esquema y
+  escribía su propio JSON en un bloque de código, así que «Preguntar», resumir y comparar fallaban; ahora se repite con
+  el esquema en el mensaje del sistema (G74). Las herramientas que pide Claude por Copilot llegan en otra `choice` y
+  ahora se ven (G75, para los agentes).
 - **Inicio de sesión**: un hash de contraseña guardado mal formado cuenta como contraseña incorrecta (401) en vez de
   dar un error 500. pwdlib 0.4.1 y posteriores lanzan `HashVerificationError` en lugar de devolver `False`; se
   registra sin el hash.
@@ -25,6 +25,13 @@ ROADMAP (`0.<fase+1>.0`).
 
 - **Documentación**: zensical 0.1.5 (antes 0.1.1). La 0.1.2 actualiza rustix y soupsieve por avisos de seguridad; el
   sitio del contexto de los proyectos se genera con ella.
+
+## [3.14.1] - 2026-12-08
+
+### Fixed
+
+- **Contexto**: doc_organize 3.4.1 (antes 3.4.0). Un proyecto que deja fuera las versiones antiguas ya no sale como
+  «desactualizado» con esas versiones como documentos nuevos sin incluir después de reconstruir.
 
 ## [3.14.0] - 2026-12-08
 
