@@ -5,6 +5,11 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Contexto**: doc_organize 3.4.1 (antes 3.4.0). Un proyecto que deja fuera las versiones antiguas ya no sale como
+  «desactualizado» con esas versiones como documentos nuevos sin incluir después de reconstruir.
+
 ## [3.14.0] - 2026-12-08
 
 Chat documental, fase 15 (iteración 3): el resumen y la comparación también se ven mientras se escriben
