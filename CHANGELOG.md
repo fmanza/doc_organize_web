@@ -5,6 +5,8 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.14.1] - 2026-12-08
+
 ### Fixed
 
 - **Contexto**: doc_organize 3.4.1 (antes 3.4.0). Un proyecto que deja fuera las versiones antiguas ya no sale como
