@@ -5,6 +5,14 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.14.3] - 2026-12-08
+
+### Fixed
+
+- **Contexto**: doc_organize 3.4.3 (antes 3.4.2). Un documento que alguien excluyó del contexto ya no hace que salga
+  como «desactualizado», con ese documento como nuevo sin incluir. La 3.14.1 solo lo resolvía para las versiones
+  antiguas. El aviso guardado se recalcula en el siguiente escaneo o construcción del contexto.
+
 ## [3.14.2] - 2026-12-08
 
 ### Fixed
