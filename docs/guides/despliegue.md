@@ -312,6 +312,10 @@ anterior a la 2.7 no arranca: el contenedor se para con el mensaje «La base de 
 versión de la web anterior a la 2.7». En ese caso instala antes la 2.8.x, arráncala una vez para que migre y vuelve a
 instalar la versión nueva.
 
+### Actualizar a la 3.14
+
+Sin migraciones ni ajustes nuevos: basta con cambiar la imagen. Para volver atrás, la imagen 3.13.x.
+
 ### Actualizar a la 3.13
 
 La migración `3006` añade la columna `chat_turns.draft` (el borrador sin verificar de una respuesta en curso; vacía

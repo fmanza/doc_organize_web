@@ -5,6 +5,8 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.14.0] - 2026-12-08
+
 Chat documental, fase 15 (iteración 3): el resumen y la comparación también se ven mientras se escriben
 ([ADR-019](docs/adr/ADR-019-chat-documental.md) §13). G49 se cierra sin hacerse
 ([DOC_ORGANIZE_GAPS](docs/plan/DOC_ORGANIZE_GAPS.md)).
