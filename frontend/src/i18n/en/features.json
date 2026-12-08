@@ -397,7 +397,7 @@
       },
       "chat_ai_stream": {
         "label": "Show the answer while it is written",
-        "hint": "For AI questions, the text appears as the model writes it, marked \"Unverified\", and is replaced by the answer with its citations checked when it finishes. It does not change the answer or its cost."
+        "hint": "For AI questions, summaries and comparisons, the text appears as the model writes it, marked \"Unverified\", and is replaced by the answer with its citations checked when it finishes. It does not change the answer or its cost."
       },
       "chat_retention_days": {
         "label": "Conversation retention (days)",
