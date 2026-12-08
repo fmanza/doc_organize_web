@@ -250,7 +250,7 @@ Especificación: [PROMPT_CHAT_DOCUMENTAL.md](PROMPT_CHAT_DOCUMENTAL.md) (v1.5, �
 | 12 | Consulta sin IA — **cerrada** (2026-12-05, 3.9.0) | 3.9.0 | — (consume 2.15.2; rodeos de G53–G57, G59, G62, G67 y G68) |
 | 13 | Consulta con IA — **cerrada** (2026-12-06, 3.10.0, `GO_CONDICIONAL`) | 3.10.0 | Tarea `answer` (G63), 3.0.0 (G70) |
 | 14 | Reutilización y entrega — **cerrada** (2026-12-06, 3.11.0, `GO_CONDICIONAL`) | 3.11.0 | — (consume 3.0.0) |
-| 15 | Ampliaciones justificadas — iteración 1 (reordenación, desactivada, 3.12.0); iteración 2 (respuesta mientras se escribe, 3.13.0); iteración 3 (resumir y comparar mientras se escriben, triaje, 3.14.0) | 3.12.0, 3.13.0, 3.14.0 | Según el caso (G58, G60, G61, G66…) |
+| 15 | Ampliaciones justificadas — iteración 1 (reordenación, desactivada, 3.12.0); iteración 2 (respuesta mientras se escribe, 3.13.0); iteración 3 (resumir y comparar mientras se escriben, triaje, 3.14.0) | 3.12.0, 3.13.0, 3.14.0 | Según el caso (G58, G60, G61, G66…); consume 3.4.1 desde 3.14.1 |
 
 ### Fase 11 — Inspección y línea base
 
