@@ -5,8 +5,12 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.14.4] - 2026-12-09
+
 ### Changed
 
+- **doc_organize 3.5.0** (antes 3.4.3): el chat con Claude por GitHub Copilot ya no falla cuando el modelo escribe una
+  frase antes o después del JSON (G76). La 3.5.0 exige Python 3.14, el mismo que ya usa la web.
 - **Python 3.14** (antes 3.12) en el backend, la imagen Docker (`python:3.14.11-slim-bookworm`) y el CI. Mismas
   versiones de dependencias en `uv.lock`, ahora con ruedas cp314. Formato de ruff con `py314` (PEP 758: `except A, B:`).
 

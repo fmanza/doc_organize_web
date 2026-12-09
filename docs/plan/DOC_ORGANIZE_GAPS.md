@@ -3,10 +3,11 @@
 Contrato: **no se parchea doc_organize desde la web**; cada hueco tiene un rodeo en
 `backend/app/integrations/doc_organize/` hasta que la librería lo resuelva (tareas `L-*` de `TAREAS_DOC_ORGANIZE.md`).
 
-**Estado (2026-12-08)**: la web 3.14.2 consume **doc_organize 3.4.2**, la última release publicada
+**Estado (2026-12-09)**: la web consume **doc_organize 3.5.0**, la última release publicada
 (3.1.0: G66, G71 y H1; 3.2.0: G47; 3.3.0: G58 y G60; 3.4.0: `stream_json` y `parse_partial_json`, para la respuesta
 del chat mientras se escribe; 3.4.1: frescura del contexto con versiones antiguas; 3.4.2: G74 y G75, Claude por GitHub
-Copilot; todas compatibles hacia atrás con la 3.0.0). G49 y
+Copilot; 3.4.3: frescura del contexto con documentos excluidos; 3.5.0: G76 y Python 3.14 como mínimo; todas compatibles
+hacia atrás con la 3.0.0 en la API). G49 y
 G61 no se hacen tras medirlos, como G50. La 3.13.0 de la web retira los rodeos de G47 y G71. G63–G65 se resolvieron en 2.16.0, G53–G57, G59, G62 y
 G67–G69 en 2.17.0 (formato de conversión 2) y G70 en 3.0.0. La 3.0 de la web retira los últimos rodeos de huecos ya
 resueltos (G23 y G30). El historial de versiones fijadas desde la 0.9.3 está en la columna «Resuelto en» de la tabla
@@ -26,6 +27,7 @@ Todos resueltos en doc_organize 3.1.0–3.3.0, salvo G61, que no se hace (tabla 
 
 | # | Resuelto en | Cómo | Rodeo retirado |
 |---|---|---|---|
+| G76 | doc_organize 3.5.0 (2026-12-09) | Con el esquema ya en el mensaje del sistema, Claude por GitHub Copilot escribe una frase antes o después del bloque de código con el JSON y `complete_json` fallaba con `AiStructuredOutputUnsupportedError`. Ahora `complete_json` y `stream_json` aceptan el primer bloque de código con JSON aunque haya texto alrededor; en `stream_json` esa respuesta llega entera, sin `LlmTextDelta` | Sin rodeo |
 | G74 | doc_organize 3.4.2 (2026-12-08) | Claude Sonnet 4.6 por GitHub Copilot ignora `json_schema` y escribe su propio JSON en un bloque de código, así que `parse` fallaba sin repetir. `complete_json` repite una vez con el esquema en el mensaje del sistema si un bloque de código no pasa `parse`, y `stream_json` corta una valla inicial antes de entregar nada; los dos lo recuerdan para el modelo | Sin rodeo: se encontró al añadir el modelo al proxy (F0) |
 | G75 | doc_organize 3.4.2 (2026-12-08) | GitHub Copilot devuelve con Claude el texto en una `choice` y los `tool_calls` en otra; `complete_with_tools` solo leía la primera. Ahora une las `choices` (primer texto y todos los `tool_calls`) | Sin rodeo: los agentes (F2) aún no existen |
 | G58 | doc_organize 3.3.0 (2026-12-07) | `ScanOptions.page_markers: bool = False` y `page_markers=` (solo por nombre) en `DocumentConverter.convert_document` y `OCRScheduler.process_with_ocr`: una línea `<!-- page: N -->` delante del primer bloque de cada página (PDF, imágenes, PowerPoint por diapositiva, Excel por hoja; Word, HTML y Markdown no llevan). Los números siempre crecen; una página vacía no lleva marcador y un bloque que cruza de página no se parte. Docling escapa `<!--` en el texto, así que un documento no puede colar un marcador. Serializador propio, no `page_break_placeholder` (pierde el número y coloca mal los saltos en PowerPoint). Sin la opción, el Markdown no cambia. Clave `conversion.options.page_markers`; `format_version` sigue en 2 | Ninguno (no lo había); el visor podrá navegar por página en la fase 15 |
