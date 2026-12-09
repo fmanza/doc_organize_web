@@ -78,7 +78,7 @@ def _pairs(conversion: Path) -> Iterator[tuple[Path, Path | None]]:
 def _load(path: Path) -> dict[str, Any] | None:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return None
     return data if isinstance(data, dict) else None
 

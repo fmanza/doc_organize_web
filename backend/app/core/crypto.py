@@ -32,7 +32,7 @@ def cipher(settings: Settings) -> MultiFernet:
         raise EncryptionNotConfiguredError()
     try:
         return MultiFernet([Fernet(key.encode("ascii")) for key in raw])
-    except (ValueError, UnicodeEncodeError):
+    except ValueError, UnicodeEncodeError:
         raise EncryptionNotConfiguredError() from None
 
 
@@ -59,7 +59,7 @@ def decrypt(settings: Settings, token: str) -> str:
     """
     try:
         return cipher(settings).decrypt(token.encode("ascii")).decode("utf-8")
-    except (InvalidToken, UnicodeError):
+    except InvalidToken, UnicodeError:
         raise UndecryptableError() from None
 
 
@@ -71,5 +71,5 @@ def rotate(settings: Settings, token: str) -> str:
     """
     try:
         return cipher(settings).rotate(token.encode("ascii")).decode("ascii")
-    except (InvalidToken, UnicodeError):
+    except InvalidToken, UnicodeError:
         raise UndecryptableError() from None

@@ -642,7 +642,7 @@ def parse_import(raw: bytes) -> AssistantSpec:
         raise AssistantImportError(f"El fichero pasa de {IMPORT_MAX_BYTES // 1024} KiB.")
     try:
         data = json.loads(raw)
-    except (ValueError, UnicodeDecodeError):
+    except ValueError, UnicodeDecodeError:
         raise AssistantImportError("El fichero no es un JSON válido.") from None
     if not isinstance(data, dict):
         raise AssistantImportError("El fichero no es un asistente exportado.")

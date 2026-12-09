@@ -17,14 +17,14 @@ problema se resolvió en util_bbdd con util_bbdd_web (D1).
 2. **Monorepo** backend + frontend + contrato:
 
     ```text
-    backend/   FastAPI + Pydantic 2, Python 3.12, SQLAlchemy 2 + Alembic sobre SQLite, uv
+    backend/   FastAPI + Pydantic 2, Python 3.14, SQLAlchemy 2 + Alembic sobre SQLite, uv
     frontend/  React 19 + TypeScript 5.9 estricto + Vite, Mantine, React Router, TanStack Query, i18next, npm
     openapi/   openapi.json exportado del backend → frontend/src/api/schema.d.ts (openapi-typescript + openapi-fetch)
     ```
 
 3. **Un origen**: la API sirve la SPA en `/` y la API en `/api`, sin CORS, detrás de un proxy TLS.
 4. **SQLite** (`config.db`, WAL) con tipos portables y Alembic: cambiar de motor es cambiar la URL y el driver (D8).
-5. **Versiones como util_bbdd_web 1.10.1** para no divergir: Python 3.12.14, Node 24.21.0, uv 0.13.1, React 19.3,
+5. **Versiones como util_bbdd_web 1.10.1** para no divergir: Python 3.12.14 (3.14.11 desde el 2026-12-09), Node 24.21.0, uv 0.13.1, React 19.3,
    Mantine 9.6, TypeScript 5.9 (openapi-typescript 7 exige `^5` y typescript-eslint 8 `<6.1`).
 6. **Cadena de suministro**: lockfiles con hash, versiones exactas e imágenes base con versión exacta; cada subida
    entra por PR con el CI en verde. **Sin plazo mínimo desde la publicación**: la regla de versiones con ≥ 2 semanas

@@ -61,6 +61,6 @@ def ping(engine: Engine) -> bool:
     try:
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
-    except (SQLAlchemyError, OSError):
+    except SQLAlchemyError, OSError:
         return False
     return True

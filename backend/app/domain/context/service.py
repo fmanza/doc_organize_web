@@ -109,7 +109,7 @@ def leftover_folder(db: Session, settings: Settings, project: Project) -> str | 
             lambda: library.existing_folder_name(output, name=project.name, created_at=project.created_at),
             settings.location_probe_timeout_seconds,
         )
-    except (ContextNotFoundError, LocationUnavailableError):
+    except ContextNotFoundError, LocationUnavailableError:
         return None
 
 

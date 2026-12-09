@@ -2,7 +2,7 @@
 
 ## Requisitos
 
-- [uv](https://docs.astral.sh/uv/) 0.13.1 o superior (descarga Python 3.12 si hace falta).
+- [uv](https://docs.astral.sh/uv/) 0.13.1 o superior (descarga Python 3.14 si hace falta).
 - Node.js 24 o superior (la imagen y el CI usan 24.21.0) con npm 11.
 - Docker (Docker Desktop en Windows) para la imagen y los E2E.
 

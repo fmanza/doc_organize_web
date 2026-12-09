@@ -130,7 +130,7 @@ def _stored(settings: Settings, row: AiSetting | None) -> tuple[str | None, bool
         return row.value or None, False
     try:
         return crypto.decrypt(settings, row.ciphertext) or None, False
-    except (crypto.EncryptionNotConfiguredError, crypto.UndecryptableError):
+    except crypto.EncryptionNotConfiguredError, crypto.UndecryptableError:
         logger.warning("Credencial de IA guardada que no se puede descifrar", extra={"family": row.family})
         return None, True
 

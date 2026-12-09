@@ -352,7 +352,7 @@ def _load(ctx: JobContext, params: ChatAnswerParams, project: Project) -> _Loade
             raise _TurnFailed("forbidden")
         try:
             access = projects.get_access(db, project.id, owner)
-        except (ProjectNotFoundError, ProjectForbiddenError):
+        except ProjectNotFoundError, ProjectForbiddenError:
             raise _TurnFailed("forbidden") from None
         if not ctx.settings.chat_enabled:
             raise _TurnFailed("chat_disabled")
@@ -407,7 +407,7 @@ def _rechecker(ctx: JobContext, project_id: int, conversation_id: int, destinati
                 raise _TurnFailed("forbidden")
             try:
                 access = projects.get_access(db, project_id, owner)
-            except (ProjectNotFoundError, ProjectForbiddenError):
+            except ProjectNotFoundError, ProjectForbiddenError:
                 raise _TurnFailed("forbidden") from None
             settings = effective_settings(db, ctx.settings)
             if not settings.chat_enabled:

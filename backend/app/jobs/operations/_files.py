@@ -58,7 +58,7 @@ def resolve_in(location: Location, relative: str, ctx: JobContext) -> ResolvedPa
         )
     except LocationUnavailableError:
         raise JobFailed("location_unavailable", f"La ubicación «{location.name}» no está disponible.") from None
-    except (FolderNotFoundError, InvalidRelativePathError):
+    except FolderNotFoundError, InvalidRelativePathError:
         raise JobFailed("folder_missing", f"La carpeta «{relative}» ya no existe en «{location.name}».") from None
 
 

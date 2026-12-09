@@ -97,7 +97,7 @@ def list_folders(db: Session, project: Project, settings: Settings) -> list[Fold
                 resolved = resolve_within(root, subpath, timeout=settings.location_probe_timeout_seconds)
                 available = resolved.absolute.is_dir()
                 absolute = resolved.absolute if available else None
-            except (FolderNotFoundError, InvalidRelativePathError, LocationUnavailableError, OSError):
+            except FolderNotFoundError, InvalidRelativePathError, LocationUnavailableError, OSError:
                 available = False
         row = rows[subpath]
         result.append(FolderStatus(row, available, _exclusions(row, absolute, settings)))

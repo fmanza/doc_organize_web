@@ -99,7 +99,7 @@ def run_site(ctx: JobContext, params: ExportSiteParams, project: Project | None)
             "site_offline_invalid",
             f"El sitio no se puede entregar sin conexión ({len(exc.problems)} problemas; están en el log).",
         ) from None
-    except (library.DocOrganizeOperationError, OSError):
+    except library.DocOrganizeOperationError, OSError:
         target.unlink(missing_ok=True)
         raise JobFailed("export_failed", "No se pudo construir o empaquetar el sitio sin conexión.") from None
     ctx.add_artifact(f"{EXPORT_DIR}/{name}", name=name)
@@ -147,7 +147,7 @@ def run_ai_bundle(ctx: JobContext, params: ExportAiBundleParams, project: Projec
         raise JobCancelled() from None
     except library.ContextMissingError:
         raise JobFailed("context_not_found", NO_CONTEXT) from None
-    except (library.DocOrganizeOperationError, OSError):
+    except library.DocOrganizeOperationError, OSError:
         target.unlink(missing_ok=True)
         raise JobFailed("export_failed", "No se pudo escribir el paquete para IA.") from None
     ctx.add_artifact(f"{EXPORT_DIR}/{name}", name=name)
