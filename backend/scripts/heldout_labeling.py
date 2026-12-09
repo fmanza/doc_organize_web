@@ -76,7 +76,7 @@ TAG: Final = "held_out_m3"
 
 PER_SOURCE: Final = 5  # documentos por fuente y pregunta
 WIDE_BM25: Final = 40  # pasajes de BM25 que se reordenan con embeddings
-SNIPPET_CHARS: Final = 300
+SNIPPET_CHARS: Final = 450
 COPY_SHARE: Final = 0.8  # parte de pasajes iguales para considerar copia
 MEMORY_CUTOFF: Final = 0.45  # parecido mínimo del nombre anotado de memoria
 STOPWORDS: Final = frozenset(
@@ -156,11 +156,58 @@ def _add(found: dict[str, Candidate], output: str, source: str, *, section: str 
         candidate.section, candidate.snippet = _CONTROL.sub("", section), " ".join(clean.split())[:SNIPPET_CHARS]
 
 
-def by_bm25(state: Path, question: str, found: dict[str, Candidate]) -> None:
-    from app.domain.passages.query import search_passages
+_SENTENCE: Final = re.compile(r"(?<=[.;:!?])\s+|\n+|\s+(?=[-*•]\s)|\s+(?=\*\*)")
 
+
+def best_sentences(text: str, question: str, limit: int = SNIPPET_CHARS) -> str:
+    """Las frases del pasaje que más palabras comparten con la pregunta, en su orden, hasta ``limit`` caracteres.
+
+    Sin ninguna en común, el principio del pasaje. Las frases que no van seguidas se separan con «…».
+
+    >>> text = "OBJETO Gestionar la demanda. Plazos de entrega. El responsable de calidad es la Dirección."
+    >>> best_sentences(text, "¿Quién es el responsable de calidad?")
+    '… El responsable de calidad es la Dirección.'
+    >>> best_sentences("Sin relación.", "¿Quién responde?")
+    'Sin relación.'
+    """
+    clean = _CONTROL.sub("", text)
+    sentences = [" ".join(part.split()) for part in _SENTENCE.split(clean)]
+    sentences = [sentence for sentence in sentences if sentence]
+    asked = words(question)
+    scores = [len(asked & words(sentence)) for sentence in sentences]
+    if not sentences or not any(scores):
+        return " ".join(clean.split())[:limit]
+    chosen: set[int] = set()
+    used = 0
+    for index in sorted(range(len(sentences)), key=lambda i: (-scores[i], i)):
+        if not scores[index] or (chosen and used + len(sentences[index]) > limit):
+            break
+        chosen.add(index)
+        used += len(sentences[index]) + 1
+    parts: list[str] = []
+    previous = -1
+    for index in sorted(chosen):
+        if index != previous + 1:
+            parts.append("…")
+        parts.append(sentences[index])
+        previous = index
+    if previous != len(sentences) - 1:
+        parts.append("…")
+    return " ".join(parts)[:limit]
+
+
+def by_bm25(state: Path, question: str, found: dict[str, Candidate]) -> None:
+    """Los mejores documentos por BM25; el fragmento, las frases del mejor pasaje entero más cercanas a la pregunta."""
+    from app.domain.passages.query import retrieve_passages, search_passages
+
+    texts: dict[tuple[str, str], str] = {}
+    for passage in retrieve_passages(state, question, visible=None, limit=WIDE_BM25).passages:
+        texts.setdefault((passage.output, passage.section), passage.text)
+        texts.setdefault((passage.output, ""), passage.text)
     for hit in search_passages(state, question, limit=PER_SOURCE, offset=0).hits:
-        _add(found, hit.output, "bm25", section=hit.section, snippet=hit.snippet)
+        text = texts.get((hit.output, hit.section)) or texts.get((hit.output, ""))
+        snippet = best_sentences(text, question) if text else hit.snippet
+        _add(found, hit.output, "bm25", section=hit.section, snippet=snippet)
 
 
 def by_embeddings(state: Path, question: str, found: dict[str, Candidate], *, connection: Any, cache: Path) -> None:
@@ -179,9 +226,23 @@ def by_embeddings(state: Path, question: str, found: dict[str, Candidate], *, co
         if passage.output in seen:
             continue
         seen.add(passage.output)
-        _add(found, passage.output, "embeddings", section=passage.section, snippet=passage.text)
+        _add(
+            found,
+            passage.output,
+            "embeddings",
+            section=passage.section,
+            snippet=best_sentences(passage.text, question),
+        )
         if len(seen) == PER_SOURCE:
             break
+
+
+def fill_snippets(conversion: Path, question: str, found: dict[str, Candidate]) -> None:
+    """A los candidatos sin pasaje (por nombre o de memoria), las frases del documento más cercanas a la pregunta."""
+    for candidate in found.values():
+        path = conversion / candidate.output
+        if not candidate.snippet and path.is_file():
+            candidate.snippet = best_sentences(path.read_text(encoding="utf-8", errors="replace"), question)
 
 
 def by_name(outputs: Sequence[str], question: str, found: dict[str, Candidate]) -> None:
@@ -326,6 +387,7 @@ def candidates(args: argparse.Namespace) -> int:
                 by_embeddings(state, question.text, found, connection=connection, cache=Path(tmp) / "embeddings")
             by_name(outputs, question.text, found)
             missed_memory += by_memory(outputs, question.remembered, found)
+            fill_snippets(args.conversion, question.text, found)
             for candidate in found.values():
                 mark, notes = marks.get((question.id, candidate.output), ("", ""))
                 rows.append(

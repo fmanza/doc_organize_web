@@ -154,3 +154,16 @@ def test_version_key_and_words() -> None:
     assert script.version_key("ISO/Manual_v1.md") == script.version_key("ISO/Manual_V3.0.md")
     assert script.version_key("ISO/Manual_v1.md") != script.version_key("ENS/Manual_v1.md")
     assert script.words("¿Qué dice la política?") == {"dice", "politica"}
+
+
+def test_fill_snippets_uses_the_document_closest_sentences(tmp_path: Path) -> None:
+    from heldout_labeling import Candidate, fill_snippets
+
+    (tmp_path / "ENS").mkdir()
+    (tmp_path / "ENS" / "doc.md").write_text(
+        "# Manual\n\nIntroducción general.\n\nEl responsable de seguridad es la Dirección.\n", encoding="utf-8"
+    )
+    found = {"ENS/doc.md": Candidate("ENS/doc.md", found_by=["nombre"]), "x.md": Candidate("x.md", snippet="ya")}
+    fill_snippets(tmp_path, "¿Quién es el responsable de seguridad?", found)
+    assert "El responsable de seguridad es la Dirección." in found["ENS/doc.md"].snippet
+    assert found["x.md"].snippet == "ya"
