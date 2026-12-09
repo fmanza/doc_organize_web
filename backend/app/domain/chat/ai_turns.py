@@ -275,7 +275,7 @@ def create(
         # Con la escritura ya hecha nadie más confirma hasta el commit: se repiten los límites con lo que hay ahora.
         try:
             _check_limits(db, settings, conversation, actor, own=1)
-        except (ChatTurnActiveError, ChatAiBusyError):
+        except ChatTurnActiveError, ChatAiBusyError:
             db.rollback()
             raise
         break

@@ -3,7 +3,7 @@ name = "doc_organize_web"
 version = "3.14.3"
 description = "Aplicación web multiusuario sobre doc_organize: ubicaciones, proyectos y ejecuciones agrupadas."
 readme = "../README.md"
-requires-python = ">=3.12,<3.13"
+requires-python = ">=3.14,<3.15"
 license = "MIT"
 authors = [{ name = "Paco Manzano", email = "fmanzano.trabajo@gmail.com" }]
 
@@ -82,7 +82,7 @@ torchvision = [{ index = "pytorch-cpu", group = "cpu" }, { index = "pytorch-cu13
 
 [tool.ruff]
 line-length = 120
-target-version = "py312"
+target-version = "py314"
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "B", "C4", "UP", "S", "ASYNC"]
@@ -97,7 +97,7 @@ known-first-party = ["app"]
 known-third-party = ["alembic"]
 
 [tool.mypy]
-python_version = "3.12"
+python_version = "3.14"
 # La aplicación solo corre en Linux (imagen Docker): el worker usa señales POSIX que no existen en Windows.
 platform = "linux"
 strict = true

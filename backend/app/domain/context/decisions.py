@@ -82,7 +82,7 @@ def load(db: Session, settings: Settings, project: Project) -> Decisions:
         active, revoked = run_with_timeout(
             lambda: library.load_decisions(root), settings.location_probe_timeout_seconds
         )
-    except (OSError, ValueError):
+    except OSError, ValueError:
         raise LocationUnavailableError("No se pudieron leer las decisiones del proyecto.") from None
     row = get_context_row(db, project)
     return Decisions(

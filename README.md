@@ -29,7 +29,7 @@ Más en [docs/guides/despliegue.md](docs/guides/despliegue.md).
 ## Estructura
 
 ```text
-backend/    FastAPI + SQLAlchemy 2 + Alembic (Python 3.12, uv); doc_organize solo en app/integrations/doc_organize/
+backend/    FastAPI + SQLAlchemy 2 + Alembic (Python 3.14, uv); doc_organize solo en app/integrations/doc_organize/
 frontend/   React 19 + TypeScript + Vite + Mantine; cliente generado desde openapi/openapi.json
 docker/     Dockerfile multi-stage (runtime, runtime-gpu, backend-dev) y entrypoint
 docs/       guías, ADRs y plan (sitio con Zensical: zensical.toml)

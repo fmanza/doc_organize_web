@@ -120,7 +120,7 @@ def verify_token(db: Session, settings: Settings, token: str) -> Project:
         raise SiteNotFoundError()
     try:
         return projects.get_access(db, project_id, acting_user(session)).project
-    except (ProjectNotFoundError, ProjectForbiddenError):
+    except ProjectNotFoundError, ProjectForbiddenError:
         raise SiteNotFoundError() from None
 
 
@@ -168,7 +168,7 @@ def read_site_file(db: Session, settings: Settings, project: Project, path: str)
             target = target / "index.html"
         try:
             return target, read_inside(target, root, max_bytes=MAX_SITE_FILE_BYTES)
-        except (OutputNotFoundError, OutputTooLargeError):
+        except OutputNotFoundError, OutputTooLargeError:
             raise SiteNotFoundError() from None
 
     target, data = run_with_timeout(_read, timeout)

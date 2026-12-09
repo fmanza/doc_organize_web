@@ -5,6 +5,11 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+### Changed
+
+- **Python 3.14** (antes 3.12) en el backend, la imagen Docker (`python:3.14.11-slim-bookworm`) y el CI. Mismas
+  versiones de dependencias en `uv.lock`, ahora con ruedas cp314. Formato de ruff con `py314` (PEP 758: `except A, B:`).
+
 ## [3.14.3] - 2026-12-08
 
 ### Fixed

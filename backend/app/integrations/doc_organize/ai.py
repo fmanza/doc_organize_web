@@ -528,7 +528,7 @@ async def fetch_usage(source: UsageSourceKey, connection: AiConnection) -> Usage
             snapshot = await client.get_usage()
     except UsageSourceError as exc:
         raise _usage_error(exc, UsageSourceAuthError, UsageSourceConnectionError) from None
-    except (ValueError, TypeError, AttributeError):  # respuesta que no es el JSON esperado (o no cumple el modelo)
+    except ValueError, TypeError, AttributeError:  # respuesta que no es el JSON esperado (o no cumple el modelo)
         raise AiServiceError("ai_error") from None
     return UsageReport(
         period_start=str(snapshot.period_start),
@@ -619,7 +619,7 @@ async def _check_key(connection: AiConnection, task: TaskKey | None) -> tuple[Te
             snapshot = await client.get_usage()
     except UsageSourceError as exc:
         return _usage_error(exc, UsageSourceAuthError, UsageSourceConnectionError).code, "unknown"
-    except (ValueError, TypeError, AttributeError):  # respuesta que no es el JSON esperado
+    except ValueError, TypeError, AttributeError:  # respuesta que no es el JSON esperado
         return "ai_error", "unknown"
     return None, _model_access(snapshot.raw, model)
 

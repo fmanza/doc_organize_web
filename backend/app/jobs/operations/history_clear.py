@@ -81,7 +81,7 @@ def _keep_manifest_version(ctx: JobContext, project: Project, output: Path) -> N
         if not stat.S_ISREG(os.lstat(path).st_mode):
             return
         data = read_inside(path, output, max_bytes=MAX_VERSION_BYTES)
-    except (FileNotFoundError, OutputNotFoundError):
+    except FileNotFoundError, OutputNotFoundError:
         return
     except OutputTooLargeError:
         ctx.log("El manifiesto es demasiado grande para guardarlo como versión: se borra sin versión.", level="warning")

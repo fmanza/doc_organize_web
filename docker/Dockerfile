@@ -6,7 +6,7 @@
 #   --build-arg WITH_LIBREOFFICE=true   soffice para las hojas .xls legadas
 #   --build-arg WITH_AV=true            audio y vídeo: ffmpeg y Whisper (grupo `av` de backend/pyproject.toml)
 
-ARG PYTHON_IMAGE=python:3.12.14-slim-bookworm
+ARG PYTHON_IMAGE=python:3.14.11-slim-bookworm
 ARG NODE_IMAGE=node:24.21.0-alpine
 ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.13.1
 ARG WITH_LIBREOFFICE=false

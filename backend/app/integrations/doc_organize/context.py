@@ -311,7 +311,7 @@ def _front_matter_report(text: str) -> Any:
 
     try:
         return inspect_taxonomy_front_matter(text)
-    except (DocOrganizeError, ValueError):
+    except DocOrganizeError, ValueError:
         return None
 
 
@@ -338,7 +338,7 @@ def migrate_markdown_v1(text: str) -> str | None:
         if not inspect_taxonomy_front_matter(text).legacy_format:
             return None
         return str(migrate_manifest_v1(text))
-    except (DocOrganizeError, ValueError):
+    except DocOrganizeError, ValueError:
         return None
 
 
@@ -613,7 +613,7 @@ def parse_history(text: str) -> list[ContextBuild]:
             continue
         try:
             record = ContextBuildRecord.model_validate_json(line)
-        except (ValidationError, ValueError):
+        except ValidationError, ValueError:
             continue
         builds.append(
             ContextBuild(
@@ -775,7 +775,7 @@ def context_freshness(
     project = _project(name, output_root, created_at)
     try:
         context = asyncio.run(ContextRegistry().load_context(project))
-    except (ContextError, OSError, ValueError):
+    except ContextError, OSError, ValueError:
         return None
     caches = [folder.cache_db for folder in folders if folder.cache_db.is_file()]
     try:
@@ -811,7 +811,7 @@ def existing_folder_name(output_root: Path, *, name: str, created_at: datetime) 
 
     try:
         context = asyncio.run(ContextRegistry().load_context(_project(name, output_root, created_at)))
-    except (ContextError, OSError, ValueError):
+    except ContextError, OSError, ValueError:
         return None
     return str(context.output_folder_name)
 

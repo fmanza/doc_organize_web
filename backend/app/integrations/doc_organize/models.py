@@ -48,7 +48,7 @@ def status(models_dir: Path) -> ModelsStatus:
     root = docling_dir(models_dir)
     try:
         manifest = json.loads((root / MANIFEST).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return ModelsStatus()
     folders = manifest.get("folders") or {}
 
@@ -68,7 +68,7 @@ def merge_folders(root: Path, downloaded: dict[str, list[str]]) -> dict[str, lis
     """
     try:
         previous = json.loads((root / MANIFEST).read_text(encoding="utf-8")).get("folders") or {}
-    except (OSError, ValueError, AttributeError):
+    except OSError, ValueError, AttributeError:
         previous = {}
     merged = dict(downloaded)
     for group, names in downloaded.items():

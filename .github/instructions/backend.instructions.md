@@ -3,7 +3,7 @@ applyTo: "backend/**/*.py"
 ---
 # Backend (FastAPI + SQLAlchemy) — reglas
 
-> **TL;DR** — Python 3.12, `mypy --strict`, ruff. Routers finos → servicios de dominio → integraciones. Pydantic en
+> **TL;DR** — Python 3.14, `mypy --strict`, ruff. Routers finos → servicios de dominio → integraciones. Pydantic en
 > todo lo que cruza HTTP. doc_organize solo desde `app/integrations/doc_organize/`. Operaciones pesadas como jobs.
 > Rutas del sistema de ficheros solo con el resolvedor de ubicaciones (`filesystem.instructions.md`).
 

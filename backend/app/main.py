@@ -31,7 +31,7 @@ async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
     try:
         with sessionmaker(bind=get_engine())() as db:
             warn_if_no_instance_admin(db)
-    except (SQLAlchemyError, OSError):  # sin BD todavía: lo dirán /api/health y la migración
+    except SQLAlchemyError, OSError:  # sin BD todavía: lo dirán /api/health y la migración
         pass
     yield
 
