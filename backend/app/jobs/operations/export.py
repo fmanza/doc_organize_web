@@ -61,7 +61,7 @@ def _sees_owner(ctx: JobContext, project: Project) -> bool:
             return False
         try:
             return get_access(db, project.id, user).role == "owner"
-        except (ProjectNotFoundError, ProjectForbiddenError):
+        except ProjectNotFoundError, ProjectForbiddenError:
             return False
 
 
@@ -135,7 +135,7 @@ def run_zip(ctx: JobContext, params: ExportZipParams, project: Project | None) -
         written = library.write_zip(target, request, on_progress=_progress(ctx), is_cancelled=lambda: ctx.cancelled)
     except ExportCancelled:
         raise JobCancelled(result) from None
-    except (library.DocOrganizeOperationError, OSError):
+    except library.DocOrganizeOperationError, OSError:
         target.unlink(missing_ok=True)
         raise JobFailed("export_failed", "No se pudo escribir la exportación.") from None
     ctx.add_artifact(f"{EXPORT_DIR}/{name}", name=name)
@@ -168,7 +168,7 @@ def run_xlsx(ctx: JobContext, params: ExportXlsxParams, project: Project | None)
         raise JobCancelled() from None
     except library.ContextMissingError:
         raise JobFailed("context_not_found", "El proyecto no tiene contexto: constrúyelo primero.") from None
-    except (library.DocOrganizeOperationError, OSError):
+    except library.DocOrganizeOperationError, OSError:
         target.unlink(missing_ok=True)
         raise JobFailed("export_failed", "No se pudo escribir la exportación.") from None
     ctx.add_artifact(f"{EXPORT_DIR}/{name}", name=name)

@@ -166,7 +166,7 @@ def source_path_of(markdown: Path) -> str | None:
             return None
         with sibling.open(encoding="utf-8") as handle:
             data = json.load(handle)
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return None
     value = data.get("source_path") if isinstance(data, dict) else None
     if not isinstance(value, str) or not value.strip():

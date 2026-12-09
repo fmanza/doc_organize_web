@@ -220,7 +220,7 @@ def verify_backup(path: Path) -> list[str]:
         return [f"Falta {MANIFEST}."]
     try:
         entries = json.loads(manifest_path.read_text(encoding="utf-8"))["files"]
-    except (ValueError, KeyError, TypeError):
+    except ValueError, KeyError, TypeError:
         return [f"{MANIFEST} no es válido."]
     problems: list[str] = []
     base = path.resolve()

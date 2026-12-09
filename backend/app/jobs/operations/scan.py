@@ -262,7 +262,7 @@ def _index(ctx: JobContext, project: Project, paths: ProjectPaths, result: dict[
     """Pone al día el índice de pasajes con lo convertido; si falla, el escaneo no se da por fallido."""
     try:
         result["search_indexed"] = reindex_project(ctx, project, paths, cancellable=False).documents
-    except (OSError, sqlite3.Error):
+    except OSError, sqlite3.Error:
         ctx.log(
             "No se pudo actualizar la búsqueda de texto completo; lánzala desde «Buscar en el contenido».",
             level="warning",
@@ -375,7 +375,7 @@ def run(ctx: JobContext, params: ScanParams, project: Project | None) -> ScanRes
         )
         try:
             outcome = library.run_scan(request, on_progress=on_progress, is_cancelled=lambda: ctx.cancelled)
-        except (library.DocOrganizeOperationError, OSError):
+        except library.DocOrganizeOperationError, OSError:
             # Un corte de red o un fallo de doc_organize en esta carpeta no impide escanear las demás.
             failed.append(folder.label)
             resume.done.add(folder.subpath)

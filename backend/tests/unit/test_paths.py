@@ -21,7 +21,7 @@ from app.domain.locations.paths import (
 def _can_symlink(tmp_path: Path) -> bool:
     try:
         (tmp_path / "_probe_link").symlink_to(tmp_path, target_is_directory=True)
-    except (OSError, NotImplementedError):
+    except OSError, NotImplementedError:
         return False
     (tmp_path / "_probe_link").unlink()
     return True

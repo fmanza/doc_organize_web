@@ -152,7 +152,7 @@ def _mutate(
         if _etag(markdown) != current.etag:
             try:
                 run_with_timeout(lambda: _write(path, markdown), settings.location_probe_timeout_seconds)
-            except (ProfileReplacedError, LocationUnavailableError):
+            except ProfileReplacedError, LocationUnavailableError:
                 raise
             except OSError:
                 raise LocationUnavailableError("No se pudo escribir el perfil en el destino.") from None

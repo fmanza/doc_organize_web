@@ -189,7 +189,7 @@ def dry_run(
     try:
         current = asyncio.run(ContextRegistry().load_context(project))
         baseline = _report(evaluate_classification(current, gold, roots=roots))
-    except (ContextError, OSError, ValueError):
+    except ContextError, OSError, ValueError:
         baseline = None  # sin contexto construido, solo la candidata
     manifest = None
     if request.manifest_markdown is not None:

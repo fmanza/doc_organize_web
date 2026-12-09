@@ -95,7 +95,7 @@ def oom_kills(paths: tuple[str, ...] = OOM_EVENTS) -> int | None:
                     key, _, value = line.partition(" ")
                     if key == "oom_kill":
                         return int(value)
-        except (OSError, ValueError):
+        except OSError, ValueError:
             continue
     return None
 

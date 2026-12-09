@@ -553,7 +553,7 @@ def output_annotations(settings: Settings, project: Project, markdown: str) -> O
     try:
         data = read_output(settings, project, f"{md[:-3]}.json").content
         record = parse_conversion_json(json.loads(data))
-    except (OutputNotFoundError, OutputTooLargeError, ConversionReadError, ValueError):
+    except OutputNotFoundError, OutputTooLargeError, ConversionReadError, ValueError:
         return OutputAnnotations(image_descriptions=[], sections=[])
     descriptions = list(dict.fromkeys(d for chunk in record.chunks for d in chunk.image_descriptions))
     sections = list(dict.fromkeys(h for chunk in record.chunks for h in chunk.headings))
