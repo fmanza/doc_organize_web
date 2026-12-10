@@ -56,6 +56,9 @@ ADMIN_KEYS: Final[tuple[str, ...]] = (
     "chat_ai_prompt_version",
     "chat_ai_per_document",
     "chat_ai_skip_copies",
+    "chat_ai_agent",
+    "chat_ai_agent_max_steps",
+    "chat_ai_agent_passages",
     "chat_ai_stream",
 )
 
@@ -96,6 +99,9 @@ SETTING_GROUPS: Final[dict[str, SettingGroup]] = {
     "chat_ai_prompt_version": "chat",
     "chat_ai_per_document": "chat",
     "chat_ai_skip_copies": "chat",
+    "chat_ai_agent": "chat",
+    "chat_ai_agent_max_steps": "chat",
+    "chat_ai_agent_passages": "chat",
     "chat_ai_stream": "chat",
 }
 

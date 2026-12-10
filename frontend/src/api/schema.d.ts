@@ -3536,6 +3536,12 @@ export interface components {
          *     los miembros del proyecto y la conversación es privada de su autor. Lo que se responde va al turno.
          */
         ChatAnswerResult: {
+            /** Agent Searches */
+            agent_searches?: number | null;
+            /** Agent Steps */
+            agent_steps?: number | null;
+            /** Agent Stop */
+            agent_stop?: string | null;
             /** Answer Status */
             answer_status?: string | null;
             /** Calls */

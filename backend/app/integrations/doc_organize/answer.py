@@ -35,6 +35,7 @@ import asyncio
 import contextlib
 import copy
 import logging
+import threading
 import time
 import urllib.request
 from collections.abc import Callable
@@ -495,3 +496,117 @@ __all__ = [
     "StatementCheck",
     "Validation",
 ]
+
+
+# --- modo agente (F2) -----------------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class AgentTool:
+    """Herramienta de solo lectura del modo agente: nombre, descripción, esquema JSON de los argumentos y la función
+    que la ejecuta (devuelve el texto que vuelve al modelo)."""
+
+    name: str
+    description: str
+    parameters: dict[str, Any]
+    handler: Callable[[dict[str, Any]], str]
+
+
+@dataclass(frozen=True)
+class AgentGeneration:
+    """Una ejecución del agente de ``answer``: la respuesta (``None`` si no la dio) y lo que se sabe de ella."""
+
+    answer: Answer | None
+    stop_reason: str
+    steps: int
+    tool_calls: int
+    model: str
+    prompt_tokens: int
+    completion_tokens: int
+    tokens_estimated: bool
+
+
+#: Cada cuánto se mira si el turno se canceló o se le acabó el tiempo mientras el agente trabaja.
+AGENT_CANCEL_POLL_SECONDS: Final = 0.5
+
+
+def agent_generate(
+    connection: AiConnection,
+    messages: list[dict[str, str]],
+    tools: list[AgentTool],
+    *,
+    max_steps: int,
+    max_tokens: int,
+    max_tool_result_chars: int,
+    should_stop: Callable[[], bool],
+    on_request: Callable[[], None] | None = None,
+) -> AgentGeneration:
+    """El modelo de ``answer`` con herramientas (``AgentRunner``, doc_organize 3.4.0) hasta que responde con
+    ``finish`` (el esquema de :func:`answer_schema`) o llega a un tope. ``should_stop`` se consulta en segundo plano y
+    cancela el agente (cancelación o tiempo del turno). La respuesta se devuelve sin validar las citas.
+
+    Raises:
+        AiServiceError: Falló la llamada (código sin detalle).
+    """
+    from doc_organize import (
+        AgentLimits,
+        AgentRunner,
+        AiError,
+        CancelToken,
+        GroundedAnswer,
+        LlmClient,
+    )
+    from doc_organize import AgentTool as LibraryTool
+
+    token = CancelToken()
+    stop = threading.Event()
+
+    def _bridge() -> None:
+        while not stop.wait(AGENT_CANCEL_POLL_SECONDS):
+            if should_stop():
+                token.cancel()
+                return
+
+    library_tools = [LibraryTool(t.name, t.description, t.parameters, t.handler) for t in tools]
+    limits = AgentLimits(
+        max_steps=max_steps,
+        max_tokens=max_tokens,
+        max_tool_calls=max_steps * 3,
+        max_tool_result_chars=max_tool_result_chars,
+        answer_retries=1,
+    )
+
+    async def _run() -> Any:
+        async with LlmClient(ai_settings_for(connection), transport=_counted(connection, on_request)) as llm:
+            runner = AgentRunner(
+                llm,
+                library_tools,
+                limits=limits,
+                answer_schema=answer_schema(),
+                parse_answer=GroundedAnswer.model_validate,
+                task=TASK,
+            )
+            return await runner.run(messages, cancel_token=token)
+
+    threading.Thread(target=_bridge, name="dow-chat-agent-cancel", daemon=True).start()
+    try:
+        run = asyncio.run(_run())
+    except AiError as exc:
+        error = _ai_error(exc)
+        logger.warning(
+            "Falló el agente de respuestas del chat",
+            extra={"task": TASK, "error": error.code, "exc_type": type(exc).__name__},
+        )
+        raise error from None
+    finally:
+        stop.set()
+    return AgentGeneration(
+        answer=_answer(run.answer) if run.finished and run.answer is not None else None,
+        stop_reason=str(run.stop_reason),
+        steps=len(run.steps),
+        tool_calls=len(run.tool_calls),
+        model=connection.model_for(TASK),
+        prompt_tokens=int(run.prompt_tokens),
+        completion_tokens=int(run.completion_tokens),
+        tokens_estimated=any(bool(step.estimated_tokens) for step in run.steps),
+    )

@@ -148,6 +148,9 @@ def _settings(
                 "chat_ai_max_calls",
                 "chat_ai_turn_timeout_seconds",
                 "chat_ai_prompt_version",
+                "chat_ai_agent",
+                "chat_ai_agent_max_steps",
+                "chat_ai_agent_passages",
             )
         }
         | (overrides or {}),
@@ -716,6 +719,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--per-document", type=int, choices=range(1, 6), help="Pasajes por documento (F1, mejora A)")
     parser.add_argument("--order", choices=ORDERS, default="rrf", help="Orden de la reordenación (F1, diagnóstico)")
     parser.add_argument("--prompt-version", type=int, choices=(2, 3), help="chat_ai_prompt_version (F1)")
+    parser.add_argument("--agent", action="store_true", help="Modo agente de las preguntas (F2, chat_ai_agent)")
+    parser.add_argument("--agent-steps", type=int, help="Llamadas del modo agente (chat_ai_agent_max_steps)")
     parser.add_argument("--max-passages", type=int, help="Pasajes como mucho al modelo (chat_ai_max_passages)")
     parser.add_argument("--context-tokens", type=int, help="Tokens de contexto por llamada (chat_ai_context_tokens)")
     parser.add_argument("--rerank-k", type=int, help="Constante de RRF de la reordenación (chat_ai_rerank_k)")
@@ -779,6 +784,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                         ("chat_ai_max_passages", args.max_passages),
                         ("chat_ai_context_tokens", args.context_tokens),
                         ("chat_ai_prompt_version", args.prompt_version),
+                        ("chat_ai_agent", args.agent),
+                        ("chat_ai_agent_max_steps", args.agent_steps),
                     )
                     if value
                 },

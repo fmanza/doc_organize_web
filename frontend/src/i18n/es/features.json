@@ -411,6 +411,18 @@
         "label": "No enviar copias del mismo texto",
         "hint": "En las preguntas con IA, si dos pasajes tienen el mismo texto (un documento copiado en otro), se envía solo uno y su hueco lo ocupa otro pasaje."
       },
+      "chat_ai_agent": {
+        "label": "Buscar más antes de responder (modo agente)",
+        "hint": "En las preguntas con IA, el modelo puede hacer sus propias búsquedas en el ámbito de la conversación antes de responder. Usa más llamadas y tarda más; las citas se comprueban igual."
+      },
+      "chat_ai_agent_max_steps": {
+        "label": "Llamadas del modo agente",
+        "hint": "Llamadas al modelo como mucho en una pregunta en modo agente, dentro del máximo de llamadas por turno."
+      },
+      "chat_ai_agent_passages": {
+        "label": "Pasajes por búsqueda del modo agente",
+        "hint": "Pasajes nuevos como mucho que trae cada búsqueda del modelo en modo agente."
+      },
       "chat_ai_stream": {
         "label": "Mostrar la respuesta mientras se escribe",
         "hint": "En las preguntas, resúmenes y comparaciones con IA, el texto aparece según lo escribe el modelo, marcado «Sin verificar», y se sustituye por la respuesta con las citas comprobadas al terminar. No cambia la respuesta ni su coste."

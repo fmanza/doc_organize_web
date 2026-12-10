@@ -564,6 +564,10 @@ class ChatAnswerResult(RunResult):
     embed_model: str | None = None
     embedded: int | None = None
     embed_reused: int | None = None
+    #: Modo agente (F2): por qué terminó el agente, sus llamadas al modelo y las búsquedas que hizo.
+    agent_stop: str | None = None
+    agent_steps: int | None = None
+    agent_searches: int | None = None
 
 
 #: Modelo del resultado de cada operación (las mismas claves que ``OPERATIONS``).

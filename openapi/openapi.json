@@ -3205,6 +3205,39 @@
         "additionalProperties": true,
         "description": "Resultado de un turno del chat con IA **sin texto** (ni pregunta, ni respuesta, ni citas): el run lo ven todos\nlos miembros del proyecto y la conversación es privada de su autor. Lo que se responde va al turno.",
         "properties": {
+          "agent_searches": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Searches"
+          },
+          "agent_steps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Steps"
+          },
+          "agent_stop": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Stop"
+          },
           "answer_status": {
             "anyOf": [
               {
