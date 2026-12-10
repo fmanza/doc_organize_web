@@ -21,6 +21,8 @@ from app.domain.passages.query import RetrievedPassage
 from app.integrations.doc_organize.answer import Answer, SourceKind, SourceText, StatementCheck, Validation
 
 PROMPT_VERSION: Final = "answer_v2"
+#: Versiones del prompt que se pueden elegir con ``chat_ai_prompt_version`` (F1).
+PROMPT_VERSIONS: Final = ("answer_v2", "answer_v3")
 PROMPTS_DIR: Final = Path(__file__).parent / "prompts"
 #: Estimación conservadora de tokens por caracteres: reparte los pasajes en el presupuesto (sin una petición por pasaje)
 #: y sustituye al recuento del proxy (``count_tokens``, doc_organize 3.0.0, G70) cuando este no sabe contar.
@@ -207,13 +209,14 @@ def messages_for(
     history: Sequence[str] = (),
     extra: str | None = None,
     instructions: str | None = None,
+    version: str = PROMPT_VERSION,
 ) -> list[dict[str, str]]:
     """Mensajes de sistema y de usuario: instrucciones del prompt versionado, la petición, el contexto de la
     conversación (no es fuente) y las fuentes como datos.
 
     ``instructions`` (fase 14): las del asistente elegido. Van en el mensaje del **usuario**, delimitadas y por debajo
     de las reglas del sistema (D5): no pueden cambiar las citas, las fuentes ni el formato JSON."""
-    sections = prompt_sections()
+    sections = prompt_sections(version)
     parts = [sections[operation]]
     if history:
         previous = "\n".join(f"- {q}" for q in history)

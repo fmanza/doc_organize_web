@@ -279,3 +279,11 @@ def test_without_copies_keeps_the_first_of_each_text_in_order() -> None:
     unhashed = RetrievedPassage(**{**unhashed.__dict__, "content_hash": ""})
     twin = RetrievedPassage(**{**unhashed.__dict__, "ordinal": 5})
     assert answer.without_copies([first, copy, other, unhashed, twin]) == [first, other, unhashed, twin]
+
+
+def test_answer_v3_has_the_same_sections_and_the_abstention_rule() -> None:
+    v2, v3 = answer.prompt_sections("answer_v2"), answer.prompt_sections("answer_v3")
+    assert set(v3) == set(v2) == {"system", "answer", "summarize", "compare"}
+    assert "NO es responder" in v3["system"] and "NO es responder" not in v2["system"]
+    messages = answer.messages_for("answer", request="¿Quién?", sources=[], version="answer_v3")
+    assert messages[0]["content"] == v3["system"]

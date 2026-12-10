@@ -126,7 +126,7 @@ def _settings(
     skip_copies: bool = False,
     rerank_candidates: int | None = None,
     rerank_k: int | None = None,
-    overrides: dict[str, int] | None = None,
+    overrides: dict[str, Any] | None = None,
 ) -> Any:
     """Los ajustes del chat que lee el job, con los valores por defecto (y, con ``rerank``, la reordenación; con
     ``per_document`` y ``skip_copies``, los de la mejora A de F1)."""
@@ -147,6 +147,7 @@ def _settings(
                 "chat_ai_context_tokens",
                 "chat_ai_max_calls",
                 "chat_ai_turn_timeout_seconds",
+                "chat_ai_prompt_version",
             )
         }
         | (overrides or {}),
@@ -386,7 +387,7 @@ def measure(
     skip_copies: bool = False,
     rerank_candidates: int | None = None,
     rerank_k: int | None = None,
-    overrides: dict[str, int] | None = None,
+    overrides: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Construye el índice en ``work`` y responde cada consulta. Solo cifras."""
     from app.domain.passages.store import update
@@ -714,6 +715,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("--per-document", type=int, choices=range(1, 6), help="Pasajes por documento (F1, mejora A)")
     parser.add_argument("--order", choices=ORDERS, default="rrf", help="Orden de la reordenación (F1, diagnóstico)")
+    parser.add_argument("--prompt-version", type=int, choices=(2, 3), help="chat_ai_prompt_version (F1)")
     parser.add_argument("--max-passages", type=int, help="Pasajes como mucho al modelo (chat_ai_max_passages)")
     parser.add_argument("--context-tokens", type=int, help="Tokens de contexto por llamada (chat_ai_context_tokens)")
     parser.add_argument("--rerank-k", type=int, help="Constante de RRF de la reordenación (chat_ai_rerank_k)")
@@ -776,6 +778,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     for name, value in (
                         ("chat_ai_max_passages", args.max_passages),
                         ("chat_ai_context_tokens", args.context_tokens),
+                        ("chat_ai_prompt_version", args.prompt_version),
                     )
                     if value
                 },
@@ -800,6 +803,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "order": args.order,
         "rerank_k": args.rerank_k,
         "max_passages": args.max_passages,
+        "prompt_version": args.prompt_version,
         "context_tokens": args.context_tokens,
         "retrieval_only": args.retrieval_only,
         "thresholds": THRESHOLDS,

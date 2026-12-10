@@ -136,6 +136,8 @@ class _State:
     embed_reused: int = 0
     #: Guarda el borrador de la respuesta mientras se escribe (fase 15, iteración 2); ``None`` = sin streaming.
     draft: Callable[[list[str]], None] | None = None
+    #: Prompt con el que se generó el turno (F1: las preguntas usan ``chat_ai_prompt_version``).
+    prompt_version: str = compose.PROMPT_VERSION
 
     def _count(self) -> None:
         self.calls += 1
@@ -596,8 +598,14 @@ def _answer(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
             generation=retrieval.generation,
             extra={"local_only_removed": dropped},
         )
+    state.prompt_version = f"answer_v{settings.chat_ai_prompt_version}"
     fixed = compose.messages_for(
-        "answer", request=question, sources=[], history=loaded.history, instructions=_instructions(loaded)
+        "answer",
+        request=question,
+        sources=[],
+        history=loaded.history,
+        instructions=_instructions(loaded),
+        version=state.prompt_version,
     )
     selection = compose.select_sources(
         passages, budget_tokens=_budget(state, fixed), max_passages=max_passages, redact=_redactor(state)
@@ -613,6 +621,7 @@ def _answer(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
         sources=selection.sources,
         history=loaded.history,
         instructions=_instructions(loaded),
+        version=state.prompt_version,
     )
     checked = _generate_and_validate(state, messages, selection.sources, stream=True)
     result = checked.validation.answer
@@ -905,7 +914,7 @@ def _save(ctx: JobContext, loaded: _Loaded, outcome: _Outcome, state: _State) ->
         "model": state.model,
         "served_model": state.served_model,
         "destination": state.destination,
-        "prompt_version": compose.PROMPT_VERSION,
+        "prompt_version": state.prompt_version,
         "response_format": state.response_format,
         "usage": state.usage(),
         "validation": {"removed": outcome.removed, "downgraded": outcome.downgraded, "retried": outcome.retried},
@@ -969,7 +978,7 @@ def _fail(ctx: JobContext, turn_id: int, code: str, state: _State) -> None:
             "model": state.model,
             "served_model": state.served_model,
             "destination": state.destination,
-            "prompt_version": compose.PROMPT_VERSION,
+            "prompt_version": state.prompt_version,
             "usage": state.usage(),
             "phases_ms": dict(state.phases),
         }

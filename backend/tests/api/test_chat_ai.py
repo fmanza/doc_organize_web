@@ -1125,3 +1125,20 @@ def test_copies_of_the_same_text_can_leave_their_slot(
     assert per_document == [1]
     assert stored["state"] in ("completed", "partial")
     assert litellm.sent("answer")[0].body["messages"][-1]["content"].count("</fuente>") == sent
+
+
+def test_prompt_version_setting_is_used_and_recorded(
+    user_client: TestClient, ready: str, db: Session, litellm: FakeLiteLLM
+) -> None:
+    """F1: ``chat_ai_prompt_version`` elige el prompt de las preguntas y el turno guarda cuál se usó."""
+    db.add(AppSetting(key="chat_ai_prompt_version", value=3))
+    db.commit()
+    litellm.answers["answer"] = grounded()
+    turn = _ask(user_client, ready, "turno-ia-prompt", operation="answer", text="luz", scope={"corpus": "all"})
+
+    run = _execute(db, turn["run_id"])
+    stored = _get_turn(user_client, ready, turn["id"])
+
+    assert run.status == "succeeded", run.error_message
+    assert stored["ai"]["prompt_version"] == "answer_v3"
+    assert "NO es responder" in litellm.sent("answer")[0].body["messages"][0]["content"]
