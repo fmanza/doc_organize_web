@@ -147,7 +147,7 @@ class FakeLiteLLM:
             o una ``httpx.Response`` tal cual (errores, timeouts simulados...). Sin entrada, la respuesta se genera
             del esquema.
         tool_calls: Por cada llamada con ``tools``, las ``tool_calls`` que pide el «modelo» (lista vacía = respuesta
-            final con ``final_text``).
+            final con ``final_text``), o una función que las da a partir del cuerpo recibido.
         key_models: Modelos que ``/key/info`` dice que permite la clave (vacío = todos).
         model_info: Entradas de ``/model/info`` (``model_name`` + ``model_info``); ``None`` = 404.
         measured_usage: Si ``prompt_tokens`` sale del tamaño real de los mensajes (≈ 3,5 caracteres por token) en vez
@@ -160,7 +160,9 @@ class FakeLiteLLM:
     keys: set[str]
     json_schema: bool = True
     answers: dict[str, Answer] = field(default_factory=dict)
-    tool_calls: list[list[dict[str, Any]]] = field(default_factory=list)
+    tool_calls: list[list[dict[str, Any]] | Callable[[dict[str, Any]], list[dict[str, Any]]]] = field(
+        default_factory=list
+    )
     final_text: str = "Hecho."
     key_models: list[str] = field(default_factory=list)
     model_info: list[dict[str, Any]] | None = None
@@ -232,6 +234,8 @@ class FakeLiteLLM:
     def _chat_response(self, task: str | None, body: dict[str, Any]) -> httpx.Response:
         if "tools" in body:
             calls = self.tool_calls.pop(0) if self.tool_calls else []
+            if callable(calls):  # guion que depende de lo recibido (p. ej. citar una fuente que trajo una búsqueda)
+                calls = calls(body)
             message: dict[str, Any] = {"role": "assistant", "content": None if calls else self.final_text}
             if calls:
                 message["tool_calls"] = calls

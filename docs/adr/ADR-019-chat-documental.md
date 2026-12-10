@@ -591,6 +591,14 @@ candidatos están todas las fuentes esperadas: lo que se pierde es el orden y el
 falla es citar lo que sí llega. La siguiente candidata sigue siendo la búsqueda iterativa con agentes; queda pendiente
 medir Sonnet cuando haya cuota.
 
+**Modo agente de las preguntas (F2)** (2026-12-10, mismo `dev` y modelo, 3 pasadas). Ajuste `chat_ai_agent`
+(desactivado), con `chat_ai_agent_max_steps` (4) y `chat_ai_agent_passages` (6): el modelo parte de las fuentes de
+siempre y puede llamar a `buscar_pasajes(consulta, documento?)`, de solo lectura y dentro del ámbito del turno. Las
+fuentes nuevas las numera el servidor, la respuesta llega por `finish` y pasa la misma validación de citas, y si el
+agente no termina se responde como siempre. En `dev` llegan algo más de fuentes esperadas (0,73 → 0,76) y se abstiene
+mejor (0,40 → 0,60), pero cita menos (0,52 → 0,46) y retira más (0,24), con +55 % de tokens y p95 de 12,4 s. **No pasa
+su puerta**: queda desactivado, sin comprobar en `held_out`, para medirlo con un modelo mejor.
+
 ## Alternativas descartadas
 
 - **Producto externo de chat o RAG** (servidor aparte con su propia autenticación): duplica permisos, tenants,

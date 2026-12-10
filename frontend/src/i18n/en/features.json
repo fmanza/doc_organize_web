@@ -411,6 +411,18 @@
         "label": "Do not send copies of the same text",
         "hint": "For AI questions, if two passages have the same text (a document copied into another), only one is sent and its slot goes to another passage."
       },
+      "chat_ai_agent": {
+        "label": "Search more before answering (agent mode)",
+        "hint": "For AI questions, the model can run its own searches in the conversation scope before answering. It uses more calls and takes longer; citations are checked the same way."
+      },
+      "chat_ai_agent_max_steps": {
+        "label": "Agent mode calls",
+        "hint": "Most model calls for one question in agent mode, within the maximum calls per turn."
+      },
+      "chat_ai_agent_passages": {
+        "label": "Passages per agent search",
+        "hint": "Most new passages each model search brings in agent mode."
+      },
       "chat_ai_stream": {
         "label": "Show the answer while it is written",
         "hint": "For AI questions, summaries and comparisons, the text appears as the model writes it, marked \"Unverified\", and is replaced by the answer with its citations checked when it finishes. It does not change the answer or its cost."
