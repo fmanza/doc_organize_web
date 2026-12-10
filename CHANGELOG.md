@@ -5,6 +5,8 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.14.5] - 2026-12-10
+
 ### Changed
 
 - **Frontend**: react-router 8.5.4 y dependencias indirectas al día (`npm update`); `npm audit` sin vulnerabilidades.
