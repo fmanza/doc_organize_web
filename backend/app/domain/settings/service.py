@@ -52,6 +52,8 @@ ADMIN_KEYS: Final[tuple[str, ...]] = (
     "chat_ai_user_concurrency",
     "chat_ai_rerank",
     "chat_ai_rerank_candidates",
+    "chat_ai_per_document",
+    "chat_ai_skip_copies",
     "chat_ai_stream",
 )
 
@@ -88,6 +90,8 @@ SETTING_GROUPS: Final[dict[str, SettingGroup]] = {
     "chat_ai_user_concurrency": "chat",
     "chat_ai_rerank": "chat",
     "chat_ai_rerank_candidates": "chat",
+    "chat_ai_per_document": "chat",
+    "chat_ai_skip_copies": "chat",
     "chat_ai_stream": "chat",
 }
 

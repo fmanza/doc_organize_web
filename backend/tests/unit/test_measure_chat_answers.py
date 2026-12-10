@@ -136,3 +136,16 @@ def test_context_scope_hides_superseded_and_matches_nfd() -> None:
     )
     assert visible(unicodedata.normalize("NFD", "ENS/Categorización_v2.md"), None, None)
     assert not visible("ENS/Guía_v1.md", None, None)
+
+
+def test_retrieval_only_never_calls_the_answer_model(litellm: FakeLiteLLM, tmp_path: Path) -> None:
+    from app.jobs.operations import chat
+
+    original = chat._generate_and_validate
+    out = tmp_path / "answers.json"
+    assert script.main(["--synthetic", "--retrieval-only", "--per-document", "1", "--out", str(out)]) == 0
+    report = json.loads(out.read_text(encoding="utf-8"))
+    assert report["retrieval_only"] is True and report["per_document"] == 1
+    assert report["result"]["all"]["expected_supplied_recall"] > 0
+    assert not litellm.sent("answer")
+    assert chat._generate_and_validate is original

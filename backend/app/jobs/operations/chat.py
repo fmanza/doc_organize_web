@@ -567,7 +567,7 @@ def _answer(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
             question,
             visible=loaded.scope.visible,
             limit=candidates or max_passages * 2,
-            per_document=compose.PER_DOCUMENT,
+            per_document=settings.chat_ai_per_document,
             expected_keys=loaded.scope.expected_keys,
         )
     except SearchTooBroadError:
@@ -582,6 +582,8 @@ def _answer(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
         passages, rerank_warning = _rerank(state, project, question, passages)
         if rerank_warning:
             warnings.append(rerank_warning)
+    if settings.chat_ai_skip_copies:
+        passages = compose.without_copies(passages)
     passages = passages[:max_passages]
     if not passages:
         return _Outcome(

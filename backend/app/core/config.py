@@ -60,6 +60,9 @@ class Settings(BaseSettings):
         chat_ai_rerank: Reordenar con embeddings (tarea ``embed``) los pasajes de BM25 de las preguntas con IA (fase 15;
             desactivado por defecto hasta pasar la medición).
         chat_ai_rerank_candidates: Pasajes de BM25 que se reordenan (fase 15).
+        chat_ai_per_document: Pasajes como mucho de un mismo documento en las preguntas con IA (F1, mejora A).
+        chat_ai_skip_copies: En las preguntas con IA, no enviar dos pasajes con el mismo texto (copias de un documento
+            en otro) y dar su hueco a otro pasaje (F1, mejora A; desactivado hasta pasar la medición).
         chat_ai_stream: Mostrar la respuesta de las preguntas, resúmenes y comparaciones con IA mientras el modelo la
             escribe, sin verificar hasta validar las citas (fase 15, iteraciones 2 y 3; doc_organize 3.4.0,
             ``stream_json``).
@@ -130,6 +133,8 @@ class Settings(BaseSettings):
     chat_ai_user_concurrency: int = Field(default=2, ge=1, le=10)
     chat_ai_rerank: bool = False
     chat_ai_rerank_candidates: int = Field(default=60, ge=12, le=200)
+    chat_ai_per_document: int = Field(default=3, ge=1, le=5)
+    chat_ai_skip_copies: bool = False
     chat_ai_stream: bool = True
     user_quota_mb: int = Field(default=0, ge=0, le=10_000_000)
     context_site_timeout_seconds: int = Field(default=600, ge=10, le=24 * 3600)

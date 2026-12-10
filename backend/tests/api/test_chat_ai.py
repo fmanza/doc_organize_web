@@ -1083,3 +1083,45 @@ def test_accumulated_draft_keeps_the_last_claims() -> None:
     assert write is not None
     write(["nueva"])
     assert len(got[0]) == library_answer.MAX_DRAFT_CLAIMS and got[0][-1] == "nueva" and got[0][0] == "parte 1"
+
+
+@pytest.mark.parametrize(("skip_copies", "sent"), [(False, 4), (True, 3)])
+def test_copies_of_the_same_text_can_leave_their_slot(
+    user_client: TestClient,
+    ready: str,
+    db: Session,
+    migrated: Settings,
+    project: dict[str, object],
+    litellm: FakeLiteLLM,
+    monkeypatch: pytest.MonkeyPatch,
+    skip_copies: bool,
+    sent: int,
+) -> None:
+    """F1, mejora A: con ``chat_ai_skip_copies`` una copia exacta de otro pasaje no se envía; ``chat_ai_per_document``
+    llega a la recuperación."""
+    from app.jobs.operations import chat as chat_operation
+
+    _write_output(conversion(migrated), "2025/copia.md", "# Acta\n\nReunión sobre la luz del portal.", "copia.docx")
+    _index(migrated, project)
+    db.add_all(
+        [AppSetting(key="chat_ai_skip_copies", value=skip_copies), AppSetting(key="chat_ai_per_document", value=1)]
+    )
+    db.commit()
+    per_document: list[int] = []
+    original = chat_operation.retrieve_passages
+
+    def _spy(*args: Any, **kwargs: Any) -> Any:
+        per_document.append(kwargs["per_document"])
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(chat_operation, "retrieve_passages", _spy)
+    litellm.answers["answer"] = grounded()
+    turn = _ask(user_client, ready, "turno-ia-copias", operation="answer", text="luz", scope={"corpus": "all"})
+
+    run = _execute(db, turn["run_id"])
+    stored = _get_turn(user_client, ready, turn["id"])
+
+    assert run.status == "succeeded", run.error_message
+    assert per_document == [1]
+    assert stored["state"] in ("completed", "partial")
+    assert litellm.sent("answer")[0].body["messages"][-1]["content"].count("</fuente>") == sent

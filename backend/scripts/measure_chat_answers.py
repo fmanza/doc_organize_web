@@ -112,8 +112,11 @@ def connection_from_env(destination: str, *, rerank: bool = False) -> Any:
     return AiConnection(family="litellm", values={k: v for k, v in values.items() if v}, timeout_s=timeout, retries=1)
 
 
-def _settings(data_dir: Path, *, rerank: bool = False) -> Any:
-    """Los ajustes del chat que lee el job, con los valores por defecto (y, con ``rerank``, la reordenación)."""
+def _settings(
+    data_dir: Path, *, rerank: bool = False, per_document: int | None = None, skip_copies: bool = False
+) -> Any:
+    """Los ajustes del chat que lee el job, con los valores por defecto (y, con ``rerank``, la reordenación; con
+    ``per_document`` y ``skip_copies``, los de la mejora A de F1)."""
     from app.core.config import Settings
 
     defaults = Settings.model_fields
@@ -121,6 +124,8 @@ def _settings(data_dir: Path, *, rerank: bool = False) -> Any:
         data_dir=data_dir,
         chat_ai_rerank=rerank,
         chat_ai_rerank_candidates=defaults["chat_ai_rerank_candidates"].default,
+        chat_ai_per_document=per_document or defaults["chat_ai_per_document"].default,
+        chat_ai_skip_copies=skip_copies,
         **{
             name: defaults[name].default
             for name in (
@@ -238,6 +243,26 @@ def answer_one(
     return outcome, state
 
 
+def _skip_generation() -> Callable[[], None]:
+    """Sustituye la llamada al modelo por una respuesta vacía (``--retrieval-only``): el turno elige sus fuentes como
+    siempre y termina sin afirmaciones, y solo cuentan las fuentes que llegarían al modelo, que no dependen de él (F1,
+    mejora A). Devuelve con qué deshacerlo."""
+    from app.integrations.doc_organize import answer as library
+    from app.jobs.operations import chat
+
+    def _empty(state: Any, messages: Any, sources: Any, **_: Any) -> Any:
+        empty = library.Answer(status="partial")
+        return chat._Checked([], library.Validation(status="partial", checks=(), answer=empty), 0, 0, False)
+
+    original = chat._generate_and_validate
+    chat._generate_and_validate = _empty  # type: ignore[assignment]
+
+    def _restore() -> None:
+        chat._generate_and_validate = original  # type: ignore[assignment]
+
+    return _restore
+
+
 def measure(
     conversion: Path,
     queries: QuerySet,
@@ -248,6 +273,8 @@ def measure(
     rerank: bool = False,
     stream: bool = False,
     visible: Callable[..., bool] | None = None,
+    per_document: int | None = None,
+    skip_copies: bool = False,
 ) -> dict[str, Any]:
     """Construye el índice en ``work`` y responde cada consulta. Solo cifras."""
     from app.domain.chat.answer import final_status, has_coverage_warning
@@ -258,14 +285,17 @@ def measure(
     project_state = data_dir / "projects" / str(PROJECT_ID)
     project_state.mkdir(parents=True)
     stats = update(project_state, conversion, folders=[], read_json=read_conversion_json)
-    settings = _settings(data_dir, rerank=rerank)
+    settings = _settings(data_dir, rerank=rerank, per_document=per_document, skip_copies=skip_copies)
     if rerank:
         from app.jobs.operations import chat
 
         # El tiempo de los embeddings no se resta al de responder (comparable con la medición sin reordenar).
         settings.chat_ai_turn_timeout_seconds += int(chat.RERANK_MAX_SECONDS)
     rows: list[_Row] = []
-    for query in queries.queries:
+    total = len(queries.queries)
+    for number, query in enumerate(queries.queries, start=1):
+        if number % 10 == 0 or number == total:
+            print(f"{number}/{total}", file=sys.stderr, flush=True)  # noqa: T201 - avance, sin texto de consultas
         draft = _FirstDraft() if stream else None
         start = time.perf_counter()
         outcome, state = answer_one(
@@ -476,6 +506,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="JSON con las filas context_documents del proyecto (path, is_current): mide con el ámbito por omisión de "
         "la web, contexto organizado y solo versiones vigentes (F1, paso 0)",
     )
+    parser.add_argument("--per-document", type=int, choices=range(1, 6), help="Pasajes por documento (F1, mejora A)")
+    parser.add_argument("--skip-copies", action="store_true", help="No enviar copias del mismo texto (F1, mejora A)")
+    parser.add_argument(
+        "--retrieval-only",
+        action="store_true",
+        help="Sin modelo de respuestas: solo las fuentes que llegarían al modelo (F1, mejora A)",
+    )
     args = parser.parse_args(argv)
     visible = None
     if args.context_documents:
@@ -504,16 +541,23 @@ def main(argv: Sequence[str] | None = None) -> int:
             conversion = Path(args.conversion)
             queries = QuerySet.model_validate_json(args.queries.read_text(encoding="utf-8"))
             corpus = "proporcionado"
-        result = measure(
-            conversion,
-            queries,
-            connection=connection,
-            destination=args.destination,
-            work=work / "w",
-            rerank=args.rerank,
-            stream=args.stream,
-            visible=visible,
-        )
+        restore = _skip_generation() if args.retrieval_only else None
+        try:
+            result = measure(
+                conversion,
+                queries,
+                connection=connection,
+                destination=args.destination,
+                work=work / "w",
+                rerank=args.rerank,
+                stream=args.stream,
+                visible=visible,
+                per_document=args.per_document,
+                skip_copies=args.skip_copies,
+            )
+        finally:
+            if restore is not None:
+                restore()
     report = {
         "report_version": REPORT_VERSION,
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
@@ -524,6 +568,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         "rerank_max_seconds": rerank_seconds,
         "stream": args.stream,
         "scope": "context_current" if visible else "all_converted",
+        "per_document": args.per_document,
+        "skip_copies": args.skip_copies,
+        "retrieval_only": args.retrieval_only,
         "thresholds": THRESHOLDS,
         "result": result,
     }

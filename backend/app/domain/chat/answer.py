@@ -146,6 +146,22 @@ class Selection:
     tokens: int = 0
 
 
+def without_copies(passages: Iterable[RetrievedPassage]) -> list[RetrievedPassage]:
+    """``passages`` sin los que repiten el texto (``content_hash``) de uno anterior, en el mismo orden (F1, mejora A).
+
+    Un pasaje sin huella no se compara con ninguno.
+    """
+    seen: set[str] = set()
+    kept: list[RetrievedPassage] = []
+    for passage in passages:
+        if passage.content_hash and passage.content_hash in seen:
+            continue
+        if passage.content_hash:
+            seen.add(passage.content_hash)
+        kept.append(passage)
+    return kept
+
+
 def select_sources(
     passages: Iterable[RetrievedPassage],
     *,

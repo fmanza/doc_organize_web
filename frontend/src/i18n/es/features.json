@@ -395,6 +395,14 @@
         "label": "Pasajes que se reordenan",
         "hint": "Pasajes de la búsqueda que se envían al modelo de embeddings para reordenarlos en cada pregunta."
       },
+      "chat_ai_per_document": {
+        "label": "Pasajes por documento",
+        "hint": "En las preguntas con IA, cuántos pasajes de un mismo documento se envían al modelo como mucho. Con menos, caben más documentos distintos."
+      },
+      "chat_ai_skip_copies": {
+        "label": "No enviar copias del mismo texto",
+        "hint": "En las preguntas con IA, si dos pasajes tienen el mismo texto (un documento copiado en otro), se envía solo uno y su hueco lo ocupa otro pasaje."
+      },
       "chat_ai_stream": {
         "label": "Mostrar la respuesta mientras se escribe",
         "hint": "En las preguntas, resúmenes y comparaciones con IA, el texto aparece según lo escribe el modelo, marcado «Sin verificar», y se sustituye por la respuesta con las citas comprobadas al terminar. No cambia la respuesta ni su coste."

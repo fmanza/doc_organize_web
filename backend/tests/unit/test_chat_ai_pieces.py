@@ -266,3 +266,16 @@ def test_answer_schema_caps_claims_and_citations() -> None:
     assert claims["maxItems"] == library_answer.MAX_CLAIMS
     assert claims["items"]["properties"]["citations"]["maxItems"] == library_answer.MAX_CITATIONS_PER_CLAIM
     assert "maxItems" not in grounded_answer_schema()["properties"]["claims"]
+
+
+def test_without_copies_keeps_the_first_of_each_text_in_order() -> None:
+    first, copy, other, unhashed = (
+        _passage("A", ordinal=1),
+        _passage("A", ordinal=2),
+        _passage("B", ordinal=3),
+        _passage("C", ordinal=4),
+    )
+    other = RetrievedPassage(**{**other.__dict__, "content_hash": "otro"})
+    unhashed = RetrievedPassage(**{**unhashed.__dict__, "content_hash": ""})
+    twin = RetrievedPassage(**{**unhashed.__dict__, "ordinal": 5})
+    assert answer.without_copies([first, copy, other, unhashed, twin]) == [first, other, unhashed, twin]
