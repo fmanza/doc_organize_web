@@ -136,6 +136,8 @@ class _State:
     embed_reused: int = 0
     #: Guarda el borrador de la respuesta mientras se escribe (fase 15, iteración 2); ``None`` = sin streaming.
     draft: Callable[[list[str]], None] | None = None
+    #: Prompt con el que se generó el turno (F1: las preguntas usan ``chat_ai_prompt_version``).
+    prompt_version: str = compose.PROMPT_VERSION
 
     def _count(self) -> None:
         self.calls += 1
@@ -567,7 +569,7 @@ def _answer(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
             question,
             visible=loaded.scope.visible,
             limit=candidates or max_passages * 2,
-            per_document=compose.PER_DOCUMENT,
+            per_document=settings.chat_ai_per_document,
             expected_keys=loaded.scope.expected_keys,
         )
     except SearchTooBroadError:
@@ -582,6 +584,8 @@ def _answer(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
         passages, rerank_warning = _rerank(state, project, question, passages)
         if rerank_warning:
             warnings.append(rerank_warning)
+    if settings.chat_ai_skip_copies:
+        passages = compose.without_copies(passages)
     passages = passages[:max_passages]
     if not passages:
         return _Outcome(
@@ -594,8 +598,14 @@ def _answer(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
             generation=retrieval.generation,
             extra={"local_only_removed": dropped},
         )
+    state.prompt_version = f"answer_v{settings.chat_ai_prompt_version}"
     fixed = compose.messages_for(
-        "answer", request=question, sources=[], history=loaded.history, instructions=_instructions(loaded)
+        "answer",
+        request=question,
+        sources=[],
+        history=loaded.history,
+        instructions=_instructions(loaded),
+        version=state.prompt_version,
     )
     selection = compose.select_sources(
         passages, budget_tokens=_budget(state, fixed), max_passages=max_passages, redact=_redactor(state)
@@ -611,6 +621,7 @@ def _answer(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
         sources=selection.sources,
         history=loaded.history,
         instructions=_instructions(loaded),
+        version=state.prompt_version,
     )
     checked = _generate_and_validate(state, messages, selection.sources, stream=True)
     result = checked.validation.answer
@@ -672,7 +683,7 @@ def _rerank(
     query, *vectors = result.vectors
     similarity = {index: rerank.cosine(query, vector) for index, vector in zip(eligible, vectors, strict=False)}
     state.rerank = "embeddings"
-    return rerank.fuse(passages, similarity), None
+    return rerank.fuse(passages, similarity, k=state.ctx.settings.chat_ai_rerank_k), None
 
 
 def _without_local_only(
@@ -903,7 +914,7 @@ def _save(ctx: JobContext, loaded: _Loaded, outcome: _Outcome, state: _State) ->
         "model": state.model,
         "served_model": state.served_model,
         "destination": state.destination,
-        "prompt_version": compose.PROMPT_VERSION,
+        "prompt_version": state.prompt_version,
         "response_format": state.response_format,
         "usage": state.usage(),
         "validation": {"removed": outcome.removed, "downgraded": outcome.downgraded, "retried": outcome.retried},
@@ -967,7 +978,7 @@ def _fail(ctx: JobContext, turn_id: int, code: str, state: _State) -> None:
             "model": state.model,
             "served_model": state.served_model,
             "destination": state.destination,
-            "prompt_version": compose.PROMPT_VERSION,
+            "prompt_version": state.prompt_version,
             "usage": state.usage(),
             "phases_ms": dict(state.phases),
         }

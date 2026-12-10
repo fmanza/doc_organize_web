@@ -395,6 +395,22 @@
         "label": "Pasajes que se reordenan",
         "hint": "Pasajes de la búsqueda que se envían al modelo de embeddings para reordenarlos en cada pregunta."
       },
+      "chat_ai_rerank_k": {
+        "label": "Peso de los primeros puestos al reordenar",
+        "hint": "Constante de la combinación de la búsqueda y los embeddings (RRF). Con un valor menor pesan más los primeros puestos de cada orden."
+      },
+      "chat_ai_prompt_version": {
+        "label": "Versión del prompt de las preguntas",
+        "hint": "3 (answer_v3) pide al modelo que no responda si las fuentes solo tratan el tema sin responder y que cite todas las fuentes que aportan. 2 (answer_v2) es la versión anterior."
+      },
+      "chat_ai_per_document": {
+        "label": "Pasajes por documento",
+        "hint": "En las preguntas con IA, cuántos pasajes de un mismo documento se envían al modelo como mucho. Con menos, caben más documentos distintos."
+      },
+      "chat_ai_skip_copies": {
+        "label": "No enviar copias del mismo texto",
+        "hint": "En las preguntas con IA, si dos pasajes tienen el mismo texto (un documento copiado en otro), se envía solo uno y su hueco lo ocupa otro pasaje."
+      },
       "chat_ai_stream": {
         "label": "Mostrar la respuesta mientras se escribe",
         "hint": "En las preguntas, resúmenes y comparaciones con IA, el texto aparece según lo escribe el modelo, marcado «Sin verificar», y se sustituye por la respuesta con las citas comprobadas al terminar. No cambia la respuesta ni su coste."

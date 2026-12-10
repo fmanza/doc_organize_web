@@ -25,10 +25,10 @@ import sys
 import tempfile
 import time
 import unicodedata
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from types import SimpleNamespace
 from typing import Any, Final, cast
 
@@ -87,6 +87,14 @@ class _Row:
     estimated: bool
     seconds: float
     warnings: list[str] = field(default_factory=list)
+    #: Con ``--stream`` (F1, M1): segundos hasta la primera afirmación visible en el borrador, o ``None`` si no hubo.
+    first_draft_seconds: float | None = None
+    #: F1, diagnóstico: esperadas entre los candidatos de la búsqueda (antes de reordenar y recortar).
+    expected_candidates: int = 0
+    #: F1, diagnóstico: esperadas entregadas al modelo, o con una copia equivalente entregada en su lugar.
+    expected_supplied_or_copy: int = 0
+    #: F1, mejora C: similitud (coseno) del pasaje más parecido a la pregunta, si hubo reordenación.
+    top_similarity: float | None = None
 
 
 def connection_from_env(destination: str, *, rerank: bool = False) -> Any:
@@ -110,15 +118,28 @@ def connection_from_env(destination: str, *, rerank: bool = False) -> Any:
     return AiConnection(family="litellm", values={k: v for k, v in values.items() if v}, timeout_s=timeout, retries=1)
 
 
-def _settings(data_dir: Path, *, rerank: bool = False) -> Any:
-    """Los ajustes del chat que lee el job, con los valores por defecto (y, con ``rerank``, la reordenación)."""
+def _settings(
+    data_dir: Path,
+    *,
+    rerank: bool = False,
+    per_document: int | None = None,
+    skip_copies: bool = False,
+    rerank_candidates: int | None = None,
+    rerank_k: int | None = None,
+    overrides: dict[str, Any] | None = None,
+) -> Any:
+    """Los ajustes del chat que lee el job, con los valores por defecto (y, con ``rerank``, la reordenación; con
+    ``per_document`` y ``skip_copies``, los de la mejora A de F1)."""
     from app.core.config import Settings
 
     defaults = Settings.model_fields
     return SimpleNamespace(
         data_dir=data_dir,
         chat_ai_rerank=rerank,
-        chat_ai_rerank_candidates=defaults["chat_ai_rerank_candidates"].default,
+        chat_ai_rerank_candidates=rerank_candidates or defaults["chat_ai_rerank_candidates"].default,
+        chat_ai_rerank_k=rerank_k or defaults["chat_ai_rerank_k"].default,
+        chat_ai_per_document=per_document or defaults["chat_ai_per_document"].default,
+        chat_ai_skip_copies=skip_copies,
         **{
             name: defaults[name].default
             for name in (
@@ -126,8 +147,10 @@ def _settings(data_dir: Path, *, rerank: bool = False) -> Any:
                 "chat_ai_context_tokens",
                 "chat_ai_max_calls",
                 "chat_ai_turn_timeout_seconds",
+                "chat_ai_prompt_version",
             )
-        },
+        }
+        | (overrides or {}),
     )
 
 
@@ -138,6 +161,67 @@ def nfc_paths(paths: Iterable[str]) -> set[str]:
     True
     """
     return {unicodedata.normalize("NFC", path) for path in paths}
+
+
+def context_scope(documents: Sequence[dict[str, Any]], *, versions: str = "current") -> Callable[..., bool]:
+    """``visible`` del ámbito por omisión de la web (F1, paso 0): los documentos del contexto organizado y, con
+    ``versions="current"``, sin las versiones sustituidas (``is_current`` falso), como ``scope.resolve``.
+
+    ``documents`` son las filas ``context_documents`` del proyecto (``path`` relativo a la carpeta de origen y
+    ``is_current``). La salida de cada una es su ruta con la extensión ``.md``, en NFC.
+
+    >>> visible = context_scope([{"path": "A/x_v2.pptx", "is_current": True}, {"path": "A/x_v1.pptx", "is_current": False}])
+    >>> visible("A/x_v2.md", None, None), visible("A/x_v1.md", None, None), visible("B/otro.md", None, None)
+    (True, False, False)
+    >>> context_scope([{"path": "A/x_v1.pptx", "is_current": False}], versions="all")("A/x_v1.md", None, None)
+    True
+    """
+    allowed = nfc_paths(
+        str(PurePosixPath(doc["path"]).with_suffix(".md"))
+        for doc in documents
+        if versions == "all" or doc.get("is_current") is not False
+    )
+
+    def visible(output: str, source: str | None, key: str | None) -> bool:
+        return unicodedata.normalize("NFC", output) in allowed
+
+    return visible
+
+
+#: Parte de los pasajes (del documento más corto) que deben coincidir para tratar dos documentos como copias.
+COPY_SHARE: Final = 0.8
+
+
+def covered_by_copies(
+    expected: set[str], supplied: set[str], hashes: dict[str, set[str]], *, share: float = COPY_SHARE
+) -> int:
+    """Esperadas entregadas o con una copia entregada en su lugar (comparten al menos ``share`` de las huellas de
+    pasaje del más corto).
+
+    >>> covered_by_copies({"a", "b", "c"}, {"a", "b2"}, {"b": {"1", "2"}, "b2": {"1", "2", "3"}, "c": {"9"}})
+    2
+    """
+    covered = 0
+    for wanted in expected:
+        if wanted in supplied:
+            covered += 1
+            continue
+        own = hashes.get(wanted, set())
+        for other in supplied:
+            theirs = hashes.get(other, set())
+            if own and theirs and len(own & theirs) >= share * min(len(own), len(theirs)):
+                covered += 1
+                break
+    return covered
+
+
+def _hashes(project_state: Path, outputs: set[str]) -> dict[str, set[str]]:
+    """Huellas de pasaje por salida, en NFC (las rutas del índice pueden estar en NFD)."""
+    from app.domain.passages.query import passage_hashes
+
+    variants = sorted({form for o in outputs for form in (o, unicodedata.normalize("NFD", o))})
+    found = passage_hashes(project_state, variants) or {}
+    return {unicodedata.normalize("NFC", output): set(rows.values()) for output, rows in found.items()}
 
 
 def _published_invalid(claims: Sequence[Any], sources: dict[str, Any]) -> int:
@@ -155,8 +239,32 @@ def _published_invalid(claims: Sequence[Any], sources: dict[str, Any]) -> int:
     return invalid
 
 
-def answer_one(question: str, *, settings: Any, connection: Any, destination: str) -> tuple[Any, Any]:
-    """Responde ``question`` con el camino del job; devuelve el resultado y el estado (uso, llamadas)."""
+class _FirstDraft:
+    """Borrador de ``--stream``: anota cuándo llega la primera afirmación visible y descarta el texto."""
+
+    def __init__(self) -> None:
+        self.start = time.perf_counter()
+        self.seconds: float | None = None
+
+    def __call__(self, claims: list[str]) -> None:
+        if self.seconds is None and any(claim.strip() for claim in claims):
+            self.seconds = time.perf_counter() - self.start
+
+
+def answer_one(
+    question: str,
+    *,
+    settings: Any,
+    connection: Any,
+    destination: str,
+    draft: _FirstDraft | None = None,
+    visible: Callable[..., bool] | None = None,
+) -> tuple[Any, Any]:
+    """Responde ``question`` con el camino del job; devuelve el resultado y el estado (uso, llamadas).
+
+    Con ``draft``, las llamadas van en streaming como con ``chat_ai_stream`` y ``draft.seconds`` dice cuándo se vio
+    la primera afirmación. Con ``visible``, el ámbito del turno (``context_scope``); sin él, todos los convertidos.
+    """
     from app.jobs.operations import chat
 
     state = chat._State(
@@ -166,11 +274,12 @@ def answer_one(question: str, *, settings: Any, connection: Any, destination: st
         deadline=time.monotonic() + settings.chat_ai_turn_timeout_seconds,
     )
     state.destination = destination
+    state.draft = draft
     loaded = SimpleNamespace(
         turn_id=0,
         operation="answer",
         request={"text": question},
-        scope=SimpleNamespace(visible=None, expected_keys=None),
+        scope=SimpleNamespace(visible=visible, expected_keys=None),
         history=[],
         availability=None,
     )
@@ -186,11 +295,101 @@ def answer_one(question: str, *, settings: Any, connection: Any, destination: st
     return outcome, state
 
 
+#: Órdenes de prueba para la reordenación (F1, diagnóstico): ``rrf`` es el del chat.
+ORDERS: Final = ("rrf", "rrf_k10", "rrf_embed2", "embed", "doc_round_robin")
+
+
+def order_variant(name: str) -> Callable[..., list[Any]]:
+    """Sustituto de ``rerank.fuse`` para ``--order``: los mismos datos (orden de BM25 y similitudes), otra forma de
+    combinarlos.
+
+    - ``rrf_k10``: RRF con k=10 (pesan más los primeros puestos).
+    - ``rrf_embed2``: RRF con el doble de peso para el puesto por embeddings.
+    - ``embed``: solo por similitud; los que no se embebieron, detrás y en orden de BM25.
+    - ``doc_round_robin``: RRF y después un pasaje de cada documento por turnos, en el orden de su mejor pasaje.
+
+    >>> order_variant("embed")(["a", "b", "c"], {0: 0.1, 1: 0.9})
+    ['b', 'a', 'c']
+    >>> order_variant("rrf_embed2")(["a", "b"], {0: 0.1, 1: 0.9})
+    ['b', 'a']
+    """
+    from app.domain.chat import rerank
+
+    fuse = rerank.fuse
+
+    def _weighted(items: Sequence[Any], similarity: Mapping[int, float], *, k: int, weight: float) -> list[Any]:
+        semantic = {index: rank for rank, index in enumerate(sorted(similarity, key=lambda i: (-similarity[i], i)))}
+
+        def score(index: int) -> float:
+            value = 1.0 / (k + index + 1)
+            if index in semantic:
+                value += weight / (k + semantic[index] + 1)
+            return value
+
+        return [items[i] for i in sorted(range(len(items)), key=lambda i: (-score(i), i))]
+
+    def _embed(items: Sequence[Any], similarity: Mapping[int, float], **_: Any) -> list[Any]:
+        ranked = sorted(similarity, key=lambda i: (-similarity[i], i))
+        return [items[i] for i in ranked] + [items[i] for i in range(len(items)) if i not in similarity]
+
+    def _round_robin(items: Sequence[Any], similarity: Mapping[int, float], **_: Any) -> list[Any]:
+        groups: dict[str, list[Any]] = {}
+        for item in fuse(items, similarity):
+            groups.setdefault(str(getattr(item, "output", item)), []).append(item)
+        ordered: list[Any] = []
+        while any(groups.values()):
+            for group in groups.values():
+                if group:
+                    ordered.append(group.pop(0))
+        return ordered
+
+    variants: dict[str, Callable[..., list[Any]]] = {
+        "rrf": fuse,
+        "rrf_k10": lambda items, similarity, **_: _weighted(items, similarity, k=10, weight=1.0),
+        "rrf_embed2": lambda items, similarity, **_: _weighted(items, similarity, k=rerank.RRF_K, weight=2.0),
+        "embed": _embed,
+        "doc_round_robin": _round_robin,
+    }
+    return variants[name]
+
+
+def _skip_generation() -> Callable[[], None]:
+    """Sustituye la llamada al modelo por una respuesta vacía (``--retrieval-only``): el turno elige sus fuentes como
+    siempre y termina sin afirmaciones, y solo cuentan las fuentes que llegarían al modelo, que no dependen de él (F1,
+    mejora A). Devuelve con qué deshacerlo."""
+    from app.integrations.doc_organize import answer as library
+    from app.jobs.operations import chat
+
+    def _empty(state: Any, messages: Any, sources: Any, **_: Any) -> Any:
+        empty = library.Answer(status="partial")
+        return chat._Checked([], library.Validation(status="partial", checks=(), answer=empty), 0, 0, False)
+
+    original = chat._generate_and_validate
+    setattr(chat, "_generate_and_validate", _empty)  # noqa: B010 - sustitución temporal
+
+    def _restore() -> None:
+        setattr(chat, "_generate_and_validate", original)  # noqa: B010
+
+    return _restore
+
+
 def measure(
-    conversion: Path, queries: QuerySet, *, connection: Any, destination: str, work: Path, rerank: bool = False
+    conversion: Path,
+    queries: QuerySet,
+    *,
+    connection: Any,
+    destination: str,
+    work: Path,
+    rerank: bool = False,
+    stream: bool = False,
+    visible: Callable[..., bool] | None = None,
+    per_document: int | None = None,
+    skip_copies: bool = False,
+    rerank_candidates: int | None = None,
+    rerank_k: int | None = None,
+    overrides: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Construye el índice en ``work`` y responde cada consulta. Solo cifras."""
-    from app.domain.chat.answer import final_status, has_coverage_warning
     from app.domain.passages.store import update
     from app.integrations.doc_organize.conversion_json import read_conversion_json
 
@@ -198,21 +397,108 @@ def measure(
     project_state = data_dir / "projects" / str(PROJECT_ID)
     project_state.mkdir(parents=True)
     stats = update(project_state, conversion, folders=[], read_json=read_conversion_json)
-    settings = _settings(data_dir, rerank=rerank)
+    settings = _settings(
+        data_dir,
+        rerank=rerank,
+        per_document=per_document,
+        skip_copies=skip_copies,
+        rerank_candidates=rerank_candidates,
+        rerank_k=rerank_k,
+        overrides=overrides,
+    )
     if rerank:
         from app.jobs.operations import chat
 
         # El tiempo de los embeddings no se resta al de responder (comparable con la medición sin reordenar).
         settings.chat_ai_turn_timeout_seconds += int(chat.RERANK_MAX_SECONDS)
     rows: list[_Row] = []
-    for query in queries.queries:
+    candidates: list[str] = []
+    similarity_seen: list[float] = []
+    from app.domain.chat import rerank as rerank_module
+    from app.jobs.operations import chat as chat_operation
+
+    current_fuse = rerank_module.fuse
+
+    def _fuse_recording(items: Any, similarity: Any, **kwargs: Any) -> Any:
+        similarity_seen[:] = [max(similarity.values())] if similarity else []
+        return current_fuse(items, similarity, **kwargs)
+
+    setattr(rerank_module, "fuse", _fuse_recording)  # noqa: B010 - sustitución temporal
+
+    original_retrieve = getattr(chat_operation, "retrieve_passages")  # noqa: B009 - se sustituye y se repone
+
+    def _recording(*args: Any, **kwargs: Any) -> Any:
+        result = original_retrieve(*args, **kwargs)
+        candidates[:] = [passage.output for passage in result.passages]
+        return result
+
+    setattr(chat_operation, "retrieve_passages", _recording)  # noqa: B010
+    try:
+        _answer_all(
+            queries,
+            rows,
+            candidates,
+            project_state,
+            settings,
+            connection,
+            destination,
+            stream,
+            visible,
+            similarity_seen,
+        )
+    finally:
+        setattr(chat_operation, "retrieve_passages", original_retrieve)  # noqa: B010
+        setattr(rerank_module, "fuse", current_fuse)  # noqa: B010
+    return _report(rows, stats)
+
+
+def _answer_all(
+    queries: QuerySet,
+    rows: list[_Row],
+    candidates: list[str],
+    project_state: Path,
+    settings: Any,
+    connection: Any,
+    destination: str,
+    stream: bool,
+    visible: Callable[..., bool] | None,
+    similarity_seen: list[float],
+) -> None:
+    from app.domain.chat.answer import final_status, has_coverage_warning
+
+    total = len(queries.queries)
+    for number, query in enumerate(queries.queries, start=1):
+        if number % 10 == 0 or number == total:
+            print(f"{number}/{total}", file=sys.stderr, flush=True)  # noqa: T201 - avance, sin texto de consultas
+        draft = _FirstDraft() if stream else None
+        candidates.clear()
+        similarity_seen.clear()
         start = time.perf_counter()
-        outcome, state = answer_one(query.question, settings=settings, connection=connection, destination=destination)
+        outcome, state = answer_one(
+            query.question,
+            settings=settings,
+            connection=connection,
+            destination=destination,
+            draft=draft,
+            visible=visible,
+        )
         seconds = time.perf_counter() - start
+        first = draft.seconds if draft is not None else None
         expected = nfc_paths(query.expected_sources)
         if isinstance(outcome, str):
-            rows.append(_row(query, state, seconds, status="error", error=outcome, expected=len(expected)))
+            rows.append(
+                _row(
+                    query,
+                    state,
+                    seconds,
+                    status="error",
+                    error=outcome,
+                    expected=len(expected),
+                    first_draft_seconds=first,
+                )
+            )
             continue
+        top = similarity_seen[0] if similarity_seen else None
         status = final_status(
             outcome.status,
             coverage_warnings=has_coverage_warning(outcome.warnings),
@@ -220,6 +506,8 @@ def measure(
         )
         cited = nfc_paths(outcome.sources[sid].passage.output for claim in outcome.claims for sid, _ in claim.citations)
         supplied = nfc_paths(source.passage.output for source in outcome.sources.values())
+        found = nfc_paths(candidates)
+        copies = _hashes(project_state, expected | supplied) if expected - supplied else {}
         rows.append(
             _row(
                 query,
@@ -235,9 +523,16 @@ def measure(
                 expected=len(expected),
                 expected_cited=len(expected & cited),
                 expected_supplied=len(expected & supplied),
+                expected_candidates=len(expected & found),
+                expected_supplied_or_copy=covered_by_copies(expected, supplied, copies),
+                top_similarity=top,
                 warnings=sorted({w.split(":")[0] for w in outcome.warnings}),
+                first_draft_seconds=first,
             )
         )
+
+
+def _report(rows: Sequence[_Row], stats: Any) -> dict[str, Any]:
     return {
         "index": {"documents": stats.documents, "passages": stats.passages, "not_indexed": stats.not_indexed},
         "all": summarize(rows),
@@ -268,6 +563,7 @@ def _row(query: Any, state: Any, seconds: float, **values: Any) -> _Row:
             "expected_cited": 0,
             "expected_supplied": 0,
             "error": None,
+            "first_draft_seconds": None,
             **values,
         },
     )
@@ -278,6 +574,23 @@ def _percentile(values: Sequence[float], q: float) -> float:
         return 0.0
     ordered = sorted(values)
     return ordered[min(len(ordered) - 1, round(q * (len(ordered) - 1)))]
+
+
+#: Umbrales de similitud que se prueban para la abstención (F1, mejora C).
+SIMILARITY_GRID: Final = tuple(round(0.30 + 0.025 * i, 3) for i in range(21))
+
+
+def similarity_thresholds(rows: Sequence[_Row]) -> dict[str, dict[str, int]]:
+    """Por umbral: preguntas sin respuesta que se abstendrían y con respuesta que se perderían si el turno terminara
+    en ``no_evidence`` cuando el mejor pasaje no llega al umbral (solo cifras)."""
+    measured = [r for r in rows if r.top_similarity is not None]
+    return {
+        str(t): {
+            "unanswerable_abstained": sum(1 for r in measured if not r.answerable and (r.top_similarity or 0) < t),
+            "answerable_lost": sum(1 for r in measured if r.answerable and (r.top_similarity or 0) < t),
+        }
+        for t in SIMILARITY_GRID
+    }
 
 
 def summarize(rows: Sequence[_Row]) -> dict[str, Any]:
@@ -292,10 +605,13 @@ def summarize(rows: Sequence[_Row]) -> dict[str, Any]:
     abstention = sum(1 for r in unanswerable if r.status in ABSTENTION) / len(unanswerable) if unanswerable else None
     recall = sum(r.expected_cited for r in answerable) / expected if expected else None
     supplied = sum(r.expected_supplied for r in answerable) / expected if expected else None
+    found = sum(r.expected_candidates for r in answerable) / expected if expected else None
+    or_copy = sum(r.expected_supplied_or_copy for r in answerable) / expected if expected else None
     retrieve = [r.retrieve_ms / 1000 for r in rows]
     altered = sum(r.removed + r.downgraded for r in rows) / proposed if proposed else 0.0
     invalid = sum(r.invalid_published for r in rows)
     seconds = [r.seconds for r in rows]
+    first_drafts = [r.first_draft_seconds for r in rows if r.first_draft_seconds is not None]
     return {
         "queries": len(rows),
         "answerable": len(answerable),
@@ -308,6 +624,9 @@ def summarize(rows: Sequence[_Row]) -> dict[str, Any]:
         "abstention_unanswerable": None if abstention is None else round(abstention, 4),
         "expected_cited_recall": None if recall is None else round(recall, 4),
         "expected_supplied_recall": None if supplied is None else round(supplied, 4),
+        "expected_candidate_recall": None if found is None else round(found, 4),
+        "expected_supplied_or_copy_recall": None if or_copy is None else round(or_copy, 4),
+        "similarity_thresholds": similarity_thresholds(rows),
         "retrieve_p95_seconds": round(_percentile(retrieve, 0.95), 2),
         "removed_or_downgraded": round(altered, 4),
         "retried": sum(1 for r in rows if r.retried),
@@ -315,6 +634,12 @@ def summarize(rows: Sequence[_Row]) -> dict[str, Any]:
         "latency_seconds": {
             "p50": round(statistics.median(seconds), 2) if seconds else 0.0,
             "p95": round(_percentile(seconds, 0.95), 2),
+        },
+        # M1: tiempo hasta la primera afirmación visible (solo con --stream; las abstenciones no muestran ninguna).
+        "first_draft_seconds": {
+            "turns": len(first_drafts),
+            "p50": round(statistics.median(first_drafts), 2) if first_drafts else None,
+            "p95": round(_percentile(first_drafts, 0.95), 2) if first_drafts else None,
         },
         "usage": {
             "calls": sum(r.calls for r in rows),
@@ -354,6 +679,19 @@ def summary_markdown(report: dict[str, Any]) -> str:
             f"| {data['expected_supplied_recall']} | {data['expected_cited_recall']} | {data['removed_or_downgraded']} "
             f"| {data['latency_seconds']['p95']} | {data['retrieve_p95_seconds']} | {data['usage']['calls']} |"
         )
+    if report.get("stream"):
+        lines += [
+            "",
+            "Primera afirmación visible (streaming):",
+            "",
+            "| Conjunto | Turnos con borrador | p50 (s) | p95 (s) |",
+            "|---|---|---|---|",
+        ]
+        for name, data in report["result"].items():
+            if name == "index":
+                continue
+            first = data["first_draft_seconds"]
+            lines.append(f"| {name} | {first['turns']} | {first['p50']} | {first['p95']} |")
     lines += ["", f"Umbrales: `{json.dumps(THRESHOLDS)}`", ""]
     return "\n".join(lines)
 
@@ -366,7 +704,32 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--destination", choices=("local", "external"), default="external")
     parser.add_argument("--out", type=Path, default=BACKEND.parent / "build" / "logs" / "chat_answers.json")
     parser.add_argument("--rerank", action="store_true", help="Reordenar con embeddings (tarea embed, fase 15)")
+    parser.add_argument(
+        "--stream", action="store_true", help="Responder en streaming y medir la primera afirmación visible (F1, M1)"
+    )
+    parser.add_argument(
+        "--context-documents",
+        type=Path,
+        help="JSON con las filas context_documents del proyecto (path, is_current): mide con el ámbito por omisión de "
+        "la web, contexto organizado y solo versiones vigentes (F1, paso 0)",
+    )
+    parser.add_argument("--per-document", type=int, choices=range(1, 6), help="Pasajes por documento (F1, mejora A)")
+    parser.add_argument("--order", choices=ORDERS, default="rrf", help="Orden de la reordenación (F1, diagnóstico)")
+    parser.add_argument("--prompt-version", type=int, choices=(2, 3), help="chat_ai_prompt_version (F1)")
+    parser.add_argument("--max-passages", type=int, help="Pasajes como mucho al modelo (chat_ai_max_passages)")
+    parser.add_argument("--context-tokens", type=int, help="Tokens de contexto por llamada (chat_ai_context_tokens)")
+    parser.add_argument("--rerank-k", type=int, help="Constante de RRF de la reordenación (chat_ai_rerank_k)")
+    parser.add_argument("--rerank-candidates", type=int, help="Pasajes de BM25 que se reordenan (F1, diagnóstico)")
+    parser.add_argument("--skip-copies", action="store_true", help="No enviar copias del mismo texto (F1, mejora A)")
+    parser.add_argument(
+        "--retrieval-only",
+        action="store_true",
+        help="Sin modelo de respuestas: solo las fuentes que llegarían al modelo (F1, mejora A)",
+    )
     args = parser.parse_args(argv)
+    visible = None
+    if args.context_documents:
+        visible = context_scope(json.loads(args.context_documents.read_text(encoding="utf-8")))
     connection = connection_from_env(args.destination, rerank=args.rerank)
     rerank_seconds = None
     if args.rerank:
@@ -391,14 +754,39 @@ def main(argv: Sequence[str] | None = None) -> int:
             conversion = Path(args.conversion)
             queries = QuerySet.model_validate_json(args.queries.read_text(encoding="utf-8"))
             corpus = "proporcionado"
-        result = measure(
-            conversion,
-            queries,
-            connection=connection,
-            destination=args.destination,
-            work=work / "w",
-            rerank=args.rerank,
-        )
+        restore = _skip_generation() if args.retrieval_only else None
+        from app.domain.chat import rerank as rerank_module
+
+        original_fuse = rerank_module.fuse
+        setattr(rerank_module, "fuse", order_variant(args.order))  # noqa: B010 - sustitución temporal
+        try:
+            result = measure(
+                conversion,
+                queries,
+                connection=connection,
+                destination=args.destination,
+                work=work / "w",
+                rerank=args.rerank,
+                stream=args.stream,
+                visible=visible,
+                per_document=args.per_document,
+                skip_copies=args.skip_copies,
+                rerank_candidates=args.rerank_candidates,
+                rerank_k=args.rerank_k,
+                overrides={
+                    name: value
+                    for name, value in (
+                        ("chat_ai_max_passages", args.max_passages),
+                        ("chat_ai_context_tokens", args.context_tokens),
+                        ("chat_ai_prompt_version", args.prompt_version),
+                    )
+                    if value
+                },
+            )
+        finally:
+            setattr(rerank_module, "fuse", original_fuse)  # noqa: B010
+            if restore is not None:
+                restore()
     report = {
         "report_version": REPORT_VERSION,
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
@@ -407,6 +795,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         "model": connection.model_for("answer"),
         "rerank": connection.model_for("embed") if args.rerank else None,
         "rerank_max_seconds": rerank_seconds,
+        "stream": args.stream,
+        "scope": "context_current" if visible else "all_converted",
+        "per_document": args.per_document,
+        "skip_copies": args.skip_copies,
+        "rerank_candidates": args.rerank_candidates,
+        "order": args.order,
+        "rerank_k": args.rerank_k,
+        "max_passages": args.max_passages,
+        "prompt_version": args.prompt_version,
+        "context_tokens": args.context_tokens,
+        "retrieval_only": args.retrieval_only,
         "thresholds": THRESHOLDS,
         "result": result,
     }

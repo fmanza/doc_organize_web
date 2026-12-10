@@ -574,6 +574,23 @@ se citan (en el diagnóstico del §8, sobre todo copias o versiones de una fuent
 | Consulta visual de figuras | Viable: `gpt-4.1` (externo) y `qwen3.5:9b` (local) aceptan imágenes por el proxy (prueba del 2026-12-08); `qwen2.5` 7B las rechaza y `qwen3.8:27b` no respondió en la prueba. Falta decidir el destino de las imágenes (ADR-020) y medir |
 | Reordenación con embeddings | Hecha y desactivada (§11); repetir con un `held_out` mayor o un modelo de embeddings mejor |
 
+**Mejoras simples de F1** (2026-12-10; `dev` de 47 consultas y `held_out` de 21 escritas antes de buscar, `gpt-4.1`,
+3 pasadas por cifra por el ruido de unas 0,08 entre pasadas). Ninguna pasa su puerta; los ajustes quedan con el
+comportamiento anterior por omisión:
+
+| Ajuste | Por omisión | Resultado |
+|---|---|---|
+| `chat_ai_per_document` | 3 | 2 o 4 pasajes por documento no mejora las fuentes que llegan en `dev` |
+| `chat_ai_skip_copies` | desactivado | Saltar copias casi idénticas no mejora en `dev` |
+| `chat_ai_rerank_k` | 60 | k=10 sube las fuentes que llegan en `dev` (0,73 → 0,77) pero no en `held_out` (0,69) |
+| `chat_ai_max_passages` = 20 (ya existía) | 12 | Llegan más fuentes en `held_out` (0,69 → 0,76), pero en `dev` cita menos (0,52 → 0,49), retira más (0,22) y gasta un 63 % más de tokens |
+| `chat_ai_prompt_version` = 3 | 2 | Se abstiene más en `dev` (0,40 → 0,60) pero deja sin responder 2 preguntas con respuesta y retira más (0,24) |
+
+Un umbral de similitud para abstenerse no separa las preguntas con respuesta de las que no la tienen. Con 120
+candidatos están todas las fuentes esperadas: lo que se pierde es el orden y el corte a 12 pasajes, y lo que más
+falla es citar lo que sí llega. La siguiente candidata sigue siendo la búsqueda iterativa con agentes; queda pendiente
+medir Sonnet cuando haya cuota.
+
 ## Alternativas descartadas
 
 - **Producto externo de chat o RAG** (servidor aparte con su propia autenticación): duplica permisos, tenants,

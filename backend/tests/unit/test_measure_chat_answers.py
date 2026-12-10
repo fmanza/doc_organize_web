@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sys
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -93,3 +94,109 @@ def test_synthetic_measurement_with_rerank_embeds_and_reports_coverage(litellm: 
     assert litellm.sent(path="/embeddings")
     assert overall["expected_supplied_recall"] is not None and overall["retrieve_p95_seconds"] >= 0
     assert "rerank_unavailable" not in overall["warnings"] and "rerank_failed" not in overall["warnings"]
+
+
+def test_synthetic_measurement_with_stream_reports_first_draft(litellm: FakeLiteLLM, tmp_path: Path) -> None:
+    """F1 (M1): con ``--stream`` las respuestas van en streaming y se mide la primera afirmación visible."""
+    out = tmp_path / "stream.json"
+    assert script.main(["--synthetic", "--stream", "--out", str(out)]) == 0
+    report = json.loads(out.read_text(encoding="utf-8"))
+    overall = report["result"]["all"]
+    assert report["stream"] is True
+    assert any(r.body.get("stream") for r in litellm.sent())
+    first = overall["first_draft_seconds"]
+    assert 0 < first["turns"] <= overall["queries"]
+    assert 0 <= first["p50"] <= first["p95"] <= overall["latency_seconds"]["p95"]
+    assert "Primera afirmación visible" in out.with_suffix(".md").read_text(encoding="utf-8")
+
+
+def test_without_stream_there_is_no_first_draft(litellm: FakeLiteLLM, tmp_path: Path) -> None:
+    out = tmp_path / "plain.json"
+    assert script.main(["--synthetic", "--out", str(out)]) == 0
+    report = json.loads(out.read_text(encoding="utf-8"))
+    assert report["stream"] is False
+    assert report["result"]["all"]["first_draft_seconds"] == {"turns": 0, "p50": None, "p95": None}
+    assert not any(r.body.get("stream") for r in litellm.sent())
+
+
+def test_context_documents_restrict_the_scope(litellm: FakeLiteLLM, tmp_path: Path) -> None:
+    """F1, paso 0: con un contexto vacío ningún documento es visible y todas las consultas quedan sin evidencia."""
+    out, context = tmp_path / "answers.json", tmp_path / "context.json"
+    context.write_text("[]", encoding="utf-8")
+    assert script.main(["--synthetic", "--context-documents", str(context), "--out", str(out)]) == 0
+    report = json.loads(out.read_text(encoding="utf-8"))
+    assert report["scope"] == "context_current"
+    assert report["result"]["all"]["statuses"] == {"no_evidence": report["result"]["all"]["queries"]}
+    assert report["result"]["all"]["usage"]["calls"] == 0
+
+
+def test_context_scope_hides_superseded_and_matches_nfd() -> None:
+    visible = script.context_scope(
+        [{"path": "ENS/Categorización_v2.pdf", "is_current": None}, {"path": "ENS/Guía_v1.docx", "is_current": False}]
+    )
+    assert visible(unicodedata.normalize("NFD", "ENS/Categorización_v2.md"), None, None)
+    assert not visible("ENS/Guía_v1.md", None, None)
+
+
+def test_retrieval_only_never_calls_the_answer_model(litellm: FakeLiteLLM, tmp_path: Path) -> None:
+    from app.jobs.operations import chat
+
+    original = chat._generate_and_validate
+    out = tmp_path / "answers.json"
+    assert script.main(["--synthetic", "--retrieval-only", "--per-document", "1", "--out", str(out)]) == 0
+    report = json.loads(out.read_text(encoding="utf-8"))
+    assert report["retrieval_only"] is True and report["per_document"] == 1
+    overall = report["result"]["all"]
+    assert overall["expected_supplied_recall"] > 0
+    assert overall["expected_candidate_recall"] >= overall["expected_supplied_recall"]
+    assert overall["expected_supplied_or_copy_recall"] >= overall["expected_supplied_recall"]
+    assert not litellm.sent("answer")
+    assert chat._generate_and_validate is original
+
+
+def test_round_robin_takes_one_passage_per_document_in_turn() -> None:
+    from types import SimpleNamespace
+
+    a1, a2, b1, c1 = (SimpleNamespace(output=o, n=n) for o, n in (("a", 1), ("a", 2), ("b", 1), ("c", 1)))
+    ordered = script.order_variant("doc_round_robin")([a1, a2, b1, c1], {})
+    assert ordered == [a1, b1, c1, a2]
+
+
+def test_order_option_restores_the_chat_fusion(litellm: FakeLiteLLM, tmp_path: Path) -> None:
+    from app.domain.chat import rerank
+
+    original = rerank.fuse
+    out = tmp_path / "answers.json"
+    assert script.main(["--synthetic", "--retrieval-only", "--order", "embed", "--out", str(out)]) == 0
+    assert json.loads(out.read_text(encoding="utf-8"))["order"] == "embed"
+    assert rerank.fuse is original
+
+
+def test_similarity_thresholds_count_abstentions_and_losses() -> None:
+    def row(answerable: bool, top: float | None) -> script._Row:
+        return script._Row(
+            "dev",
+            answerable,
+            "partial",
+            None,
+            0,
+            0,
+            0,
+            0,
+            0,
+            False,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            False,
+            0.0,
+            top_similarity=top,
+        )
+
+    table = script.similarity_thresholds([row(True, 0.6), row(False, 0.4), row(True, None)])
+    assert table["0.5"] == {"unanswerable_abstained": 1, "answerable_lost": 0}
+    assert table["0.8"] == {"unanswerable_abstained": 1, "answerable_lost": 1}

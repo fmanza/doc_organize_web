@@ -395,6 +395,22 @@
         "label": "Passages to rerank",
         "hint": "Search passages sent to the embeddings model to rerank them on each question."
       },
+      "chat_ai_rerank_k": {
+        "label": "Weight of the top positions when reranking",
+        "hint": "Constant of the search and embeddings combination (RRF). A lower value gives more weight to the top positions of each order."
+      },
+      "chat_ai_prompt_version": {
+        "label": "Prompt version for questions",
+        "hint": "3 (answer_v3) asks the model not to answer when the sources only touch the topic without answering, and to cite every source that contributes. 2 (answer_v2) is the previous version."
+      },
+      "chat_ai_per_document": {
+        "label": "Passages per document",
+        "hint": "For AI questions, the most passages of one document sent to the model. With fewer, more different documents fit."
+      },
+      "chat_ai_skip_copies": {
+        "label": "Do not send copies of the same text",
+        "hint": "For AI questions, if two passages have the same text (a document copied into another), only one is sent and its slot goes to another passage."
+      },
       "chat_ai_stream": {
         "label": "Show the answer while it is written",
         "hint": "For AI questions, summaries and comparisons, the text appears as the model writes it, marked \"Unverified\", and is replaced by the answer with its citations checked when it finishes. It does not change the answer or its cost."
