@@ -10,6 +10,7 @@ import {
   aiStateLabel,
   aiTurnJson,
   aiTurnMarkdown,
+  analysisCsv,
   downloadText,
   metaTexts,
   sourceLabel,
@@ -152,6 +153,17 @@ function Actions({ turn }: { turn: Turn }) {
       >
         {t('chat.ai.exportJson')}
       </Button>
+      {turn.operation === 'analyze' && (
+        <Button
+          size="compact-sm"
+          variant="default"
+          onClick={() =>
+            downloadText(`${t('chat.ai.fileName', { id: turn.id })}.csv`, 'text/csv', analysisCsv(turn))
+          }
+        >
+          {t('chat.analysis.exportCsv')}
+        </Button>
+      )}
       {copied === 'failed' && (
         <Text size="xs" c="red">
           {t('chat.ai.copyFailed')}
@@ -255,6 +267,17 @@ function AnswerBody({ projectId, turn, ai }: { projectId: number; turn: Turn; ai
           {t('chat.ai.passages', {
             sent: formatCount(ai.passages.sent),
             total: formatCount(ai.passages.total),
+          })}
+        </Text>
+      )}
+      {ai.analysis && (
+        <Text size="sm">
+          {t('chat.analysis.coverage', {
+            done: formatCount(ai.analysis.documents.done),
+            total: formatCount(ai.analysis.documents.total),
+            sent: formatCount(ai.analysis.passages.sent),
+            passages: formatCount(ai.analysis.passages.total),
+            elements: formatCount(ai.analysis.elements),
           })}
         </Text>
       )}

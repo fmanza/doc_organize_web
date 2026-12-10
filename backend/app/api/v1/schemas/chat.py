@@ -325,6 +325,9 @@ class ChatAiOut(BaseModel):
         default=False, description="Las respuestas se ven mientras se escriben, sin verificar (``chat_ai_stream``)"
     )
     local_only_folders: int = Field(description="Carpetas «sin IA externa» del proyecto")
+    analysis_enabled: bool = Field(
+        default=False, description="Análisis exhaustivo activado (F3, ``chat_analysis_enabled``)"
+    )
 
 
 class ChatScopeOptions(BaseModel):

@@ -3338,6 +3338,12 @@
       "ChatAiOut": {
         "description": "Modo IA del chat en el proyecto (sin claves ni URL). ``reason`` si no está disponible: ``not_configured``,\n``not_classified`` o ``external_not_allowed``.",
         "properties": {
+          "analysis_enabled": {
+            "default": false,
+            "description": "Análisis exhaustivo activado (F3, ``chat_analysis_enabled``)",
+            "title": "Analysis Enabled",
+            "type": "boolean"
+          },
           "available": {
             "title": "Available",
             "type": "boolean"

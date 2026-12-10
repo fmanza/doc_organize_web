@@ -20,6 +20,9 @@ export type AiOperation = Extract<Operation, 'answer' | 'summarize' | 'compare'>
 export type SearchOperation = Exclude<Operation, AiOperation>;
 export type ListFilter = TurnCreate['list_filter'];
 export type TurnDraft = components['schemas']['TurnDraftOut'];
+export type AnalysisIn = components['schemas']['AnalysisIn'];
+export type AnalysisEstimate = components['schemas']['AnalysisEstimateOut'];
+export type AiAnalysis = components['schemas']['AiAnalysisOut'];
 
 export const CONVERSATION_PAGE = 20;
 export const TURN_PAGE = 50;
@@ -32,8 +35,11 @@ export const DRAFT_POLL_MS = 1_000;
 export const QUESTION_MAX = 2000;
 export const AI_OPERATIONS: readonly AiOperation[] = ['answer', 'summarize', 'compare'];
 
-export function isAiOperation(operation: Operation): operation is AiOperation {
-  return (AI_OPERATIONS as readonly Operation[]).includes(operation);
+/** Operaciones de un turno con IA: las del formulario y el análisis exhaustivo (F3), que se lanza aparte. */
+export const AI_TURN_OPERATIONS: readonly Turn['operation'][] = [...AI_OPERATIONS, 'analyze'];
+
+export function isAiOperation(operation: Turn['operation']): boolean {
+  return AI_TURN_OPERATIONS.includes(operation);
 }
 
 /** Turno con IA aún sin respuesta final (sigue a su run). */
@@ -305,4 +311,34 @@ export function viewerUrl(projectId: number, source: Pick<Source, 'output' | 'se
   if (source.section) params.set('section', source.section);
   if (source.quote) params.set('quote', source.quote);
   return `/projects/${projectId}/documents/view?${params.toString()}`;
+}
+
+/** Coste de un análisis exhaustivo (F3), sin IA: no guarda nada. */
+export function useEstimateAnalysis(projectId: number, conversationId: number) {
+  return useMutation({
+    mutationFn: async (body: AnalysisIn) =>
+      unwrap(
+        await api.POST('/api/v1/projects/{project_id}/conversations/{conversation_id}/analysis/estimate', {
+          params: { path: { project_id: projectId, conversation_id: conversationId } },
+          body,
+        }),
+      ),
+  });
+}
+
+/** Lanza un análisis exhaustivo: se guarda como un turno con IA (`analyze`) que sigue a su run. */
+export function useCreateAnalysis(projectId: number, conversationId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: AnalysisIn & { client_turn_id: string }) =>
+      unwrap(
+        await api.POST('/api/v1/projects/{project_id}/conversations/{conversation_id}/analysis', {
+          params: { path: { project_id: projectId, conversation_id: conversationId } },
+          body,
+        }),
+      ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: turnsKey(projectId, conversationId) });
+    },
+  });
 }

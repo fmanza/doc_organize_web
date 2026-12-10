@@ -2331,7 +2331,8 @@
       "list": "Listar",
       "answer": "Preguntar",
       "summarize": "Resumir un documento",
-      "compare": "Comparar dos versiones"
+      "compare": "Comparar dos versiones",
+      "analyze": "Análisis exhaustivo"
     },
     "mode": {
       "auto": "Automática",
@@ -2554,7 +2555,9 @@
         "downgraded_one": "{{count}} afirmación pasó a inferencia: su cita no bastaba.",
         "downgraded_other": "{{count}} afirmaciones pasaron a inferencia: sus citas no bastaban.",
         "other_version_removed_one": "{{count}} afirmación se retiró por apoyarse solo en la otra versión.",
-        "other_version_removed_other": "{{count}} afirmaciones se retiraron por apoyarse solo en la otra versión."
+        "other_version_removed_other": "{{count}} afirmaciones se retiraron por apoyarse solo en la otra versión.",
+        "analysis_budget": "Se acabaron las llamadas o el tiempo del análisis antes de recorrer todos los documentos.",
+        "analysis_documents_budget": "El ámbito tenía más documentos que el máximo por análisis: solo se recorrieron los primeros."
       },
       "coverage": {
         "not_indexed": "hay documentos del ámbito sin indexar",
@@ -2620,6 +2623,37 @@
       "used": "Asistente {{name}} (v{{version}})",
       "instructionsNote": "Este asistente añade sus indicaciones a la petición; las reglas de citas y de abstención siguen mandando.",
       "manage": "Asistentes y plantillas"
+    },
+    "analysis": {
+      "open": "Analizar todo…",
+      "title": "Análisis exhaustivo",
+      "intro": "Recorre todos los documentos que tratan la petición (o todo el ámbito de la conversación) y extrae cada elemento con su cita. Antes de lanzarlo se estima cuánto costará; no se llama al modelo hasta que lo lances.",
+      "request": "Qué elementos extraer",
+      "requestHint": "Por ejemplo: «todos los requisitos de seguridad» o «cada fecha de entrega».",
+      "wholeScope": "Todo el ámbito",
+      "wholeScopeHint": "Recorre todos los documentos del ámbito, no solo los que contienen alguna palabra de la petición. Cuesta más.",
+      "estimate": "Estimar",
+      "launch": "Lanzar el análisis",
+      "cancel": "Cancelar",
+      "documents": "Documentos",
+      "passages": "Pasajes",
+      "calls": "Llamadas al modelo (aprox.)",
+      "tokens": "Tokens enviados (aprox.)",
+      "time": "Tiempo (aprox.)",
+      "minutes": "{{value}} min",
+      "destination": "Destino",
+      "unknown": "Sin clasificar",
+      "localOnly_one": "{{count}} documento de carpetas «sin IA externa» queda fuera.",
+      "localOnly_other": "{{count}} documentos de carpetas «sin IA externa» quedan fuera.",
+      "truncated_one": "{{count}} documento está truncado en el índice: su final no se recorre.",
+      "truncated_other": "{{count}} documentos están truncados en el índice: su final no se recorre.",
+      "unknownCoverage_one": "{{count}} documento tiene cobertura desconocida.",
+      "unknownCoverage_other": "{{count}} documentos tienen cobertura desconocida.",
+      "noDocuments": "Ningún documento del ámbito trata la petición: cambia las palabras o marca «Todo el ámbito».",
+      "overDocuments": "Son {{documents}} documentos y el máximo es {{max}}: concreta la petición o el ámbito.",
+      "overCalls": "Harían falta unas {{calls}} llamadas y el máximo es {{max}}: concreta la petición o el ámbito.",
+      "coverage": "Recorridos {{done}} de {{total}} documentos ({{sent}} de {{passages}} pasajes): {{elements}} elementos.",
+      "exportCsv": "Exportar CSV"
     }
   },
   "assistants": {

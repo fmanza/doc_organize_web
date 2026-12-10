@@ -433,6 +433,7 @@ def scope_options(project_id: int, user: CurrentUser, db: DbSession, settings: S
             max_passages=settings.chat_ai_max_passages,
             stream=settings.chat_ai_stream,
             local_only_folders=len(project.ai_local_only_folders or []),
+            analysis_enabled=settings.chat_analysis_enabled,
         ),
     )
 
