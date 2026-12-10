@@ -67,3 +67,26 @@ puerta.
 - **Destino externo**: sale más texto → misma política y filtro «sin IA externa» en cada búsqueda.
 
 Veredicto: **GO** con el ajuste desactivado por defecto.
+
+## Resultado en `dev` (2026-12-10)
+
+`gpt-4.1` (`bench-answer-copilot`), reordenación con embeddings, ámbito de la web (`contexto_44_documentos.json`),
+12 pasajes de semilla, `chat_ai_agent_max_steps=4`, `chat_ai_agent_passages=6`. Media de 3 pasadas, solo `dev`
+(47 consultas, 42 con respuesta):
+
+| `dev` | `answer_v2` sin agente | Modo agente |
+|---|---|---|
+| Fuentes esperadas que llegan al modelo | 0,73 | 0,76 |
+| Fuentes esperadas citadas | 0,52 | **0,46** |
+| Abstención (5 sin respuesta) | 0,40 | 0,60 |
+| Retiradas o rebajadas | 0,20 | 0,24 |
+| Citas inválidas publicadas | 0 | 0 |
+| Llamadas (68 consultas) | 112 | 149 |
+| Tokens de entrada | 0,50 M | 0,77 M (+55 %) |
+| Latencia p95 | 10,8 s | 12,4 s |
+
+El agente busca más (llegan algo más de fuentes esperadas) y se abstiene mejor, pero cita menos de lo esperado y
+retira más: con más fuentes en la conversación, el modelo reparte las citas peor, como ya pasó con 20 pasajes (F1).
+
+**No pasa la puerta** (citadas no mejora): no se comprueba en `held_out`, `chat_ai_agent` queda desactivado y el
+código se queda para medir con otros modelos (Sonnet cuando haya cuota).
