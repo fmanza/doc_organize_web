@@ -5,6 +5,11 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+### Changed
+
+- **Frontend**: react-router 8.5.4 y dependencias indirectas al día (`npm update`); `npm audit` sin vulnerabilidades.
+  TypeScript sigue en 5.9 (7 bloqueado por openapi-typescript y typescript-eslint).
+
 ## [3.14.4] - 2026-12-09
 
 ### Changed
