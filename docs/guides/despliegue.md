@@ -186,7 +186,7 @@ Se ajustan en un `.env` junto a `docker-compose.yml` (plantilla en `.env.example
 | `DOW_SCAN_REUSE_HASHES` | `true` | No rehashear un fichero cuyo tamaño y fecha coinciden con la caché: ahorra horas en carpetas grandes de red. No detecta un cambio que conserve tamaño y fecha; «Forzar reconversión» rehashea todo |
 | `DOW_WITH_LIBREOFFICE`, `DOW_WITH_AV` | `false` | Al construir: imagen con LibreOffice o con audio y vídeo |
 
-Variables de la aplicación (se añaden a `environment:` de `web` y `worker`, p. ej. en `docker-compose.override.yml`).
+Variables de la aplicación (se añaden a `environment:` de `web` y de cada worker —`worker`, `worker-chat` y `worker-gpu`—, p. ej. en `docker-compose.override.yml`).
 Los administradores pueden cambiarlas también desde **Administración → Ajustes** (las de IA, en **IA → Parámetros**)
 sin reiniciar; lo guardado allí tiene prioridad ([ADR-012](../adr/ADR-012-ajustes-administrables.md)):
 
