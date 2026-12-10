@@ -11,6 +11,8 @@ ROADMAP (`0.<fase+1>.0`).
   TypeScript sigue en 5.9 (7 bloqueado por openapi-typescript y typescript-eslint).
 - **Herramientas**: uv 0.13.13 (antes 0.13.1) y Node 24.24.0 (antes 24.21.0) en la imagen y el CI. Las Actions ya
   estaban en su última versión.
+- **Backend**: todas las dependencias a su última versión (`uv lock --upgrade`): docling 2.157.0, huggingface-hub 2.6.0,
+  pandas 3.1.2, fastapi 0.166.0, httpx 0.29.0, torch 2.15.0 en la imagen CPU (la GPU sigue en 2.14.1+cu130), etc.
 
 ## [3.14.4] - 2026-12-09
 
