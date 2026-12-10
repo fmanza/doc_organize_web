@@ -25,10 +25,10 @@ import sys
 import tempfile
 import time
 import unicodedata
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from types import SimpleNamespace
 from typing import Any, Final, cast
 
@@ -142,6 +142,31 @@ def nfc_paths(paths: Iterable[str]) -> set[str]:
     return {unicodedata.normalize("NFC", path) for path in paths}
 
 
+def context_scope(documents: Sequence[dict[str, Any]], *, versions: str = "current") -> Callable[..., bool]:
+    """``visible`` del ámbito por omisión de la web (F1, paso 0): los documentos del contexto organizado y, con
+    ``versions="current"``, sin las versiones sustituidas (``is_current`` falso), como ``scope.resolve``.
+
+    ``documents`` son las filas ``context_documents`` del proyecto (``path`` relativo a la carpeta de origen y
+    ``is_current``). La salida de cada una es su ruta con la extensión ``.md``, en NFC.
+
+    >>> visible = context_scope([{"path": "A/x_v2.pptx", "is_current": True}, {"path": "A/x_v1.pptx", "is_current": False}])
+    >>> visible("A/x_v2.md", None, None), visible("A/x_v1.md", None, None), visible("B/otro.md", None, None)
+    (True, False, False)
+    >>> context_scope([{"path": "A/x_v1.pptx", "is_current": False}], versions="all")("A/x_v1.md", None, None)
+    True
+    """
+    allowed = nfc_paths(
+        str(PurePosixPath(doc["path"]).with_suffix(".md"))
+        for doc in documents
+        if versions == "all" or doc.get("is_current") is not False
+    )
+
+    def visible(output: str, source: str | None, key: str | None) -> bool:
+        return unicodedata.normalize("NFC", output) in allowed
+
+    return visible
+
+
 def _published_invalid(claims: Sequence[Any], sources: dict[str, Any]) -> int:
     """Citas publicadas que no resuelven a una fuente suministrada con su cita literal presente (puerta 3)."""
     from app.integrations.doc_organize.answer import normalize
@@ -170,12 +195,18 @@ class _FirstDraft:
 
 
 def answer_one(
-    question: str, *, settings: Any, connection: Any, destination: str, draft: _FirstDraft | None = None
+    question: str,
+    *,
+    settings: Any,
+    connection: Any,
+    destination: str,
+    draft: _FirstDraft | None = None,
+    visible: Callable[..., bool] | None = None,
 ) -> tuple[Any, Any]:
     """Responde ``question`` con el camino del job; devuelve el resultado y el estado (uso, llamadas).
 
     Con ``draft``, las llamadas van en streaming como con ``chat_ai_stream`` y ``draft.seconds`` dice cuándo se vio
-    la primera afirmación.
+    la primera afirmación. Con ``visible``, el ámbito del turno (``context_scope``); sin él, todos los convertidos.
     """
     from app.jobs.operations import chat
 
@@ -191,7 +222,7 @@ def answer_one(
         turn_id=0,
         operation="answer",
         request={"text": question},
-        scope=SimpleNamespace(visible=None, expected_keys=None),
+        scope=SimpleNamespace(visible=visible, expected_keys=None),
         history=[],
         availability=None,
     )
@@ -216,6 +247,7 @@ def measure(
     work: Path,
     rerank: bool = False,
     stream: bool = False,
+    visible: Callable[..., bool] | None = None,
 ) -> dict[str, Any]:
     """Construye el índice en ``work`` y responde cada consulta. Solo cifras."""
     from app.domain.chat.answer import final_status, has_coverage_warning
@@ -237,7 +269,12 @@ def measure(
         draft = _FirstDraft() if stream else None
         start = time.perf_counter()
         outcome, state = answer_one(
-            query.question, settings=settings, connection=connection, destination=destination, draft=draft
+            query.question,
+            settings=settings,
+            connection=connection,
+            destination=destination,
+            draft=draft,
+            visible=visible,
         )
         seconds = time.perf_counter() - start
         first = draft.seconds if draft is not None else None
@@ -433,7 +470,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--stream", action="store_true", help="Responder en streaming y medir la primera afirmación visible (F1, M1)"
     )
+    parser.add_argument(
+        "--context-documents",
+        type=Path,
+        help="JSON con las filas context_documents del proyecto (path, is_current): mide con el ámbito por omisión de "
+        "la web, contexto organizado y solo versiones vigentes (F1, paso 0)",
+    )
     args = parser.parse_args(argv)
+    visible = None
+    if args.context_documents:
+        visible = context_scope(json.loads(args.context_documents.read_text(encoding="utf-8")))
     connection = connection_from_env(args.destination, rerank=args.rerank)
     rerank_seconds = None
     if args.rerank:
@@ -466,6 +512,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             work=work / "w",
             rerank=args.rerank,
             stream=args.stream,
+            visible=visible,
         )
     report = {
         "report_version": REPORT_VERSION,
@@ -476,6 +523,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "rerank": connection.model_for("embed") if args.rerank else None,
         "rerank_max_seconds": rerank_seconds,
         "stream": args.stream,
+        "scope": "context_current" if visible else "all_converted",
         "thresholds": THRESHOLDS,
         "result": result,
     }

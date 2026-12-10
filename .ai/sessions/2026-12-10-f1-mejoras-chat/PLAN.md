@@ -1,0 +1,126 @@
+# F1 — Mejoras del chat documental guiadas por M3
+
+Sesión: 2026-12-10 · Flujo: `/new-feature` (PLAN → AUDIT_PLAN → IMPLEMENT → AUDIT_CODE → VERSION) · Versión
+objetivo: web 3.15.0 si alguna mejora pasa su puerta.
+
+## Entradas
+
+| Campo | Valor |
+|---|---|
+| Objetivo | Que las preguntas con IA citen las fuentes esperadas (≥ 0,70 en `held_out`) y se abstengan cuando no hay respuesta (≥ 0,75), sin empeorar retiradas (≤ 0,20) ni publicar citas inválidas (0) |
+| Módulos | `app/jobs/operations/chat.py` (`_answer`), `app/domain/chat/answer.py` (`select_sources`), `app/domain/chat/rerank.py`, `app/core/config.py`, `scripts/measure_chat_answers.py` y sus tests |
+| API pública | Sin cambios de endpoints ni de esquemas. Solo ajustes de instancia nuevos en `Settings`, todos con el comportamiento actual por omisión |
+| Contrato de entrada | Pasajes de `retrieve_passages` ya filtrados por el ámbito del turno (`visible`, `expected_keys`) |
+| Contrato de salida | Mismo `_Outcome`; `no_evidence` también cuando la evidencia no llega al umbral (C), con su aviso |
+| Reglas de negocio | Nunca mostrar documentos fuera del ámbito; no inventar versiones (solo se usan los grupos del contexto); umbrales calibrados en `dev`, nunca en `held_out` |
+| Restricciones técnicas | Sin dependencias nuevas; síncrono como hoy; sin cambios en doc_organize; los informes solo con cifras |
+| Formatos | Índice de pasajes (SQLite) y contexto (`context.json` / `config.db`); sin cambios de esquema |
+| Ficheros existentes | Sí: los de arriba y `.ai/sessions/2026-12-08-plan-pendientes/PLAN.md` (resultados de M3) |
+
+## Datos de partida (M3, gpt-4.1 con reordenación)
+
+| | `dev` (36) | `held_out` (32) |
+|---|---|---|
+| Fuentes esperadas citadas | 0,65 | 0,40 |
+| Fuentes esperadas entregadas al modelo | 0,84 | 0,58 |
+| Abstención | 2 de 3 | 1 de 6 |
+| Retiradas o rebajadas | 0,20 | 0,22 |
+
+## PLAN
+
+### Paso 0 — Medir con el ámbito de producción (antes de cambiar nada)
+
+`measure_chat_answers.py` mide hoy con `visible=None`: todos los convertidos y **todas las versiones**. En la web, el
+ámbito por omisión es el contexto organizado con **solo las vigentes** (`scope.py`). La cifra de «versión antigua
+antes que la vigente» (13 de 18) puede venir en parte de esto.
+
+- `--context context.json --source-root …`: construye `visible` como el ámbito por omisión (documentos del contexto
+  y, en cada grupo de versiones, solo la vigente), con la misma regla que `scope.resolve`, sin base de datos.
+- Repetir la medición de gpt-4.1 con ese ámbito: es la **línea base real** de F1. Si con ella ya se cumplen
+  puertas, se documenta y se descarta la mejora que sobre.
+
+### Mejora A — Más documentos distintos en el contexto (M2 ampliado)
+
+Hoy `per_document=3` y `max_passages=12`: el contexto puede quedarse en cuatro documentos. Las copias del mismo
+texto (manuales casi iguales) ocupan huecos.
+
+- A1: `chat_ai_per_document` (1–5, por omisión 3): pasajes como mucho por documento.
+- A2 (M2): `select_sources` salta un pasaje cuyo `content_hash` ya está en la selección y deja el hueco a otro
+  documento. La medición cuenta como acierto citar una copia equivalente.
+- Medir 3, 2 y 1 por documento, con y sin A2, sobre `dev`; aplicar la mejor una sola vez a `held_out`.
+
+### Mejora B — Versión vigente por delante
+
+Solo si el paso 0 deja casos: cuando entran dos versiones del **mismo grupo del contexto**, la sustituida va detrás
+de la vigente (reordenación estable, no la oculta, porque el usuario pudo pedir todas las versiones). Fuera de los
+grupos del contexto no se infiere nada por el nombre del fichero.
+
+### Mejora C — Abstenerse sin evidencia suficiente
+
+- `chat_ai_min_similarity` (0–1, por omisión desactivado): con la reordenación activa, si el coseno del mejor pasaje
+  con la pregunta no llega al umbral, el turno termina en `no_evidence` con el aviso `weak_evidence` **sin llamar al
+  modelo**.
+- Calibración solo en `dev`: el umbral más alto que no pierde ninguna consulta con respuesta de `dev`. Después se
+  aplica una vez a `held_out`.
+- Alternativa si el coseno no separa: instrucción del prompt (`answer_v3`) para abstenerse cuando las fuentes solo
+  tratan el tema sin responder; se mide igual.
+
+### Orden y puertas
+
+1. Paso 0 (solo script): nueva línea base.
+2. A → medir. B → medir (si aplica). C → medir. Cada mejora en su commit, con su ajuste.
+3. Puerta final en `held_out`, con gpt-4.1 y con qwen3.5:9b: citadas ≥ 0,70, abstención ≥ 0,75, retiradas ≤ 0,20,
+   0 citas inválidas. Lo que no pase se queda desactivado y documentado, como la reordenación en F15.
+
+### Rutas afectadas
+
+- `backend/scripts/measure_chat_answers.py`, `backend/tests/unit/test_measure_chat_answers.py`
+- `backend/app/core/config.py` (ajustes nuevos), `backend/app/jobs/operations/chat.py`, `backend/app/domain/chat/answer.py`,
+  `backend/app/domain/chat/rerank.py` (devolver la similitud máxima)
+- Tests: `tests/unit/test_chat_answer*.py`, `tests/unit/test_chat_rerank.py`, integración del job de chat
+- Docs: ADR-019 (umbral y su calibración), guía de configuración del chat, CHANGELOG, ROADMAP
+
+### Tipos
+
+- `RerankResult` (pasajes reordenados + similitud máxima) en `rerank.py`, o un `float | None` añadido a lo que ya
+  devuelve `_rerank`. Sin tipos públicos nuevos.
+
+## AUDIT_PLAN
+
+### Riesgos funcionales
+
+- **Sobreajuste**: calibrar con `held_out` invalida la puerta. Mitigación: umbrales y opciones solo con `dev`; a
+  `held_out` se le pasa una sola configuración por mejora.
+- **C deja sin respuesta preguntas que sí la tienen**: es peor que contestar «en parte». Mitigación: la calibración
+  no admite perder ninguna consulta con respuesta de `dev`; el aviso `weak_evidence` dice al usuario que pruebe a
+  ampliar el ámbito.
+- **A1 con 1 por documento** pierde contexto dentro de un documento largo (respuestas repartidas en secciones).
+  Mitigación: medir 1, 2 y 3; no bajar si sube la tasa de retiradas.
+- **`held_out` pequeño** (26 con respuesta): una consulta son ~0,04. Diferencias menores de 0,05 no cuentan.
+
+### Riesgos técnicos
+
+- C depende de la reordenación (`chat_ai_rerank`, hoy desactivada por omisión): sin embeddings no hay similitud y el
+  umbral no se aplica (se documenta; nunca abstenerse por no tener embeddings).
+- Los ajustes nuevos amplían `Settings` y la página de ajustes de instancia: valores por omisión = comportamiento
+  actual, así que no hay migración. Contratos síncronos sin cambios (LSP/ISP: `select_sources` gana un argumento
+  opcional; `_rerank` devuelve un dato más, interno).
+- El paso 0 duplica en el script la regla de versiones de `scope.resolve`: un test compara ambas sobre el mismo
+  contexto para que no se separen.
+
+### Riesgos de seguridad
+
+- Ninguno nuevo: no cambia quién ve qué (el filtro de ámbito va antes que todo esto). C reduce llamadas a un
+  proveedor externo. Los informes siguen siendo solo cifras.
+
+### Simplificaciones
+
+- B puede sobrar entera si el paso 0 muestra que el ámbito por omisión ya quita las versiones antiguas.
+- A2 (copias) reutiliza `content_hash`, que ya está en el índice.
+- C empieza por el coseno, que ya se calcula; el cambio de prompt solo si no basta.
+
+### Veredicto
+
+**GO_CONDICIONAL**: primero el paso 0 (solo el script de medición) y su línea base. Las mejoras A, B y C entran
+detrás de ajustes desactivados o con el valor actual, cada una con su medición, y solo se activan por omisión si
+pasan su puerta en `held_out`.

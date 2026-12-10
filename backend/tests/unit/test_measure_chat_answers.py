@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sys
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -116,3 +117,22 @@ def test_without_stream_there_is_no_first_draft(litellm: FakeLiteLLM, tmp_path: 
     assert report["stream"] is False
     assert report["result"]["all"]["first_draft_seconds"] == {"turns": 0, "p50": None, "p95": None}
     assert not any(r.body.get("stream") for r in litellm.sent())
+
+
+def test_context_documents_restrict_the_scope(litellm: FakeLiteLLM, tmp_path: Path) -> None:
+    """F1, paso 0: con un contexto vacío ningún documento es visible y todas las consultas quedan sin evidencia."""
+    out, context = tmp_path / "answers.json", tmp_path / "context.json"
+    context.write_text("[]", encoding="utf-8")
+    assert script.main(["--synthetic", "--context-documents", str(context), "--out", str(out)]) == 0
+    report = json.loads(out.read_text(encoding="utf-8"))
+    assert report["scope"] == "context_current"
+    assert report["result"]["all"]["statuses"] == {"no_evidence": report["result"]["all"]["queries"]}
+    assert report["result"]["all"]["usage"]["calls"] == 0
+
+
+def test_context_scope_hides_superseded_and_matches_nfd() -> None:
+    visible = script.context_scope(
+        [{"path": "ENS/Categorización_v2.pdf", "is_current": None}, {"path": "ENS/Guía_v1.docx", "is_current": False}]
+    )
+    assert visible(unicodedata.normalize("NFD", "ENS/Categorización_v2.md"), None, None)
+    assert not visible("ENS/Guía_v1.md", None, None)
