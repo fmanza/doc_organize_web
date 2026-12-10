@@ -226,3 +226,24 @@ pasan su puerta en `held_out`.
 - Elegido 20 con `dev` (24 solo añade una fuente). **Pasa en `held_out`**: +0,07 (2 fuentes de 29).
 - Falta: coste (tokens y latencia por pregunta) y las respuestas completas con gpt-4.1 en 3 pasadas antes de cambiar
   los valores por omisión (`chat_ai_max_passages` 12 → 20, `chat_ai_context_tokens` 12000 → 20000).
+
+## Respuestas completas, 12 frente a 20 pasajes (2026-12-10, gpt-4.1, 3 pasadas cada una)
+
+`chat_f1_p12_copilot_{1,2,3}.json` y `chat_f1_p20_copilot_{1,2,3}.json` (media; reparto nuevo):
+
+| | `dev` 12 | `dev` 20 | `held_out` 12 | `held_out` 20 |
+|---|---|---|---|---|
+| Entregadas | 0,73 | 0,80 | 0,69 | 0,76 |
+| Citadas (≥ 0,70) | 0,52 | **0,49** | 0,51 | 0,59 |
+| Abstención (≥ 0,75) | 0,40 | 0,40 | 0,25 | 0,25 |
+| Retiradas (≤ 0,20) | 0,20 | 0,22 | 0,22 | 0,25 |
+| Citas inválidas | 0 | 0 | 0 | 0 |
+| Tokens de entrada por pregunta | 7.200 | 11.800 | 7.700 | 12.900 |
+| Latencia p50 / p95 (s) | 7,6 / 11,0 | 7,6 / 11,2 | 7,1 / 9,6 | 7,7 / 11,5 |
+
+- Llegan más fuentes, pero en `dev` el modelo **cita menos** (−0,03) y retira más; en `held_out` cita más (+0,08).
+  Con `dev` como conjunto de decisión, **no se adopta**: los valores por omisión siguen en 12 pasajes y 12000 tokens.
+- Coste: +63 % de tokens de entrada por pregunta; la latencia casi no cambia.
+- Ninguna configuración se acerca a las puertas (citadas 0,70, abstención 0,75). El límite ya no es solo la
+  recuperación: con 0,73–0,80 entregadas, el modelo cita unas dos terceras partes. Siguiente: mejora C (abstención) y
+  cómo cita el modelo (prompt), medidos igual.
