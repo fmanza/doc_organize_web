@@ -674,7 +674,7 @@ def _rerank(
     query, *vectors = result.vectors
     similarity = {index: rerank.cosine(query, vector) for index, vector in zip(eligible, vectors, strict=False)}
     state.rerank = "embeddings"
-    return rerank.fuse(passages, similarity), None
+    return rerank.fuse(passages, similarity, k=state.ctx.settings.chat_ai_rerank_k), None
 
 
 def _without_local_only(

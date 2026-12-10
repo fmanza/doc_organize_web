@@ -395,6 +395,10 @@
         "label": "Passages to rerank",
         "hint": "Search passages sent to the embeddings model to rerank them on each question."
       },
+      "chat_ai_rerank_k": {
+        "label": "Weight of the top positions when reranking",
+        "hint": "Constant of the search and embeddings combination (RRF). A lower value gives more weight to the top positions of each order."
+      },
       "chat_ai_per_document": {
         "label": "Passages per document",
         "hint": "For AI questions, the most passages of one document sent to the model. With fewer, more different documents fit."

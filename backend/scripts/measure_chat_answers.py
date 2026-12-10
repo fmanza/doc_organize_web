@@ -123,6 +123,7 @@ def _settings(
     per_document: int | None = None,
     skip_copies: bool = False,
     rerank_candidates: int | None = None,
+    rerank_k: int | None = None,
 ) -> Any:
     """Los ajustes del chat que lee el job, con los valores por defecto (y, con ``rerank``, la reordenación; con
     ``per_document`` y ``skip_copies``, los de la mejora A de F1)."""
@@ -133,6 +134,7 @@ def _settings(
         data_dir=data_dir,
         chat_ai_rerank=rerank,
         chat_ai_rerank_candidates=rerank_candidates or defaults["chat_ai_rerank_candidates"].default,
+        chat_ai_rerank_k=rerank_k or defaults["chat_ai_rerank_k"].default,
         chat_ai_per_document=per_document or defaults["chat_ai_per_document"].default,
         chat_ai_skip_copies=skip_copies,
         **{
@@ -379,6 +381,7 @@ def measure(
     per_document: int | None = None,
     skip_copies: bool = False,
     rerank_candidates: int | None = None,
+    rerank_k: int | None = None,
 ) -> dict[str, Any]:
     """Construye el índice en ``work`` y responde cada consulta. Solo cifras."""
     from app.domain.passages.store import update
@@ -394,6 +397,7 @@ def measure(
         per_document=per_document,
         skip_copies=skip_copies,
         rerank_candidates=rerank_candidates,
+        rerank_k=rerank_k,
     )
     if rerank:
         from app.jobs.operations import chat
@@ -660,6 +664,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("--per-document", type=int, choices=range(1, 6), help="Pasajes por documento (F1, mejora A)")
     parser.add_argument("--order", choices=ORDERS, default="rrf", help="Orden de la reordenación (F1, diagnóstico)")
+    parser.add_argument("--rerank-k", type=int, help="Constante de RRF de la reordenación (chat_ai_rerank_k)")
     parser.add_argument("--rerank-candidates", type=int, help="Pasajes de BM25 que se reordenan (F1, diagnóstico)")
     parser.add_argument("--skip-copies", action="store_true", help="No enviar copias del mismo texto (F1, mejora A)")
     parser.add_argument(
@@ -713,6 +718,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 per_document=args.per_document,
                 skip_copies=args.skip_copies,
                 rerank_candidates=args.rerank_candidates,
+                rerank_k=args.rerank_k,
             )
         finally:
             setattr(rerank_module, "fuse", original_fuse)  # noqa: B010
@@ -732,6 +738,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "skip_copies": args.skip_copies,
         "rerank_candidates": args.rerank_candidates,
         "order": args.order,
+        "rerank_k": args.rerank_k,
         "retrieval_only": args.retrieval_only,
         "thresholds": THRESHOLDS,
         "result": result,

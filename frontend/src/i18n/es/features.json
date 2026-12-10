@@ -395,6 +395,10 @@
         "label": "Pasajes que se reordenan",
         "hint": "Pasajes de la búsqueda que se envían al modelo de embeddings para reordenarlos en cada pregunta."
       },
+      "chat_ai_rerank_k": {
+        "label": "Peso de los primeros puestos al reordenar",
+        "hint": "Constante de la combinación de la búsqueda y los embeddings (RRF). Con un valor menor pesan más los primeros puestos de cada orden."
+      },
       "chat_ai_per_document": {
         "label": "Pasajes por documento",
         "hint": "En las preguntas con IA, cuántos pasajes de un mismo documento se envían al modelo como mucho. Con menos, caben más documentos distintos."

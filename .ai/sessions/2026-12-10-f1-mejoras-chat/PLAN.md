@@ -200,3 +200,14 @@ sustituido).
 **GO_CONDICIONAL**: primero el paso 0 (solo el script de medición) y su línea base. Las mejoras A, B y C entran
 detrás de ajustes desactivados o con el valor actual, cada una con su medición, y solo se activan por omisión si
 pasan su puerta en `held_out`.
+
+## Reparto nuevo y orden k=10 (2026-12-10)
+
+- **Reparto**: 11 de las 22 preguntas de M3 pasan a `dev` (semilla 20261210, por tipo y con/sin respuesta; etiqueta
+  `m3_dev`). `dev` 47 consultas (42 con respuesta), `held_out` 21 (17 con respuesta). Copia previa:
+  `consultas_vd.json.pre-reparto`.
+- **`dev` nuevo** (`chat_f1_r_*.json`, solo recuperación): entregadas 0,73 con k=60; 0,77 con k=10 y con un pasaje
+  por documento por turnos (+3 fuentes). Esperadas entre los candidatos: 0,86.
+- **Comprobación única en `held_out`** con k=10: entregadas 0,69 con k=60 y 0,69 con k=10 (todas las esperadas entre
+  los candidatos). **No pasa**: `chat_ai_rerank_k` queda en 60 por omisión; el ajuste existe para probarlo.
+- En el `held_out` nuevo, todo lo esperado está entre los candidatos y se pierde al recortar a 12 pasajes.
