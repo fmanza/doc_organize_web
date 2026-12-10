@@ -5,6 +5,11 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+### Changed
+
+- **Backend**: todas las dependencias a su última versión (`uv lock --upgrade`): docling 2.157.0, huggingface-hub 2.6.0,
+  pandas 3.1.2, fastapi 0.166.0, httpx 0.29.0, torch 2.15.0 en la imagen CPU (la GPU sigue en 2.14.1+cu130), etc.
+
 ## [3.14.4] - 2026-12-09
 
 ### Changed
