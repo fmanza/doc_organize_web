@@ -1,6 +1,38 @@
 {
   "components": {
     "schemas": {
+      "AiAnalysisOut": {
+        "description": "Cobertura de un análisis exhaustivo (F3): documentos y pasajes recorridos frente al total, elementos extraídos y\ndocumentos fuera por «sin IA externa».",
+        "properties": {
+          "documents": {
+            "$ref": "#/components/schemas/AiDocumentsDoneOut"
+          },
+          "elements": {
+            "title": "Elements",
+            "type": "integer"
+          },
+          "local_only_excluded": {
+            "default": 0,
+            "title": "Local Only Excluded",
+            "type": "integer"
+          },
+          "passages": {
+            "$ref": "#/components/schemas/AiPassagesOut"
+          },
+          "whole_scope": {
+            "default": false,
+            "title": "Whole Scope",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "documents",
+          "passages",
+          "elements"
+        ],
+        "title": "AiAnalysisOut",
+        "type": "object"
+      },
       "AiCitationOut": {
         "properties": {
           "quote": {
@@ -116,6 +148,24 @@
           "unchanged"
         ],
         "title": "AiDiffOut",
+        "type": "object"
+      },
+      "AiDocumentsDoneOut": {
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "done",
+          "total"
+        ],
+        "title": "AiDocumentsDoneOut",
         "type": "object"
       },
       "AiFamilyOut": {
@@ -763,6 +813,17 @@
             "default": true,
             "title": "Ai Generated",
             "type": "boolean"
+          },
+          "analysis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiAnalysisOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "analyze: cobertura del análisis exhaustivo"
           },
           "budget_dropped": {
             "default": 0,
@@ -1683,6 +1744,184 @@
           "retried"
         ],
         "title": "AiValidationOut",
+        "type": "object"
+      },
+      "AnalysisCreate": {
+        "additionalProperties": false,
+        "description": "Lanzar un análisis ya estimado; ``client_turn_id`` lo hace idempotente, como un turno.",
+        "properties": {
+          "client_turn_id": {
+            "maxLength": 64,
+            "minLength": 8,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Client Turn Id",
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/ChatScopeIn"
+          },
+          "text": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "whole_scope": {
+            "default": false,
+            "title": "Whole Scope",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "text",
+          "client_turn_id"
+        ],
+        "title": "AnalysisCreate",
+        "type": "object"
+      },
+      "AnalysisDocumentOut": {
+        "properties": {
+          "output": {
+            "title": "Output",
+            "type": "string"
+          },
+          "passages": {
+            "title": "Passages",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "output",
+          "title",
+          "passages"
+        ],
+        "title": "AnalysisDocumentOut",
+        "type": "object"
+      },
+      "AnalysisEstimateOut": {
+        "description": "Coste de un análisis, sin IA. ``over``: topes que pasa (``documents``, ``calls``); con alguno, o sin documentos,\n``can_run`` es falso. ``destination``: adónde sale el texto.",
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "can_run": {
+            "title": "Can Run",
+            "type": "boolean"
+          },
+          "destination": {
+            "anyOf": [
+              {
+                "enum": [
+                  "local",
+                  "external"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination"
+          },
+          "documents": {
+            "title": "Documents",
+            "type": "integer"
+          },
+          "items": {
+            "description": "Documentos que se recorrerán (los primeros 200)",
+            "items": {
+              "$ref": "#/components/schemas/AnalysisDocumentOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "local_only_excluded": {
+            "title": "Local Only Excluded",
+            "type": "integer"
+          },
+          "max_calls": {
+            "title": "Max Calls",
+            "type": "integer"
+          },
+          "max_documents": {
+            "title": "Max Documents",
+            "type": "integer"
+          },
+          "over": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Over",
+            "type": "array"
+          },
+          "passages": {
+            "title": "Passages",
+            "type": "integer"
+          },
+          "prompt_tokens": {
+            "title": "Prompt Tokens",
+            "type": "integer"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "integer"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "integer"
+          },
+          "unknown_coverage": {
+            "title": "Unknown Coverage",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "can_run",
+          "documents",
+          "passages",
+          "calls",
+          "prompt_tokens",
+          "seconds",
+          "destination",
+          "local_only_excluded",
+          "truncated",
+          "unknown_coverage",
+          "over",
+          "max_documents",
+          "max_calls",
+          "items"
+        ],
+        "title": "AnalysisEstimateOut",
+        "type": "object"
+      },
+      "AnalysisIn": {
+        "additionalProperties": false,
+        "description": "Análisis exhaustivo (F3): la petición (qué elementos extraer) y el ámbito. ``whole_scope`` recorre todo el ámbito;\nsin él, los documentos con algún término de ``text``.",
+        "properties": {
+          "scope": {
+            "$ref": "#/components/schemas/ChatScopeIn"
+          },
+          "text": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "whole_scope": {
+            "default": false,
+            "title": "Whole Scope",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "AnalysisIn",
         "type": "object"
       },
       "ArtifactOut": {
@@ -19038,7 +19277,8 @@
               "list",
               "answer",
               "summarize",
-              "compare"
+              "compare",
+              "analyze"
             ],
             "title": "Operation",
             "type": "string"
@@ -25131,6 +25371,143 @@
           }
         },
         "summary": "Renombrar una conversación",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/conversations/{conversation_id}/analysis": {
+      "post": {
+        "description": "Encola el análisis como un turno con IA (``operation=analyze``, cola ``analysis``): el resultado se guarda en la\nconversación, privado de su autor, con cada elemento citado. Repetir el ``client_turn_id`` devuelve el guardado.",
+        "operationId": "create_analysis_api_v1_projects__project_id__conversations__conversation_id__analysis_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalysisCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TurnOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Chat desactivado (chat_disabled), análisis desactivado (chat_analysis_disabled) o modo IA no disponible (chat_ai_disabled)"
+          },
+          "404": {
+            "description": "Proyecto o conversación no encontrados (o sin acceso: las conversaciones son privadas)"
+          },
+          "409": {
+            "description": "Sin índice publicado (chat_index_unavailable), turno con IA en curso (chat_turn_active) o client_turn_id de otro modo (chat_turn_conflict)"
+          },
+          "422": {
+            "description": "Pasa de los topes o no tiene documentos (chat_analysis_too_large, con over), ámbito sin documentos (chat_scope_empty) o búsqueda demasiado amplia (search_too_broad)"
+          },
+          "429": {
+            "description": "Demasiados turnos con IA en curso del usuario (chat_ai_busy)"
+          }
+        },
+        "summary": "Lanzar un análisis exhaustivo",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/conversations/{conversation_id}/analysis/estimate": {
+      "post": {
+        "description": "Documentos, pasajes, llamadas, tokens y tiempo que costaría analizar ``text`` en el ámbito, adónde saldría el\ntexto y qué se queda fuera. No llama al modelo ni guarda nada.",
+        "operationId": "estimate_analysis_api_v1_projects__project_id__conversations__conversation_id__analysis_estimate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalysisIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalysisEstimateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Chat desactivado (chat_disabled), análisis desactivado (chat_analysis_disabled) o modo IA no disponible (chat_ai_disabled)"
+          },
+          "404": {
+            "description": "Proyecto o conversación no encontrados (o sin acceso: las conversaciones son privadas)"
+          },
+          "409": {
+            "description": "No hay índice de búsqueda publicado (chat_index_unavailable)"
+          },
+          "422": {
+            "description": "Ámbito sin documentos (chat_scope_empty), búsqueda demasiado amplia (search_too_broad) o datos no válidos"
+          }
+        },
+        "summary": "Estimar un análisis exhaustivo (sin IA)",
         "tags": [
           "chat"
         ]

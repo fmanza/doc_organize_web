@@ -423,6 +423,22 @@
         "label": "Passages per agent search",
         "hint": "Most new passages each model search brings in agent mode."
       },
+      "chat_analysis_enabled": {
+        "label": "Exhaustive analysis",
+        "hint": "In the chat, \"Analyze all\" goes through every document about the request (or the whole scope) and extracts each item with its citation. Its cost is shown before it starts."
+      },
+      "chat_analysis_max_documents": {
+        "label": "Documents per analysis",
+        "hint": "Most documents one analysis can go through. With more, the estimate asks to narrow the request or the scope."
+      },
+      "chat_analysis_max_calls": {
+        "label": "Calls per analysis",
+        "hint": "Most model calls of one analysis. If they run out, the result is partial."
+      },
+      "chat_analysis_timeout_seconds": {
+        "label": "Maximum analysis duration (s)",
+        "hint": "When this time is reached, the analysis stops and leaves a partial result with what it covered."
+      },
       "chat_ai_stream": {
         "label": "Show the answer while it is written",
         "hint": "For AI questions, summaries and comparisons, the text appears as the model writes it, marked \"Unverified\", and is replaced by the answer with its citations checked when it finishes. It does not change the answer or its cost."

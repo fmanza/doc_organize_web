@@ -44,7 +44,7 @@ HISTORY_QUESTIONS: Final = 3
 MIN_CONTEXT_TOKENS: Final = 600
 MAX_QUOTE: Final = 300
 
-TurnOperation = Literal["answer", "summarize", "compare"]
+TurnOperation = Literal["answer", "summarize", "compare", "analyze"]
 Version = Literal["A", "B", "AB"]
 
 _KIND_LABEL: Final[dict[str, str]] = {
@@ -423,7 +423,9 @@ def merge_claims(groups: Iterable[Sequence[ClaimView]]) -> list[ClaimView]:
 
 #: Avisos que significan que algo del ámbito o del documento no llegó al modelo: con cualquiera, la respuesta nunca es
 #: ``complete`` (puerta 4). Además, todos los ``coverage:<motivo>``.
-COVERAGE_WARNINGS: Final = frozenset({"local_only_removed", "context_budget", "summary_budget"})
+COVERAGE_WARNINGS: Final = frozenset(
+    {"local_only_removed", "context_budget", "summary_budget", "analysis_budget", "analysis_documents_budget"}
+)
 
 
 def has_coverage_warning(warnings: Iterable[str]) -> bool:

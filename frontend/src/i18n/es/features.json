@@ -423,6 +423,22 @@
         "label": "Pasajes por búsqueda del modo agente",
         "hint": "Pasajes nuevos como mucho que trae cada búsqueda del modelo en modo agente."
       },
+      "chat_analysis_enabled": {
+        "label": "Análisis exhaustivo",
+        "hint": "En el chat, «Analizar todo» recorre todos los documentos que tratan la petición (o todo el ámbito) y extrae cada elemento con su cita. Antes de lanzarlo se muestra cuánto costará."
+      },
+      "chat_analysis_max_documents": {
+        "label": "Documentos por análisis",
+        "hint": "Documentos como mucho que puede recorrer un análisis. Con más, la estimación pide concretar la petición o el ámbito."
+      },
+      "chat_analysis_max_calls": {
+        "label": "Llamadas por análisis",
+        "hint": "Llamadas al modelo como mucho de un análisis. Si se acaban, el resultado queda parcial."
+      },
+      "chat_analysis_timeout_seconds": {
+        "label": "Duración máxima de un análisis (s)",
+        "hint": "Al llegar a este tiempo, el análisis se detiene y deja un resultado parcial con lo recorrido."
+      },
       "chat_ai_stream": {
         "label": "Mostrar la respuesta mientras se escribe",
         "hint": "En las preguntas, resúmenes y comparaciones con IA, el texto aparece según lo escribe el modelo, marcado «Sin verificar», y se sustituye por la respuesta con las citas comprobadas al terminar. No cambia la respuesta ni su coste."

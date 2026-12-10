@@ -59,6 +59,10 @@ ADMIN_KEYS: Final[tuple[str, ...]] = (
     "chat_ai_agent",
     "chat_ai_agent_max_steps",
     "chat_ai_agent_passages",
+    "chat_analysis_enabled",
+    "chat_analysis_max_documents",
+    "chat_analysis_max_calls",
+    "chat_analysis_timeout_seconds",
     "chat_ai_stream",
 )
 
@@ -102,6 +106,10 @@ SETTING_GROUPS: Final[dict[str, SettingGroup]] = {
     "chat_ai_agent": "chat",
     "chat_ai_agent_max_steps": "chat",
     "chat_ai_agent_passages": "chat",
+    "chat_analysis_enabled": "chat",
+    "chat_analysis_max_documents": "chat",
+    "chat_analysis_max_calls": "chat",
+    "chat_analysis_timeout_seconds": "chat",
     "chat_ai_stream": "chat",
 }
 

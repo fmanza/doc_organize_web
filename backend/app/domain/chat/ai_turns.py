@@ -36,11 +36,14 @@ from app.db.models import (
     User,
     utcnow,
 )
-from app.domain.chat import availability
+from app.domain.chat import analysis, availability
+from app.domain.chat import answer as compose
 from app.domain.chat.answer import TurnOperation
 from app.domain.chat.errors import (
     ChatAiBusyError,
     ChatAiDisabledError,
+    ChatAnalysisDisabledError,
+    ChatAnalysisTooLargeError,
     ChatDocumentNotFoundError,
     ChatIndexUnavailableError,
     ChatTurnActiveError,
@@ -58,6 +61,8 @@ from app.domain.runs.operations import OPERATIONS, ChatAnswerParams
 logger = logging.getLogger(__name__)
 
 OPERATION: Final = "chat_answer"
+#: Cola de los análisis exhaustivos (F3): el mismo run ``chat_answer`` en su propio worker.
+ANALYSIS_QUEUE: Final = "analysis"
 SEQ_ATTEMPTS: Final = 3
 _DISABLED: Final[dict[str, str]] = {
     "not_configured": "La IA de respuestas no está configurada: un administrador debe configurarla en Administración › IA › Configuración.",
@@ -81,6 +86,8 @@ class AiTurnRequest:
     #: Asistente usado (fase 14): lo que guarda ``request["assistant"]`` y la versión (``None`` si es inicial).
     assistant: dict[str, Any] | None = None
     assistant_version_id: int | None = None
+    #: Análisis (F3): recorrer todo el ámbito en vez de los documentos con algún término de ``text``.
+    whole_scope: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         data: dict[str, Any] = {"operation": self.operation, "scope": self.scope.as_dict(), "text": self.text or ""}
@@ -88,6 +95,8 @@ class AiTurnRequest:
             data["output"] = self.output
         if self.operation == "compare" and self.outputs:
             data["outputs"] = list(self.outputs)
+        if self.operation == "analyze":
+            data["whole_scope"] = self.whole_scope
         if self.assistant is not None:
             data["assistant"] = self.assistant
         return data
@@ -100,6 +109,45 @@ def require_available(db: Session, settings: Settings, project: Project) -> avai
         reason = found.reason or "not_configured"
         raise ChatAiDisabledError(_DISABLED[reason], reason=reason)
     return found
+
+
+def analysis_estimate(
+    db: Session,
+    settings: Settings,
+    project: Project,
+    scope: ChatScope,
+    text: str,
+    *,
+    whole_scope: bool,
+    found: availability.AiAvailability | None = None,
+) -> analysis.Estimate:
+    """Coste de un análisis exhaustivo (F3), sin IA.
+
+    Raises:
+        ChatAnalysisDisabledError, ChatAiDisabledError: Análisis o modo IA no disponibles.
+        ChatScopeEmptyError, FolderNotInProjectError: Ámbito no válido.
+        ChatIndexUnavailableError: No hay índice publicado.
+        SearchTooBroadError: La búsqueda de candidatos tarda demasiado.
+    """
+    if not settings.chat_analysis_enabled:
+        raise ChatAnalysisDisabledError("Un administrador debe activar el análisis exhaustivo en Ajustes › Chat.")
+    found = found or require_available(db, settings, project)
+    state = state_dir(settings, project.id)
+    if current_generation(state) is None:
+        raise ChatIndexUnavailableError("Falta actualizar el índice de búsqueda del proyecto.")
+    resolved = resolve(db, project, scope)
+    local_only = availability.local_only_filter(project) if found.destination == "external" else None
+    return analysis.estimate(
+        state,
+        text,
+        whole_scope=whole_scope,
+        visible=resolved.visible,
+        local_only=local_only,
+        budget_tokens=max(compose.MIN_CONTEXT_TOKENS, settings.chat_ai_context_tokens - analysis.FIXED_TOKENS_PER_CALL),
+        max_passages=settings.chat_ai_max_passages,
+        max_documents=settings.chat_analysis_max_documents,
+        max_calls=settings.chat_analysis_max_calls,
+    )
 
 
 def _active_in_conversation(db: Session, conversation: Conversation, *, exclude_own: bool = False) -> bool:
@@ -226,6 +274,15 @@ def create(
     resolve(db, project, request.scope)  # ámbito válido (carpetas del proyecto, contexto construido)
     if request.operation in ("summarize", "compare"):
         _check_documents(db, settings, project, request, found)
+    if request.operation == "analyze":
+        estimated = analysis_estimate(
+            db, settings, project, request.scope, request.text or "", whole_scope=request.whole_scope, found=found
+        )
+        if not estimated.can_run:
+            raise ChatAnalysisTooLargeError(
+                "El análisis pasa de los topes o no tiene documentos: concreta la petición o el ámbito.",
+                over=estimated.over or ["no_documents"],
+            )
     stored_request = {**request.as_dict(), "fingerprint": resolve(db, project, request.scope).fingerprint}
 
     def _new_run() -> Run:
@@ -233,7 +290,7 @@ def create(
             id=str(uuid.uuid4()),
             project_id=project.id,
             operation=OPERATION,
-            queue=OPERATIONS[OPERATION].queue,
+            queue=ANALYSIS_QUEUE if request.operation == "analyze" else OPERATIONS[OPERATION].queue,
             is_write=False,
             params={"operation": OPERATION, "conversation_id": conversation.id, "turn_id": 0},
             created_by=actor.id,

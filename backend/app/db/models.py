@@ -373,7 +373,7 @@ class ProjectMember(Base):
 
 RunStatus = Literal["queued", "running", "succeeded", "failed", "cancelled"]
 #: ``chat`` (fase 13, migración ``3004``): turnos del chat con IA en un ``worker-chat`` sin Docling.
-RunQueue = Literal["cpu", "gpu", "chat"]
+RunQueue = Literal["cpu", "gpu", "chat", "analysis"]
 ACTIVE_RUN_STATUSES: tuple[RunStatus, ...] = ("queued", "running")
 FINISHED_RUN_STATUSES: tuple[RunStatus, ...] = ("succeeded", "failed", "cancelled")
 
@@ -388,7 +388,7 @@ class Run(Base):
     __tablename__ = "runs"
     __table_args__ = (
         CheckConstraint("status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled')", name="status"),
-        CheckConstraint("queue IN ('cpu', 'gpu', 'chat')", name="queue"),
+        CheckConstraint("queue IN ('cpu', 'gpu', 'chat', 'analysis')", name="queue"),
         Index("ix_runs_claim", "status", "queue", "created_at"),
         Index("ix_runs_project_created", "project_id", "created_at"),
         Index(
@@ -864,7 +864,7 @@ class Conversation(Base):
 
 
 #: Operaciones de un turno: sin IA (fase 12) y con IA (fase 13, cola ``chat``).
-CHAT_AI_OPERATIONS: tuple[str, ...] = ("answer", "summarize", "compare")
+CHAT_AI_OPERATIONS: tuple[str, ...] = ("answer", "summarize", "compare", "analyze")
 #: Estados de un turno con IA que aún no son finales (siguen a su run).
 CHAT_ACTIVE_TURN_STATUSES: tuple[str, ...] = ("queued", "running")
 #: Condición del índice único parcial de turnos con IA activos (migración ``3004``).
@@ -887,7 +887,9 @@ class ChatTurn(Base):
     __table_args__ = (
         UniqueConstraint("conversation_id", "client_turn_id", name="uq_chat_turns_conversation_client"),
         UniqueConstraint("conversation_id", "seq", name="uq_chat_turns_conversation_seq"),
-        CheckConstraint("operation IN ('search', 'count', 'list', 'answer', 'summarize', 'compare')", name="operation"),
+        CheckConstraint(
+            "operation IN ('search', 'count', 'list', 'answer', 'summarize', 'compare', 'analyze')", name="operation"
+        ),
         CheckConstraint(
             "status IN ('queued', 'running', 'completed', 'partial', 'error', 'cancelled', 'interrupted')",
             name="status",
