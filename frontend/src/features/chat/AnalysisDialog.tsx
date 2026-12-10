@@ -69,11 +69,11 @@ function EstimateView({ estimate }: { estimate: AnalysisEstimate }) {
         </List>
       )}
       {estimate.documents === 0 && <Alert color="yellow">{t('chat.analysis.noDocuments')}</Alert>}
-      {estimate.over.includes('documents') && (
+      {estimate.over.includes('passages') && (
         <Alert color="yellow">
-          {t('chat.analysis.overDocuments', {
-            documents: formatCount(estimate.documents),
-            max: formatCount(estimate.max_documents),
+          {t('chat.analysis.overPassages', {
+            passages: formatCount(estimate.passages),
+            max: formatCount(estimate.max_passages),
           })}
         </Alert>
       )}

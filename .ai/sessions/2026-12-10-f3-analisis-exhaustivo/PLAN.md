@@ -75,3 +75,17 @@ Fuera de esta versión: «Localizar contradicciones» (pares ya agrupados, va co
 
 Veredicto: **GO_CONDICIONAL** — implementar detrás de `chat_analysis_enabled` (desactivado); activar solo si pasa la
 puerta con el etiquetado de una persona.
+
+## Cambios tras implementar (2026-12-11, aprobados)
+
+- **Turno, no operación aparte**: el análisis es un turno `analyze` de la conversación en la cola `analysis` (su
+  propio worker y presupuesto). Reutiliza privacidad, validación de citas, visor, detener y reintentar; el resultado
+  vive en la conversación (no como artefacto del workspace) y se exporta a CSV.
+- **Pasajes coincidentes, no documentos enteros**: en el corpus real cualquier petición tocaba 178–210 de 212
+  documentos (~1500 llamadas). Ahora se recorren solo los pasajes que coinciden con la petición, agrupados por
+  documento; si la petición tiene frases entre comillas, solo ellas eligen los pasajes (el resto dice qué extraer).
+  «Todo el ámbito» recorre todos los pasajes del ámbito.
+- **Tope por pasajes**: `chat_analysis_max_passages` (300) en lugar de 60 documentos; `chat_analysis_max_calls` (150)
+  sigue. La puerta de calidad no cambia (cobertura ≥ 0,90, precisión ≥ 0,80, 0 citas inválidas).
+- **Conjunto de medición** (en `build/private/etiquetado_analisis.xlsx`): 5 peticiones (ANS, indicadores,
+  notificación de incidentes, normas UNE-EN ISO y una sin elementos), ~430 pasajes que marca una persona.

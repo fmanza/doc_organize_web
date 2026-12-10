@@ -502,10 +502,10 @@ def estimate_analysis(
         truncated=estimated.truncated,
         unknown_coverage=estimated.unknown_coverage,
         over=estimated.over,
-        max_documents=settings.chat_analysis_max_documents,
+        max_passages=settings.chat_analysis_max_passages,
         max_calls=settings.chat_analysis_max_calls,
         items=[
-            AnalysisDocumentOut(output=d.output, title=d.title, passages=d.passages)
+            AnalysisDocumentOut(output=d.output, title=d.document.title, passages=d.passages)
             for d in estimated.documents[:ESTIMATE_ITEMS]
         ],
     )

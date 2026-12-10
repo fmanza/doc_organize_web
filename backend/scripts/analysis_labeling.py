@@ -77,7 +77,7 @@ THRESHOLDS: Final[dict[str, float]] = {
     "coverage_min": 0.90,
     "precision_min": 0.80,
     "invalid_citations_published": 0.0,
-    "max_documents": 60.0,
+    "max_passages": 300.0,
 }
 
 
@@ -137,6 +137,7 @@ def _visible(path: Path | None) -> Callable[..., bool] | None:
 
 
 def candidates(args: argparse.Namespace) -> int:
+    from app.domain.chat import analysis
     from app.domain.passages.query import retrieve_passages
 
     workbook = _workbook(args.workbook)
@@ -149,7 +150,11 @@ def candidates(args: argparse.Namespace) -> int:
         _index(args.conversion, state)
         for request in requests:
             found = retrieve_passages(
-                state, request.text, visible=visible, limit=args.per_request, per_document=args.per_request
+                state,
+                analysis.search_text(request.text),
+                visible=visible,
+                limit=args.per_request,
+                per_document=args.per_request,
             )
             for passage in sorted(found.passages, key=lambda p: (p.output, p.ordinal)):
                 mark, notes = marks.get((request.rid, passage.output, passage.passage_id), ("", ""))
@@ -246,7 +251,7 @@ def measure(args: argparse.Namespace) -> int:
         from app.core.config import Settings
 
         defaults = Settings.model_fields
-        for name in ("chat_analysis_max_documents", "chat_analysis_max_calls", "chat_analysis_timeout_seconds"):
+        for name in ("chat_analysis_max_passages", "chat_analysis_max_calls", "chat_analysis_timeout_seconds"):
             setattr(settings, name, defaults[name].default)
         for request in requests:
             marked = {(o, p): m.casefold() for (rid, o, p), (m, _) in marks.items() if rid == request.rid and m}

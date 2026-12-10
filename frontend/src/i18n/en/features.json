@@ -427,9 +427,9 @@
         "label": "Exhaustive analysis",
         "hint": "In the chat, \"Analyze all\" goes through every document about the request (or the whole scope) and extracts each item with its citation. Its cost is shown before it starts."
       },
-      "chat_analysis_max_documents": {
-        "label": "Documents per analysis",
-        "hint": "Most documents one analysis can go through. With more, the estimate asks to narrow the request or the scope."
+      "chat_analysis_max_passages": {
+        "label": "Passages per analysis",
+        "hint": "Most passages one analysis can go through. With more, the estimate asks to narrow the request or the scope."
       },
       "chat_analysis_max_calls": {
         "label": "Calls per analysis",
@@ -2557,7 +2557,7 @@
         "other_version_removed_one": "{{count}} statement was removed because it relied only on the other version.",
         "other_version_removed_other": "{{count}} statements were removed because they relied only on the other version.",
         "analysis_budget": "The analysis ran out of calls or time before covering every document.",
-        "analysis_documents_budget": "The scope had more documents than the per-analysis maximum: only the first ones were covered."
+        "analysis_passages_budget": "The analysis had more passages than the maximum: only the first ones were covered."
       },
       "coverage": {
         "not_indexed": "some documents in the scope are not indexed",
@@ -2629,7 +2629,7 @@
       "title": "Exhaustive analysis",
       "intro": "Goes through every document about the request (or the whole conversation scope) and extracts each item with its citation. Its cost is estimated first; the model is not called until you start it.",
       "request": "Items to extract",
-      "requestHint": "For example: \"every security requirement\" or \"each delivery date\".",
+      "requestHint": "Put what to search for in quotes and describe what to extract. For example: \"\\\"service level agreement\\\": each commitment and its value\". Without quotes, every word is searched.",
       "wholeScope": "Whole scope",
       "wholeScopeHint": "Goes through every document in the scope, not only those containing a word of the request. It costs more.",
       "estimate": "Estimate",
@@ -2650,7 +2650,7 @@
       "unknownCoverage_one": "{{count}} document has unknown coverage.",
       "unknownCoverage_other": "{{count}} documents have unknown coverage.",
       "noDocuments": "No document in the scope is about the request: change the words or check \"Whole scope\".",
-      "overDocuments": "That is {{documents}} documents and the maximum is {{max}}: narrow the request or the scope.",
+      "overPassages": "That is {{passages}} passages and the maximum is {{max}}: narrow the request (quoted phrases) or the scope.",
       "overCalls": "It would take about {{calls}} calls and the maximum is {{max}}: narrow the request or the scope.",
       "coverage": "Covered {{done}} of {{total}} documents ({{sent}} of {{passages}} passages): {{elements}} items.",
       "exportCsv": "Export CSV"

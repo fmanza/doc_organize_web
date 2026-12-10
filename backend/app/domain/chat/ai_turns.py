@@ -145,7 +145,7 @@ def analysis_estimate(
         local_only=local_only,
         budget_tokens=max(compose.MIN_CONTEXT_TOKENS, settings.chat_ai_context_tokens - analysis.FIXED_TOKENS_PER_CALL),
         max_passages=settings.chat_ai_max_passages,
-        max_documents=settings.chat_analysis_max_documents,
+        max_passages_total=settings.chat_analysis_max_passages,
         max_calls=settings.chat_analysis_max_calls,
     )
 

@@ -1003,9 +1003,14 @@ def _analyze(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
     if status_ != "ready":
         raise _TurnFailed("chat_index_unavailable")
     warnings: list[str] = ["local_only_removed"] if excluded else []
-    if len(documents) > state.ctx.settings.chat_analysis_max_documents:
-        documents = documents[: state.ctx.settings.chat_analysis_max_documents]
-        warnings.append("analysis_documents_budget")
+    limit = state.ctx.settings.chat_analysis_max_passages
+    kept: list[analysis.Planned] = []
+    for planned in documents:
+        if sum(p.passages for p in kept) + planned.passages > limit:
+            warnings.append("analysis_passages_budget")
+            break
+        kept.append(planned)
+    documents = kept
     fixed = compose.messages_for(
         "analyze", request=request, sources=[], instructions=_instructions(loaded), version=analysis.PROMPT_VERSION
     )
@@ -1023,7 +1028,7 @@ def _analyze(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
     for doc_ref in documents:
         if state.ctx.cancelled:
             raise JobCancelled(state.result(turn_status="cancelled"))
-        doc = passage_text(state_dir(state.ctx.settings, project.id), doc_ref.output)
+        doc = passage_text(state_dir(state.ctx.settings, project.id), doc_ref.output, doc_ref.passage_ids)
         if doc is None or not loaded.scope.visible(doc.output, doc.source, doc.context_key):
             warnings.append("coverage:document_missing")
             continue

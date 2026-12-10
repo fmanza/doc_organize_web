@@ -60,13 +60,13 @@ def test_estimate_over_budget_blocks_the_launch(
     ready: str,  # noqa: F811
     db: Session,
 ) -> None:
-    _enable(db, chat_analysis_max_documents=1)
+    _enable(db, chat_analysis_max_passages=1)
     body = {"text": "luz", "scope": ALL}
 
     estimated = user_client.post(f"{ready}/analysis/estimate", json=body).json()
     launched = user_client.post(f"{ready}/analysis", json={**body, "client_turn_id": "analisis-grande"})
 
-    assert not estimated["can_run"] and estimated["over"] == ["documents"]
+    assert not estimated["can_run"] and estimated["over"] == ["passages"]
     assert launched.status_code == 422 and launched.json()["code"] == "chat_analysis_too_large"
 
 

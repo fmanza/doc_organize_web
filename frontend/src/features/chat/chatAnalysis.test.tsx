@@ -48,7 +48,7 @@ const ESTIMATE = {
   truncated: 0,
   unknown_coverage: 0,
   over: [],
-  max_documents: 60,
+  max_passages: 300,
   max_calls: 150,
   items: [],
 };
@@ -144,7 +144,7 @@ describe('ChatPage: análisis exhaustivo (F3)', () => {
     stubApi(
       routes({
         [`POST ${BASE}/conversations/3/analysis/estimate`]: {
-          body: { ...ESTIMATE, can_run: false, documents: 80, over: ['documents'] },
+          body: { ...ESTIMATE, can_run: false, passages: 800, over: ['passages'] },
         },
       }),
     );
@@ -155,7 +155,7 @@ describe('ChatPage: análisis exhaustivo (F3)', () => {
     await user.type(within(dialog).getByLabelText('Qué elementos extraer'), 'fechas');
     await user.click(within(dialog).getByRole('button', { name: 'Estimar' }));
 
-    expect(await within(dialog).findByText(/Son 80 documentos y el máximo es 60/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/Son 800 pasajes y el máximo es 300/)).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Lanzar el análisis' })).toBeDisabled();
   });
 });

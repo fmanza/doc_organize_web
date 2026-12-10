@@ -2958,7 +2958,7 @@ export interface components {
         };
         /**
          * AnalysisEstimateOut
-         * @description Coste de un análisis, sin IA. ``over``: topes que pasa (``documents``, ``calls``); con alguno, o sin documentos,
+         * @description Coste de un análisis, sin IA. ``over``: topes que pasa (``passages``, ``calls``); con alguno, o sin documentos,
          *     ``can_run`` es falso. ``destination``: adónde sale el texto.
          */
         AnalysisEstimateOut: {
@@ -2979,8 +2979,8 @@ export interface components {
             local_only_excluded: number;
             /** Max Calls */
             max_calls: number;
-            /** Max Documents */
-            max_documents: number;
+            /** Max Passages */
+            max_passages: number;
             /** Over */
             over: string[];
             /** Passages */

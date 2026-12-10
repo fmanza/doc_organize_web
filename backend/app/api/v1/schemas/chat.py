@@ -376,7 +376,7 @@ class AnalysisDocumentOut(BaseModel):
 
 
 class AnalysisEstimateOut(BaseModel):
-    """Coste de un análisis, sin IA. ``over``: topes que pasa (``documents``, ``calls``); con alguno, o sin documentos,
+    """Coste de un análisis, sin IA. ``over``: topes que pasa (``passages``, ``calls``); con alguno, o sin documentos,
     ``can_run`` es falso. ``destination``: adónde sale el texto."""
 
     can_run: bool
@@ -390,6 +390,6 @@ class AnalysisEstimateOut(BaseModel):
     truncated: int
     unknown_coverage: int
     over: list[str]
-    max_documents: int
+    max_passages: int
     max_calls: int
     items: list[AnalysisDocumentOut] = Field(description="Documentos que se recorrerán (los primeros 200)")

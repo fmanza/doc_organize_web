@@ -70,7 +70,7 @@ class Settings(BaseSettings):
         chat_ai_agent_passages: Pasajes nuevos como mucho por cada búsqueda del modo agente.
         chat_analysis_enabled: Análisis exhaustivo en el chat (F3): recorre todos los documentos candidatos y extrae
             cada elemento con su cita (desactivado hasta pasar la medición).
-        chat_analysis_max_documents: Documentos como mucho de un análisis (la estimación no deja lanzar más).
+        chat_analysis_max_passages: Pasajes como mucho de un análisis (la estimación no deja lanzar más).
         chat_analysis_max_calls: Llamadas al modelo como mucho de un análisis.
         chat_analysis_timeout_seconds: Duración máxima de un análisis; al llegar, resultado parcial.
         chat_ai_per_document: Pasajes como mucho de un mismo documento en las preguntas con IA (F1, mejora A).
@@ -151,7 +151,7 @@ class Settings(BaseSettings):
     chat_ai_per_document: int = Field(default=3, ge=1, le=5)
     chat_ai_agent: bool = False
     chat_analysis_enabled: bool = False
-    chat_analysis_max_documents: int = Field(default=60, ge=1, le=500)
+    chat_analysis_max_passages: int = Field(default=300, ge=1, le=5000)
     chat_analysis_max_calls: int = Field(default=150, ge=10, le=1000)
     chat_analysis_timeout_seconds: int = Field(default=1800, ge=60, le=7200)
     chat_ai_agent_max_steps: int = Field(default=4, ge=2, le=8)

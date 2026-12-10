@@ -1803,7 +1803,7 @@
         "type": "object"
       },
       "AnalysisEstimateOut": {
-        "description": "Coste de un análisis, sin IA. ``over``: topes que pasa (``documents``, ``calls``); con alguno, o sin documentos,\n``can_run`` es falso. ``destination``: adónde sale el texto.",
+        "description": "Coste de un análisis, sin IA. ``over``: topes que pasa (``passages``, ``calls``); con alguno, o sin documentos,\n``can_run`` es falso. ``destination``: adónde sale el texto.",
         "properties": {
           "calls": {
             "title": "Calls",
@@ -1848,8 +1848,8 @@
             "title": "Max Calls",
             "type": "integer"
           },
-          "max_documents": {
-            "title": "Max Documents",
+          "max_passages": {
+            "title": "Max Passages",
             "type": "integer"
           },
           "over": {
@@ -1892,7 +1892,7 @@
           "truncated",
           "unknown_coverage",
           "over",
-          "max_documents",
+          "max_passages",
           "max_calls",
           "items"
         ],

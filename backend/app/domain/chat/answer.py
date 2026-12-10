@@ -424,7 +424,7 @@ def merge_claims(groups: Iterable[Sequence[ClaimView]]) -> list[ClaimView]:
 #: Avisos que significan que algo del ámbito o del documento no llegó al modelo: con cualquiera, la respuesta nunca es
 #: ``complete`` (puerta 4). Además, todos los ``coverage:<motivo>``.
 COVERAGE_WARNINGS: Final = frozenset(
-    {"local_only_removed", "context_budget", "summary_budget", "analysis_budget", "analysis_documents_budget"}
+    {"local_only_removed", "context_budget", "summary_budget", "analysis_budget", "analysis_passages_budget"}
 )
 
 
