@@ -170,3 +170,33 @@ def test_order_option_restores_the_chat_fusion(litellm: FakeLiteLLM, tmp_path: P
     assert script.main(["--synthetic", "--retrieval-only", "--order", "embed", "--out", str(out)]) == 0
     assert json.loads(out.read_text(encoding="utf-8"))["order"] == "embed"
     assert rerank.fuse is original
+
+
+def test_similarity_thresholds_count_abstentions_and_losses() -> None:
+    def row(answerable: bool, top: float | None) -> script._Row:
+        return script._Row(
+            "dev",
+            answerable,
+            "partial",
+            None,
+            0,
+            0,
+            0,
+            0,
+            0,
+            False,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            False,
+            0.0,
+            top_similarity=top,
+        )
+
+    table = script.similarity_thresholds([row(True, 0.6), row(False, 0.4), row(True, None)])
+    assert table["0.5"] == {"unanswerable_abstained": 1, "answerable_lost": 0}
+    assert table["0.8"] == {"unanswerable_abstained": 1, "answerable_lost": 1}

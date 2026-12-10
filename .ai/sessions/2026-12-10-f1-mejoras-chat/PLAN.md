@@ -247,3 +247,19 @@ pasan su puerta en `held_out`.
 - Ninguna configuración se acerca a las puertas (citadas 0,70, abstención 0,75). El límite ya no es solo la
   recuperación: con 0,73–0,80 entregadas, el modelo cita unas dos terceras partes. Siguiente: mejora C (abstención) y
   cómo cita el modelo (prompt), medidos igual.
+
+## Mejora C: umbral de similitud (2026-12-10, solo `dev`)
+
+`chat_f1_c_sim.json` (`doc-organize-embed`, 42 con respuesta y 5 sin ella):
+
+| Umbral | Sin respuesta que se abstendrían | Con respuesta que se perderían |
+|---|---|---|
+| 0,375 | 0 | 0 |
+| 0,40 | 1 | 0 |
+| 0,425 | 2 | 1 |
+| 0,45 | 3 | 2 |
+| 0,55 | 5 | 11 |
+
+- El coseno del mejor pasaje **no separa**: con la regla fijada (no perder ninguna con respuesta) el umbral es 0,40 y
+  solo se abstiene 1 de 5 más. No compensa un ajuste nuevo; la mejora C por similitud se descarta y queda la
+  alternativa del plan: instrucción de abstención en el prompt (`answer_v3`).

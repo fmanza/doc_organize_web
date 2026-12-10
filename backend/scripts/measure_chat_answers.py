@@ -93,6 +93,8 @@ class _Row:
     expected_candidates: int = 0
     #: F1, diagnóstico: esperadas entregadas al modelo, o con una copia equivalente entregada en su lugar.
     expected_supplied_or_copy: int = 0
+    #: F1, mejora C: similitud (coseno) del pasaje más parecido a la pregunta, si hubo reordenación.
+    top_similarity: float | None = None
 
 
 def connection_from_env(destination: str, *, rerank: bool = False) -> Any:
@@ -410,7 +412,17 @@ def measure(
         settings.chat_ai_turn_timeout_seconds += int(chat.RERANK_MAX_SECONDS)
     rows: list[_Row] = []
     candidates: list[str] = []
+    similarity_seen: list[float] = []
+    from app.domain.chat import rerank as rerank_module
     from app.jobs.operations import chat as chat_operation
+
+    current_fuse = rerank_module.fuse
+
+    def _fuse_recording(items: Any, similarity: Any, **kwargs: Any) -> Any:
+        similarity_seen[:] = [max(similarity.values())] if similarity else []
+        return current_fuse(items, similarity, **kwargs)
+
+    setattr(rerank_module, "fuse", _fuse_recording)  # noqa: B010 - sustitución temporal
 
     original_retrieve = getattr(chat_operation, "retrieve_passages")  # noqa: B009 - se sustituye y se repone
 
@@ -421,9 +433,21 @@ def measure(
 
     setattr(chat_operation, "retrieve_passages", _recording)  # noqa: B010
     try:
-        _answer_all(queries, rows, candidates, project_state, settings, connection, destination, stream, visible)
+        _answer_all(
+            queries,
+            rows,
+            candidates,
+            project_state,
+            settings,
+            connection,
+            destination,
+            stream,
+            visible,
+            similarity_seen,
+        )
     finally:
         setattr(chat_operation, "retrieve_passages", original_retrieve)  # noqa: B010
+        setattr(rerank_module, "fuse", current_fuse)  # noqa: B010
     return _report(rows, stats)
 
 
@@ -437,6 +461,7 @@ def _answer_all(
     destination: str,
     stream: bool,
     visible: Callable[..., bool] | None,
+    similarity_seen: list[float],
 ) -> None:
     from app.domain.chat.answer import final_status, has_coverage_warning
 
@@ -446,6 +471,7 @@ def _answer_all(
             print(f"{number}/{total}", file=sys.stderr, flush=True)  # noqa: T201 - avance, sin texto de consultas
         draft = _FirstDraft() if stream else None
         candidates.clear()
+        similarity_seen.clear()
         start = time.perf_counter()
         outcome, state = answer_one(
             query.question,
@@ -471,6 +497,7 @@ def _answer_all(
                 )
             )
             continue
+        top = similarity_seen[0] if similarity_seen else None
         status = final_status(
             outcome.status,
             coverage_warnings=has_coverage_warning(outcome.warnings),
@@ -497,6 +524,7 @@ def _answer_all(
                 expected_supplied=len(expected & supplied),
                 expected_candidates=len(expected & found),
                 expected_supplied_or_copy=covered_by_copies(expected, supplied, copies),
+                top_similarity=top,
                 warnings=sorted({w.split(":")[0] for w in outcome.warnings}),
                 first_draft_seconds=first,
             )
@@ -547,6 +575,23 @@ def _percentile(values: Sequence[float], q: float) -> float:
     return ordered[min(len(ordered) - 1, round(q * (len(ordered) - 1)))]
 
 
+#: Umbrales de similitud que se prueban para la abstención (F1, mejora C).
+SIMILARITY_GRID: Final = tuple(round(0.30 + 0.025 * i, 3) for i in range(21))
+
+
+def similarity_thresholds(rows: Sequence[_Row]) -> dict[str, dict[str, int]]:
+    """Por umbral: preguntas sin respuesta que se abstendrían y con respuesta que se perderían si el turno terminara
+    en ``no_evidence`` cuando el mejor pasaje no llega al umbral (solo cifras)."""
+    measured = [r for r in rows if r.top_similarity is not None]
+    return {
+        str(t): {
+            "unanswerable_abstained": sum(1 for r in measured if not r.answerable and (r.top_similarity or 0) < t),
+            "answerable_lost": sum(1 for r in measured if r.answerable and (r.top_similarity or 0) < t),
+        }
+        for t in SIMILARITY_GRID
+    }
+
+
 def summarize(rows: Sequence[_Row]) -> dict[str, Any]:
     """Cifras agregadas de un conjunto de filas y si cumplen los umbrales."""
     answerable = [r for r in rows if r.answerable]
@@ -580,6 +625,7 @@ def summarize(rows: Sequence[_Row]) -> dict[str, Any]:
         "expected_supplied_recall": None if supplied is None else round(supplied, 4),
         "expected_candidate_recall": None if found is None else round(found, 4),
         "expected_supplied_or_copy_recall": None if or_copy is None else round(or_copy, 4),
+        "similarity_thresholds": similarity_thresholds(rows),
         "retrieve_p95_seconds": round(_percentile(retrieve, 0.95), 2),
         "removed_or_downgraded": round(altered, 4),
         "retried": sum(1 for r in rows if r.retried),
