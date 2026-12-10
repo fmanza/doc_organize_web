@@ -263,3 +263,19 @@ pasan su puerta en `held_out`.
 - El coseno del mejor pasaje **no separa**: con la regla fijada (no perder ninguna con respuesta) el umbral es 0,40 y
   solo se abstiene 1 de 5 más. No compensa un ajuste nuevo; la mejora C por similitud se descarta y queda la
   alternativa del plan: instrucción de abstención en el prompt (`answer_v3`).
+
+## Mejora C: prompt answer_v3 (2026-12-10, gpt-4.1, 3 pasadas, solo `dev`)
+
+`chat_f1_v3_copilot_{1,2,3}.json` frente a `chat_f1_p12_copilot_*` (answer_v2), 12 pasajes:
+
+| `dev` (media) | answer_v2 | answer_v3 |
+|---|---|---|
+| Citadas | 0,52 | 0,51 |
+| Abstención | 0,40 (2/5) | 0,60 (3/5) |
+| Retiradas | 0,20 (0,19–0,23) | 0,24 (0,22–0,26) |
+| `no_evidence` en total | 4 | 7 |
+| Citas inválidas | 0 | 0 |
+
+- Abstención +1 de 5 en las tres pasadas, pero 2 preguntas con respuesta pasan también a `no_evidence` y las
+  retiradas suben 0,04. No cumple el criterio fijado (mejorar la abstención sin empeorar citadas ni retiradas):
+  **no se comprueba en `held_out` y queda `chat_ai_prompt_version=2`**.
