@@ -7,13 +7,10 @@ ROADMAP (`0.<fase+1>.0`).
 
 ### Changed
 
-<<<<<<< HEAD
-- **Backend**: todas las dependencias a su última versión (`uv lock --upgrade`): docling 2.157.0, huggingface-hub 2.6.0,
-  pandas 3.1.2, fastapi 0.166.0, httpx 0.29.0, torch 2.15.0 en la imagen CPU (la GPU sigue en 2.14.1+cu130), etc.
-=======
 - **Frontend**: react-router 8.5.4 y dependencias indirectas al día (`npm update`); `npm audit` sin vulnerabilidades.
   TypeScript sigue en 5.9 (7 bloqueado por openapi-typescript y typescript-eslint).
->>>>>>> 351a1a3002b5ca635b075a5b635d50c1daea2c36
+- **Backend**: todas las dependencias a su última versión (`uv lock --upgrade`): docling 2.157.0, huggingface-hub 2.6.0,
+  pandas 3.1.2, fastapi 0.166.0, httpx 0.29.0, torch 2.15.0 en la imagen CPU (la GPU sigue en 2.14.1+cu130), etc.
 
 ## [3.14.4] - 2026-12-09
 
