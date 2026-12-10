@@ -211,3 +211,18 @@ pasan su puerta en `held_out`.
 - **Comprobación única en `held_out`** con k=10: entregadas 0,69 con k=60 y 0,69 con k=10 (todas las esperadas entre
   los candidatos). **No pasa**: `chat_ai_rerank_k` queda en 60 por omisión; el ajuste existe para probarlo.
 - En el `held_out` nuevo, todo lo esperado está entre los candidatos y se pierde al recortar a 12 pasajes.
+
+## Más pasajes para el modelo (2026-12-10, solo recuperación)
+
+`chat_f1_p_*.json`, k=60, contexto = pasajes × 1000 tokens:
+
+| Pasajes | `dev` entregadas | `held_out` entregadas |
+|---|---|---|
+| 12 (actual) | 0,73 | 0,69 |
+| 16 | 0,77 | — |
+| 20 | 0,80 | **0,76** |
+| 24 | 0,81 | — |
+
+- Elegido 20 con `dev` (24 solo añade una fuente). **Pasa en `held_out`**: +0,07 (2 fuentes de 29).
+- Falta: coste (tokens y latencia por pregunta) y las respuestas completas con gpt-4.1 en 3 pasadas antes de cambiar
+  los valores por omisión (`chat_ai_max_passages` 12 → 20, `chat_ai_context_tokens` 12000 → 20000).
