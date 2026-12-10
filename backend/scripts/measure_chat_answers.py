@@ -89,6 +89,10 @@ class _Row:
     warnings: list[str] = field(default_factory=list)
     #: Con ``--stream`` (F1, M1): segundos hasta la primera afirmación visible en el borrador, o ``None`` si no hubo.
     first_draft_seconds: float | None = None
+    #: F1, diagnóstico: esperadas entre los candidatos de la búsqueda (antes de reordenar y recortar).
+    expected_candidates: int = 0
+    #: F1, diagnóstico: esperadas entregadas al modelo, o con una copia equivalente entregada en su lugar.
+    expected_supplied_or_copy: int = 0
 
 
 def connection_from_env(destination: str, *, rerank: bool = False) -> Any:
@@ -113,7 +117,12 @@ def connection_from_env(destination: str, *, rerank: bool = False) -> Any:
 
 
 def _settings(
-    data_dir: Path, *, rerank: bool = False, per_document: int | None = None, skip_copies: bool = False
+    data_dir: Path,
+    *,
+    rerank: bool = False,
+    per_document: int | None = None,
+    skip_copies: bool = False,
+    rerank_candidates: int | None = None,
 ) -> Any:
     """Los ajustes del chat que lee el job, con los valores por defecto (y, con ``rerank``, la reordenación; con
     ``per_document`` y ``skip_copies``, los de la mejora A de F1)."""
@@ -123,7 +132,7 @@ def _settings(
     return SimpleNamespace(
         data_dir=data_dir,
         chat_ai_rerank=rerank,
-        chat_ai_rerank_candidates=defaults["chat_ai_rerank_candidates"].default,
+        chat_ai_rerank_candidates=rerank_candidates or defaults["chat_ai_rerank_candidates"].default,
         chat_ai_per_document=per_document or defaults["chat_ai_per_document"].default,
         chat_ai_skip_copies=skip_copies,
         **{
@@ -170,6 +179,42 @@ def context_scope(documents: Sequence[dict[str, Any]], *, versions: str = "curre
         return unicodedata.normalize("NFC", output) in allowed
 
     return visible
+
+
+#: Parte de los pasajes (del documento más corto) que deben coincidir para tratar dos documentos como copias.
+COPY_SHARE: Final = 0.8
+
+
+def covered_by_copies(
+    expected: set[str], supplied: set[str], hashes: dict[str, set[str]], *, share: float = COPY_SHARE
+) -> int:
+    """Esperadas entregadas o con una copia entregada en su lugar (comparten al menos ``share`` de las huellas de
+    pasaje del más corto).
+
+    >>> covered_by_copies({"a", "b", "c"}, {"a", "b2"}, {"b": {"1", "2"}, "b2": {"1", "2", "3"}, "c": {"9"}})
+    2
+    """
+    covered = 0
+    for wanted in expected:
+        if wanted in supplied:
+            covered += 1
+            continue
+        own = hashes.get(wanted, set())
+        for other in supplied:
+            theirs = hashes.get(other, set())
+            if own and theirs and len(own & theirs) >= share * min(len(own), len(theirs)):
+                covered += 1
+                break
+    return covered
+
+
+def _hashes(project_state: Path, outputs: set[str]) -> dict[str, set[str]]:
+    """Huellas de pasaje por salida, en NFC (las rutas del índice pueden estar en NFD)."""
+    from app.domain.passages.query import passage_hashes
+
+    variants = sorted({form for o in outputs for form in (o, unicodedata.normalize("NFD", o))})
+    found = passage_hashes(project_state, variants) or {}
+    return {unicodedata.normalize("NFC", output): set(rows.values()) for output, rows in found.items()}
 
 
 def _published_invalid(claims: Sequence[Any], sources: dict[str, Any]) -> int:
@@ -255,10 +300,10 @@ def _skip_generation() -> Callable[[], None]:
         return chat._Checked([], library.Validation(status="partial", checks=(), answer=empty), 0, 0, False)
 
     original = chat._generate_and_validate
-    chat._generate_and_validate = _empty  # type: ignore[assignment]
+    setattr(chat, "_generate_and_validate", _empty)  # noqa: B010 - sustitución temporal
 
     def _restore() -> None:
-        chat._generate_and_validate = original  # type: ignore[assignment]
+        setattr(chat, "_generate_and_validate", original)  # noqa: B010
 
     return _restore
 
@@ -275,9 +320,9 @@ def measure(
     visible: Callable[..., bool] | None = None,
     per_document: int | None = None,
     skip_copies: bool = False,
+    rerank_candidates: int | None = None,
 ) -> dict[str, Any]:
     """Construye el índice en ``work`` y responde cada consulta. Solo cifras."""
-    from app.domain.chat.answer import final_status, has_coverage_warning
     from app.domain.passages.store import update
     from app.integrations.doc_organize.conversion_json import read_conversion_json
 
@@ -285,18 +330,56 @@ def measure(
     project_state = data_dir / "projects" / str(PROJECT_ID)
     project_state.mkdir(parents=True)
     stats = update(project_state, conversion, folders=[], read_json=read_conversion_json)
-    settings = _settings(data_dir, rerank=rerank, per_document=per_document, skip_copies=skip_copies)
+    settings = _settings(
+        data_dir,
+        rerank=rerank,
+        per_document=per_document,
+        skip_copies=skip_copies,
+        rerank_candidates=rerank_candidates,
+    )
     if rerank:
         from app.jobs.operations import chat
 
         # El tiempo de los embeddings no se resta al de responder (comparable con la medición sin reordenar).
         settings.chat_ai_turn_timeout_seconds += int(chat.RERANK_MAX_SECONDS)
     rows: list[_Row] = []
+    candidates: list[str] = []
+    from app.jobs.operations import chat as chat_operation
+
+    original_retrieve = getattr(chat_operation, "retrieve_passages")  # noqa: B009 - se sustituye y se repone
+
+    def _recording(*args: Any, **kwargs: Any) -> Any:
+        result = original_retrieve(*args, **kwargs)
+        candidates[:] = [passage.output for passage in result.passages]
+        return result
+
+    setattr(chat_operation, "retrieve_passages", _recording)  # noqa: B010
+    try:
+        _answer_all(queries, rows, candidates, project_state, settings, connection, destination, stream, visible)
+    finally:
+        setattr(chat_operation, "retrieve_passages", original_retrieve)  # noqa: B010
+    return _report(rows, stats)
+
+
+def _answer_all(
+    queries: QuerySet,
+    rows: list[_Row],
+    candidates: list[str],
+    project_state: Path,
+    settings: Any,
+    connection: Any,
+    destination: str,
+    stream: bool,
+    visible: Callable[..., bool] | None,
+) -> None:
+    from app.domain.chat.answer import final_status, has_coverage_warning
+
     total = len(queries.queries)
     for number, query in enumerate(queries.queries, start=1):
         if number % 10 == 0 or number == total:
             print(f"{number}/{total}", file=sys.stderr, flush=True)  # noqa: T201 - avance, sin texto de consultas
         draft = _FirstDraft() if stream else None
+        candidates.clear()
         start = time.perf_counter()
         outcome, state = answer_one(
             query.question,
@@ -329,6 +412,8 @@ def measure(
         )
         cited = nfc_paths(outcome.sources[sid].passage.output for claim in outcome.claims for sid, _ in claim.citations)
         supplied = nfc_paths(source.passage.output for source in outcome.sources.values())
+        found = nfc_paths(candidates)
+        copies = _hashes(project_state, expected | supplied) if expected - supplied else {}
         rows.append(
             _row(
                 query,
@@ -344,10 +429,15 @@ def measure(
                 expected=len(expected),
                 expected_cited=len(expected & cited),
                 expected_supplied=len(expected & supplied),
+                expected_candidates=len(expected & found),
+                expected_supplied_or_copy=covered_by_copies(expected, supplied, copies),
                 warnings=sorted({w.split(":")[0] for w in outcome.warnings}),
                 first_draft_seconds=first,
             )
         )
+
+
+def _report(rows: Sequence[_Row], stats: Any) -> dict[str, Any]:
     return {
         "index": {"documents": stats.documents, "passages": stats.passages, "not_indexed": stats.not_indexed},
         "all": summarize(rows),
@@ -403,6 +493,8 @@ def summarize(rows: Sequence[_Row]) -> dict[str, Any]:
     abstention = sum(1 for r in unanswerable if r.status in ABSTENTION) / len(unanswerable) if unanswerable else None
     recall = sum(r.expected_cited for r in answerable) / expected if expected else None
     supplied = sum(r.expected_supplied for r in answerable) / expected if expected else None
+    found = sum(r.expected_candidates for r in answerable) / expected if expected else None
+    or_copy = sum(r.expected_supplied_or_copy for r in answerable) / expected if expected else None
     retrieve = [r.retrieve_ms / 1000 for r in rows]
     altered = sum(r.removed + r.downgraded for r in rows) / proposed if proposed else 0.0
     invalid = sum(r.invalid_published for r in rows)
@@ -420,6 +512,8 @@ def summarize(rows: Sequence[_Row]) -> dict[str, Any]:
         "abstention_unanswerable": None if abstention is None else round(abstention, 4),
         "expected_cited_recall": None if recall is None else round(recall, 4),
         "expected_supplied_recall": None if supplied is None else round(supplied, 4),
+        "expected_candidate_recall": None if found is None else round(found, 4),
+        "expected_supplied_or_copy_recall": None if or_copy is None else round(or_copy, 4),
         "retrieve_p95_seconds": round(_percentile(retrieve, 0.95), 2),
         "removed_or_downgraded": round(altered, 4),
         "retried": sum(1 for r in rows if r.retried),
@@ -507,6 +601,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "la web, contexto organizado y solo versiones vigentes (F1, paso 0)",
     )
     parser.add_argument("--per-document", type=int, choices=range(1, 6), help="Pasajes por documento (F1, mejora A)")
+    parser.add_argument("--rerank-candidates", type=int, help="Pasajes de BM25 que se reordenan (F1, diagnóstico)")
     parser.add_argument("--skip-copies", action="store_true", help="No enviar copias del mismo texto (F1, mejora A)")
     parser.add_argument(
         "--retrieval-only",
@@ -554,6 +649,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 visible=visible,
                 per_document=args.per_document,
                 skip_copies=args.skip_copies,
+                rerank_candidates=args.rerank_candidates,
             )
         finally:
             if restore is not None:
@@ -570,6 +666,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "scope": "context_current" if visible else "all_converted",
         "per_document": args.per_document,
         "skip_copies": args.skip_copies,
+        "rerank_candidates": args.rerank_candidates,
         "retrieval_only": args.retrieval_only,
         "thresholds": THRESHOLDS,
         "result": result,

@@ -146,6 +146,9 @@ def test_retrieval_only_never_calls_the_answer_model(litellm: FakeLiteLLM, tmp_p
     assert script.main(["--synthetic", "--retrieval-only", "--per-document", "1", "--out", str(out)]) == 0
     report = json.loads(out.read_text(encoding="utf-8"))
     assert report["retrieval_only"] is True and report["per_document"] == 1
-    assert report["result"]["all"]["expected_supplied_recall"] > 0
+    overall = report["result"]["all"]
+    assert overall["expected_supplied_recall"] > 0
+    assert overall["expected_candidate_recall"] >= overall["expected_supplied_recall"]
+    assert overall["expected_supplied_or_copy_recall"] >= overall["expected_supplied_recall"]
     assert not litellm.sent("answer")
     assert chat._generate_and_validate is original

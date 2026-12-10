@@ -85,6 +85,47 @@ grupos del contexto no se infiere nada por el nombre del fichero.
 - `RerankResult` (pasajes reordenados + similitud máxima) en `rerank.py`, o un `float | None` añadido a lo que ya
   devuelve `_rerank`. Sin tipos públicos nuevos.
 
+## Resultado del paso 0 (2026-12-10)
+
+`chat_f1_p0_copilot_rerank.json`: gpt-4.1, reordenación, ámbito `context_current` (212 documentos del contexto, 1
+sustituido).
+
+| | `dev` antes → paso 0 | `held_out` antes → paso 0 |
+|---|---|---|
+| Esperadas entregadas al modelo | 0,84 → 0,84 | 0,58 → 0,58 |
+| Esperadas citadas | 0,65 → 0,57 | 0,40 → 0,35 |
+| Abstención | 2/3 → 2/3 | 1/6 → 1/6 |
+| Retiradas | 0,20 → 0,24 | 0,22 → 0,20 |
+
+- El ámbito de la web **no cambia la recuperación** (entregadas idénticas): el contexto solo marca una versión
+  sustituida, así que la mejora B no puede apoyarse en los grupos del contexto tal como están. Hay que ver por qué
+  doc_organize no agrupa las ediciones (guías CCN, Guía de Procesos TI v1/v2).
+- **Las citadas varían de una pasada a otra** con la misma entrada (−0,08 en `dev`): el ruido del modelo es del
+  orden de la puerta de M2 (+0,05). Consecuencias: las mejoras de recuperación (A) se deciden con «entregadas»
+  (determinista) y la puerta de «citadas» se mide con 3 pasadas y su media.
+- La latencia (p50 64–103 s) no vale: la medición compartió la GPU con la de qwen3.5:9b.
+- **qwen3.5:9b** (`chat_f1_m3_qwen_rerank.json`, todos los convertidos, `num_ctx` 32768): `dev` citadas 0,57,
+  abstención 2/3, retiradas 0,27; `held_out` citadas 0,33, abstención 2/6, retiradas 0,19; 0 citas inválidas.
+  Entregadas iguales que gpt-4.1 (0,84 y 0,58). Un error `search_too_broad` en `dev`. Queda a la par de gpt-4.1 en
+  citadas, con más reintentos (54 frente a 44).
+
+## Resultado de la mejora A (2026-12-10, solo `dev`)
+
+`chat_f1_a_pd*.json`: `--retrieval-only`, ámbito `context_current`, reordenación, gpt-4.1 sin llamar.
+
+| Pasajes por documento | Sin saltar copias | Saltando copias |
+|---|---|---|
+| 3 (actual) | 0,84 | 0,82 |
+| 2 | 0,84 | 0,82 |
+| 1 | 0,80 | 0,80 |
+
+- **Ninguna combinación mejora `dev`**: la mejora A no se pasa a `held_out` y los ajustes se quedan en su valor actual
+  (3 y desactivado). El código queda, con los valores de siempre por omisión.
+- Saltar copias baja 0,02 porque la medición aún no da por buena una copia equivalente (lo pedía M2): si la copia que
+  se queda es de otro documento, la esperada cuenta como no entregada. Falta ese criterio antes de descartarla del todo.
+- Lo que falta no es sitio en el contexto: los documentos esperados que no llegan no están entre los candidatos.
+  El siguiente sitio donde mirar es la recuperación de candidatos (BM25 de 60 pasajes y su reordenación).
+
 ## AUDIT_PLAN
 
 ### Riesgos funcionales
