@@ -152,3 +152,21 @@ def test_retrieval_only_never_calls_the_answer_model(litellm: FakeLiteLLM, tmp_p
     assert overall["expected_supplied_or_copy_recall"] >= overall["expected_supplied_recall"]
     assert not litellm.sent("answer")
     assert chat._generate_and_validate is original
+
+
+def test_round_robin_takes_one_passage_per_document_in_turn() -> None:
+    from types import SimpleNamespace
+
+    a1, a2, b1, c1 = (SimpleNamespace(output=o, n=n) for o, n in (("a", 1), ("a", 2), ("b", 1), ("c", 1)))
+    ordered = script.order_variant("doc_round_robin")([a1, a2, b1, c1], {})
+    assert ordered == [a1, b1, c1, a2]
+
+
+def test_order_option_restores_the_chat_fusion(litellm: FakeLiteLLM, tmp_path: Path) -> None:
+    from app.domain.chat import rerank
+
+    original = rerank.fuse
+    out = tmp_path / "answers.json"
+    assert script.main(["--synthetic", "--retrieval-only", "--order", "embed", "--out", str(out)]) == 0
+    assert json.loads(out.read_text(encoding="utf-8"))["order"] == "embed"
+    assert rerank.fuse is original

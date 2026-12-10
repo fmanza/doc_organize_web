@@ -25,7 +25,7 @@ import sys
 import tempfile
 import time
 import unicodedata
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
@@ -286,6 +286,64 @@ def answer_one(
         return exc.code, state
     state.phase("done")
     return outcome, state
+
+
+#: Órdenes de prueba para la reordenación (F1, diagnóstico): ``rrf`` es el del chat.
+ORDERS: Final = ("rrf", "rrf_k10", "rrf_embed2", "embed", "doc_round_robin")
+
+
+def order_variant(name: str) -> Callable[..., list[Any]]:
+    """Sustituto de ``rerank.fuse`` para ``--order``: los mismos datos (orden de BM25 y similitudes), otra forma de
+    combinarlos.
+
+    - ``rrf_k10``: RRF con k=10 (pesan más los primeros puestos).
+    - ``rrf_embed2``: RRF con el doble de peso para el puesto por embeddings.
+    - ``embed``: solo por similitud; los que no se embebieron, detrás y en orden de BM25.
+    - ``doc_round_robin``: RRF y después un pasaje de cada documento por turnos, en el orden de su mejor pasaje.
+
+    >>> order_variant("embed")(["a", "b", "c"], {0: 0.1, 1: 0.9})
+    ['b', 'a', 'c']
+    >>> order_variant("rrf_embed2")(["a", "b"], {0: 0.1, 1: 0.9})
+    ['b', 'a']
+    """
+    from app.domain.chat import rerank
+
+    fuse = rerank.fuse
+
+    def _weighted(items: Sequence[Any], similarity: Mapping[int, float], *, k: int, weight: float) -> list[Any]:
+        semantic = {index: rank for rank, index in enumerate(sorted(similarity, key=lambda i: (-similarity[i], i)))}
+
+        def score(index: int) -> float:
+            value = 1.0 / (k + index + 1)
+            if index in semantic:
+                value += weight / (k + semantic[index] + 1)
+            return value
+
+        return [items[i] for i in sorted(range(len(items)), key=lambda i: (-score(i), i))]
+
+    def _embed(items: Sequence[Any], similarity: Mapping[int, float], **_: Any) -> list[Any]:
+        ranked = sorted(similarity, key=lambda i: (-similarity[i], i))
+        return [items[i] for i in ranked] + [items[i] for i in range(len(items)) if i not in similarity]
+
+    def _round_robin(items: Sequence[Any], similarity: Mapping[int, float], **_: Any) -> list[Any]:
+        groups: dict[str, list[Any]] = {}
+        for item in fuse(items, similarity):
+            groups.setdefault(str(getattr(item, "output", item)), []).append(item)
+        ordered: list[Any] = []
+        while any(groups.values()):
+            for group in groups.values():
+                if group:
+                    ordered.append(group.pop(0))
+        return ordered
+
+    variants: dict[str, Callable[..., list[Any]]] = {
+        "rrf": fuse,
+        "rrf_k10": lambda items, similarity, **_: _weighted(items, similarity, k=10, weight=1.0),
+        "rrf_embed2": lambda items, similarity, **_: _weighted(items, similarity, k=rerank.RRF_K, weight=2.0),
+        "embed": _embed,
+        "doc_round_robin": _round_robin,
+    }
+    return variants[name]
 
 
 def _skip_generation() -> Callable[[], None]:
@@ -601,6 +659,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "la web, contexto organizado y solo versiones vigentes (F1, paso 0)",
     )
     parser.add_argument("--per-document", type=int, choices=range(1, 6), help="Pasajes por documento (F1, mejora A)")
+    parser.add_argument("--order", choices=ORDERS, default="rrf", help="Orden de la reordenación (F1, diagnóstico)")
     parser.add_argument("--rerank-candidates", type=int, help="Pasajes de BM25 que se reordenan (F1, diagnóstico)")
     parser.add_argument("--skip-copies", action="store_true", help="No enviar copias del mismo texto (F1, mejora A)")
     parser.add_argument(
@@ -637,6 +696,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             queries = QuerySet.model_validate_json(args.queries.read_text(encoding="utf-8"))
             corpus = "proporcionado"
         restore = _skip_generation() if args.retrieval_only else None
+        from app.domain.chat import rerank as rerank_module
+
+        original_fuse = rerank_module.fuse
+        setattr(rerank_module, "fuse", order_variant(args.order))  # noqa: B010 - sustitución temporal
         try:
             result = measure(
                 conversion,
@@ -652,6 +715,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 rerank_candidates=args.rerank_candidates,
             )
         finally:
+            setattr(rerank_module, "fuse", original_fuse)  # noqa: B010
             if restore is not None:
                 restore()
     report = {
@@ -667,6 +731,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "per_document": args.per_document,
         "skip_copies": args.skip_copies,
         "rerank_candidates": args.rerank_candidates,
+        "order": args.order,
         "retrieval_only": args.retrieval_only,
         "thresholds": THRESHOLDS,
         "result": result,

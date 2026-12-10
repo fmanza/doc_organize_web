@@ -123,8 +123,43 @@ sustituido).
   (3 y desactivado). El código queda, con los valores de siempre por omisión.
 - Saltar copias baja 0,02 porque la medición aún no da por buena una copia equivalente (lo pedía M2): si la copia que
   se queda es de otro documento, la esperada cuenta como no entregada. Falta ese criterio antes de descartarla del todo.
-- Lo que falta no es sitio en el contexto: los documentos esperados que no llegan no están entre los candidatos.
-  El siguiente sitio donde mirar es la recuperación de candidatos (BM25 de 60 pasajes y su reordenación).
+- ~~Lo que falta no es sitio en el contexto: los documentos esperados que no llegan no están entre los
+  candidatos.~~ Corregido por el diagnóstico de abajo: sí están entre los candidatos.
+
+## Diagnóstico de la recuperación (2026-12-10, solo `dev`, `--retrieval-only`)
+
+`chat_f1_d_*.json`:
+
+| Configuración | Esperadas entre los candidatos | Entregadas | Entregadas o copia equivalente |
+|---|---|---|---|
+| BM25 sin reordenar (24 candidatos) | 0,88 | 0,82 | 0,82 |
+| Reordenación, 60 candidatos (actual) | 0,94 | 0,84 | 0,84 |
+| Reordenación, 120 candidatos | 1,00 | 0,84 | 0,84 |
+| Reordenación, 60, saltando copias | 0,94 | 0,82 | 0,84 |
+
+- Con 120 candidatos están **todas** las esperadas, pero solo llega el 84 %: se pierden al **ordenar y recortar a
+  12 pasajes**. La mejora siguiente es de orden (cómo se combinan BM25 y embeddings, o el orden por documento), no de
+  candidatos ni de reparto de huecos.
+- Saltar copias, contando la copia equivalente, queda igual (0,84): ni mejora ni empeora. Se queda desactivado.
+- La reordenación aporta +0,02 frente a BM25 solo en `dev` (una consulta): dentro del ruido.
+
+## Pruebas de orden (2026-12-10, solo `dev`, `--retrieval-only --order`)
+
+`chat_f1_o_*.json`, 60 candidatos, `doc-organize-embed` (qwen3-embedding 0.6b):
+
+| Orden | Entregadas |
+|---|---|
+| Solo embeddings | 0,76 |
+| RRF con doble peso a embeddings | 0,80 |
+| BM25 sin reordenar (24 candidatos) | 0,82 |
+| RRF k=60 (actual) | 0,84 |
+| RRF k=10 | 0,86 |
+| Un pasaje por documento por turnos | 0,86 |
+
+- Más peso a los embeddings **empeora**: el modelo de embeddings actual ordena peor que BM25 en este corpus.
+- Las dos mejores suben una sola consulta (+0,02): por debajo del criterio (más de una), no se adoptan.
+- `dev` está cerca de su techo (0,84–0,86 con 1,00 entre los candidatos) mientras `held_out` está en 0,58: `dev` no
+  representa las preguntas difíciles, así que ajustar con él no puede mostrar mejoras para `held_out`.
 
 ## AUDIT_PLAN
 
