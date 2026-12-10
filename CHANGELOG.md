@@ -5,6 +5,12 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+### Added
+
+- **Chat**: ajustes de instancia `chat_ai_per_document`, `chat_ai_skip_copies`, `chat_ai_rerank_k` y
+  `chat_ai_prompt_version` (prompt `answer_v3`), con el comportamiento anterior por omisión: ninguno mejoró las
+  mediciones (ADR-019). `measure_chat_answers.py` mide solo la recuperación (`--retrieval-only`) y prueba cada ajuste.
+
 ### Changed
 
 - **Frontend**: react-router 8.5.4 y dependencias indirectas al día (`npm update`); `npm audit` sin vulnerabilidades.
