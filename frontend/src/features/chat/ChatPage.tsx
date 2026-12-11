@@ -181,7 +181,7 @@ function retryBody(turn: Turn): Omit<TurnCreate, 'client_turn_id'> {
           assistant: { ref: assistant.ref, version: assistant.version, variables: assistant.variables ?? {} },
         }
       : {}),
-    operation: turn.operation,
+    operation: turn.operation === 'analyze' ? 'answer' : turn.operation,
     scope: request.scope ?? DEFAULT_SCOPE,
     text: request.text || null,
     output: request.output ?? null,

@@ -131,7 +131,7 @@ describe('ChatPage: análisis exhaustivo (F3)', () => {
     await waitFor(() =>
       expect(callsTo(fetchMock, 'POST', `${BASE}/conversations/3/analysis`)).toHaveLength(1),
     );
-    const sent = (await callsTo(fetchMock, 'POST', `${BASE}/conversations/3/analysis`)[0].json()) as {
+    const sent = (await callsTo(fetchMock, 'POST', `${BASE}/conversations/3/analysis`)[0]?.json()) as {
       text: string;
       whole_scope: boolean;
     };
