@@ -90,13 +90,13 @@ def test_analysis_goes_through_every_candidate_and_records_coverage(
 
     assert run.status == "succeeded", run.error_message
     ai = stored["ai"]
-    assert ai["prompt_version"] == "analysis_v1" and ai["claims"]
+    assert ai["prompt_version"] == "analysis_v2" and ai["claims"]
     coverage = ai["analysis"]
     assert coverage["documents"] == {"done": estimated["documents"], "total": estimated["documents"]}
     assert coverage["elements"] == len(ai["claims"])
     sent = litellm.sent("answer")
     assert len(sent) == estimated["calls"]
-    assert "TODOS los elementos" in sent[0].body["messages"][1]["content"]
+    assert "Que la fuente nombre el" in sent[0].body["messages"][1]["content"]
     # El análisis pide hasta 20 elementos por llamada (el chat, 8).
     assert sent[0].body["response_format"]["json_schema"]["schema"]["properties"]["claims"]["maxItems"] == 20
 

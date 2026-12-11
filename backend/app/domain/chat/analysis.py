@@ -15,12 +15,13 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Final
 
 from app.domain.chat import answer as compose
+from app.domain.chat.answer import ClaimView
 from app.domain.passages.query import (
     CandidateDocument,
     IndexStatus,
@@ -29,7 +30,7 @@ from app.domain.passages.query import (
     retrieve_passages,
 )
 
-PROMPT_VERSION: Final = "analysis_v1"
+PROMPT_VERSION: Final = "analysis_v2"
 #: Afirmaciones (elementos) por llamada como mucho: un grupo de pasajes puede tener muchos elementos de una lista.
 MAX_ELEMENTS: Final = 20
 #: Segundos por llamada para estimar la duración (p50 medido con gpt-4.1 en el chat, más margen).
@@ -193,3 +194,25 @@ def estimate(
         unknown_coverage=sum(1 for d in documents if d.unknown_coverage),
         over=over,
     )
+
+
+#: Citas que conserva un elemento repetido (el mismo elemento en varios documentos o partes).
+MAX_ELEMENT_CITATIONS: Final = 10
+
+
+def merge_elements(groups: Iterable[Sequence[ClaimView]]) -> list[ClaimView]:
+    """Une los elementos de todas las llamadas: los de igual texto (sin mayúsculas ni espacios de más) quedan una vez,
+    en el orden en que aparecieron, con las citas de todos ellos (hasta :data:`MAX_ELEMENT_CITATIONS`), para que se vea
+    dónde aparece cada uno. Un elemento documentado gana a una inferencia."""
+    merged: dict[str, ClaimView] = {}
+    for group in groups:
+        for claim in group:
+            key = " ".join(claim.text.casefold().split())
+            seen = merged.get(key)
+            if seen is None:
+                merged[key] = claim
+                continue
+            citations = list(dict.fromkeys([*seen.citations, *claim.citations]))[:MAX_ELEMENT_CITATIONS]
+            kind = "documented" if "documented" in (seen.kind, claim.kind) else seen.kind
+            merged[key] = replace(seen, kind=kind, citations=citations, generated=seen.generated and claim.generated)
+    return list(merged.values())

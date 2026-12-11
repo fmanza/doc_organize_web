@@ -86,15 +86,18 @@ class Request:
     rid: str
     text: str
     whole_scope: bool
+    #: Petición de control (notas que empiezan por «Control»): no se esperan elementos; cuenta los que salgan.
+    control: bool = False
 
 
 def read_requests(workbook: Any) -> list[Request]:
     """Filas de «Peticiones» con petición escrita."""
     requests = []
-    for row in workbook[REQUESTS_SHEET].iter_rows(min_row=2, max_col=3, values_only=True):
-        rid, text, whole = (str(v).strip() if v is not None else "" for v in row)
+    for row in workbook[REQUESTS_SHEET].iter_rows(min_row=2, max_col=4, values_only=True):
+        rid, text, whole, notes = (str(v).strip() if v is not None else "" for v in (*row, None)[:4])
         if rid and text:
-            requests.append(Request(rid, text, whole.casefold() in YES))
+            control = notes.casefold().startswith("control")
+            requests.append(Request(rid, text, whole.casefold() in YES, control))
     return requests
 
 
@@ -271,12 +274,15 @@ def measure(args: argparse.Namespace) -> int:
                 "completion_tokens": state.completion_tokens,
                 "seconds": seconds,
                 "whole_scope": request.whole_scope,
+                "control": request.control,
             }
             if isinstance(outcome, str):
                 row |= {"error": outcome}
             else:
                 analysis = outcome.extra.get("analysis", {})
+                analysis_extra = outcome.extra.get("analysis", {})
                 row |= score(outcome, marked, hashes) | {
+                    "passages_sent": (analysis_extra.get("passages") or {}).get("sent"),
                     "status": outcome.status,
                     "documents": analysis.get("documents"),
                     "invalid_published": _published_invalid(outcome.claims, outcome.sources),
@@ -301,14 +307,19 @@ def measure(args: argparse.Namespace) -> int:
 
 def summarize(results: Sequence[dict[str, Any]]) -> dict[str, Any]:
     """Medias de cobertura y precisión (sobre las peticiones con marcas) y totales de coste."""
-    coverage = [r["coverage"] for r in results if r.get("coverage") is not None]
-    precision = [r["precision"] for r in results if r.get("precision") is not None]
+    scored = [r for r in results if not r.get("control")]
+    coverage = [r["coverage"] for r in scored if r.get("coverage") is not None]
+    precision = [r["precision"] for r in scored if r.get("precision") is not None]
+    controls = [r for r in results if r.get("control")]
     return {
         "requests": len(results),
         "errors": sum(1 for r in results if "error" in r),
         "coverage": round(sum(coverage) / len(coverage), 4) if coverage else None,
         "precision": round(sum(precision) / len(precision), 4) if precision else None,
         "invalid_published": sum(r.get("invalid_published", 0) for r in results),
+        "control_requests": len(controls),
+        "control_with_passages": sum(1 for r in controls if r.get("passages_sent")),
+        "control_elements": sum(r.get("elements", 0) for r in controls),
         "calls": sum(r["calls"] for r in results),
         "prompt_tokens": sum(r["prompt_tokens"] for r in results),
         "max_seconds": max((r["seconds"] for r in results), default=0),

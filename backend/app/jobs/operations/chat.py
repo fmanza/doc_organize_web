@@ -1067,7 +1067,7 @@ def _analyze(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
         done += 1
         state.ctx.progress("analyze", done, len(documents))
     state.passages = passages_sent
-    claims = compose.merge_claims(parts)
+    claims = analysis.merge_elements(parts)
     cited = {sid for claim in claims for sid, _ in claim.citations}
     sources = {sid: source for sid, source in all_sources.items() if sid in cited}
     if passages_sent < passages_total:
