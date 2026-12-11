@@ -98,6 +98,57 @@ def safe_name(name: str) -> str:
     return f"{stem.rstrip(' .')}.{base[-len(ext) :]}"
 
 
+MAX_SUBPATH_DEPTH: Final = 5
+MAX_SEGMENT_BYTES: Final = 100
+MAX_SUBPATH_BYTES: Final = 255
+
+
+def safe_subpath(value: str) -> str:
+    """Subcarpeta segura dentro de la carpeta de subidas, a partir de la que manda el navegador (web 3.18).
+
+    Separador ``/``; cada nivel con la misma limpieza que los nombres (NFC, sin caracteres reservados ni de control,
+    sin puntos ni espacios en los extremos, nombres reservados de Windows con ``_`` delante). Hasta
+    ``MAX_SUBPATH_DEPTH`` niveles, ``MAX_SEGMENT_BYTES`` por nivel y ``MAX_SUBPATH_BYTES`` en total. Una cadena vacía
+    es la propia carpeta de subidas.
+
+    Raises:
+        RejectedFile: ``invalid_path`` con ``\\``, ``.``/``..``, niveles vacíos o que no quedan en nada, demasiados
+            niveles o demasiado larga.
+
+    Example:
+        >>> safe_subpath(" Expediente 12 / anexos: 2026 ")
+        'Expediente 12/anexos_ 2026'
+        >>> safe_subpath("")
+        ''
+        >>> safe_subpath("a/../../etc")
+        Traceback (most recent call last):
+        ...
+        app.domain.uploads.files.RejectedFile: invalid_path
+    """
+    value = unicodedata.normalize("NFC", value).strip().strip("/")
+    if not value:
+        return ""
+    if "\\" in value:
+        raise RejectedFile("invalid_path")
+    raw = value.split("/")
+    if len(raw) > MAX_SUBPATH_DEPTH:
+        raise RejectedFile("invalid_path")
+    segments: list[str] = []
+    for part in raw:
+        if part.strip() in ("", ".", ".."):
+            raise RejectedFile("invalid_path")
+        segment = _FORBIDDEN_CHARS.sub("_", part).strip(" .")
+        if not segment or len(segment.encode()) > MAX_SEGMENT_BYTES:
+            raise RejectedFile("invalid_path")
+        if _WINDOWS_RESERVED.match(segment):
+            segment = f"_{segment}"
+        segments.append(segment)
+    result = "/".join(segments)
+    if len(result.encode()) > MAX_SUBPATH_BYTES:
+        raise RejectedFile("invalid_path")
+    return result
+
+
 def _check_zip(path: Path, expected: str) -> None:
     try:
         with zipfile.ZipFile(path) as archive:

@@ -5,6 +5,19 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+### Added
+
+- **Subida de documentos**: arrastrar y soltar ficheros y **carpetas** (se conserva su estructura), **subcarpeta**
+  elegida dentro de `_subidas` (hasta 5 niveles, nombres saneados, sin enlaces) y tres envíos a la vez. Lo que no es de
+  un tipo admitido se omite sin enviarse. Las opciones de subida incluyen las extensiones admitidas.
+
+### Changed
+
+- **Cuota de subida reservada en la base de datos**: cada fichero reserva su tamaño (`Content-Length`, obligatorio)
+  antes de recibirse, en una transacción de escritura (`BEGIN IMMEDIATE`), en vez del candado en memoria de la 3.17. La
+  web puede correr con varios procesos sin que se pueda superar la cuota. Estado nuevo `receiving`; las reservas
+  huérfanas se borran pasada una hora. Migración `3010` (`uploads.subpath`).
+
 ## [3.17.0] - 2026-12-11
 
 ### Added

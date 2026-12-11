@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -14,6 +14,7 @@ const OPTIONS = {
   max_files: 50,
   scan_after: true,
   remaining_bytes: null,
+  extensions: ['pdf', 'docx', 'txt'],
 };
 
 function routes(options: Record<string, unknown>, extra: Record<string, unknown> = {}) {
@@ -67,11 +68,75 @@ describe('ProjectUploadsCard', () => {
     expect(query.get('name')).toBe('informe.pdf');
     expect(query.get('folder')).toBe('2024');
     expect(query.get('scan_after')).toBe('false');
+    expect(query.get('subpath')).toBe('');
     expect(put?.headers.get('content-type')).toBe('application/octet-stream');
     await waitFor(() =>
       expect(
         fetchMock.mock.calls.filter(([request]) => (request as Request).url.endsWith('/check')),
       ).toHaveLength(1),
     );
+  });
+
+  it('3.18: carpetas soltadas conservan su estructura bajo la subcarpeta y se omite lo no admitido', async () => {
+    const fetchMock = stubApi(
+      routes(OPTIONS, {
+        'PUT /api/v1/projects/7/uploads/files': { status: 201, body: {} },
+      }),
+    );
+    const user = userEvent.setup();
+    const file = (name: string) => ({
+      isFile: true,
+      isDirectory: false,
+      name,
+      file: (ok: (f: File) => void) => ok(new File(['%PDF-1.7'], name)),
+    });
+    const anexos = {
+      isFile: false,
+      isDirectory: true,
+      name: 'anexos',
+      createReader: () => {
+        let done = false;
+        return {
+          readEntries: (ok: (entries: unknown[]) => void) => {
+            const batch = done ? [] : [file('b.pdf'), file('setup.exe')];
+            done = true;
+            ok(batch);
+          },
+        };
+      },
+    };
+    const expediente = {
+      isFile: false,
+      isDirectory: true,
+      name: 'Expediente 12',
+      createReader: () => {
+        let done = false;
+        return {
+          readEntries: (ok: (entries: unknown[]) => void) => {
+            const batch = done ? [] : [file('a.pdf'), anexos];
+            done = true;
+            ok(batch);
+          },
+        };
+      },
+    };
+
+    renderRoute('/projects/7');
+    await user.type(await screen.findByRole('textbox', { name: /Subcarpeta/ }), 'facturas');
+    fireEvent.drop(screen.getByTestId('upload-dropzone'), {
+      dataTransfer: { items: [{ webkitGetAsEntry: () => expediente }], files: [] },
+    });
+
+    expect(
+      await screen.findByText(/«Expediente 12\/anexos\/setup.exe»: no se ha subido/),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(callsTo(fetchMock, 'PUT', '/api/v1/projects/7/uploads/files')).toHaveLength(2),
+    );
+    const sent = callsTo(fetchMock, 'PUT', '/api/v1/projects/7/uploads/files').map((request) => {
+      const query = new URL(request.url).searchParams;
+      return `${query.get('subpath')}|${query.get('name')}`;
+    });
+    expect(sent.sort()).toEqual(['facturas/Expediente 12/anexos|b.pdf', 'facturas/Expediente 12|a.pdf']);
   });
 });

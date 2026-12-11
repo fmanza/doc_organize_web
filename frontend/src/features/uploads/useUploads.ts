@@ -39,18 +39,20 @@ export interface UploadRequest {
   batchId: string;
   file: File;
   folder: string;
+  /** Subcarpeta dentro de `_subidas` (3.18). */
+  subpath: string;
   scanAfter: boolean;
 }
 
 /** Sube un fichero a la cuarentena (un fichero por petición, con el cuerpo en bruto). */
 export function useUploadFile(projectId: number) {
   return useMutation({
-    mutationFn: async ({ batchId, file, folder, scanAfter }: UploadRequest) =>
+    mutationFn: async ({ batchId, file, folder, subpath, scanAfter }: UploadRequest) =>
       unwrap(
         await api.PUT('/api/v1/projects/{project_id}/uploads/files', {
           params: {
             path: { project_id: projectId },
-            query: { batch_id: batchId, name: file.name, folder, scan_after: scanAfter },
+            query: { batch_id: batchId, name: file.name, folder, subpath, scan_after: scanAfter },
           },
           ...octetStreamBody(await file.arrayBuffer()),
         }),

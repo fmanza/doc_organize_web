@@ -20,6 +20,7 @@ from app.api.v1.schemas import RunOut
 from app.api.v1.schemas._common import _Out
 from app.domain.projects import service as projects
 from app.domain.uploads import service
+from app.domain.uploads.errors import UploadLengthRequiredError
 
 router = APIRouter(prefix="/projects/{project_id}/uploads", tags=["uploads"])
 
@@ -42,6 +43,7 @@ class UploadOptionsOut(BaseModel):
     max_files: int
     scan_after: bool = Field(description="Valor por omisión de «escanear después» (ajuste upload_scan_after)")
     remaining_bytes: int | None = Field(description="Lo que queda de la cuota de hoy; null sin límite")
+    extensions: list[str] = Field(description="Extensiones admitidas (sin punto), para no enviar lo que se rechazaría")
 
 
 class UploadOut(_Out):
@@ -81,6 +83,7 @@ def get_options(project_id: int, user: CurrentUser, db: DbSession, settings: Set
     summary="Subir un fichero a la cuarentena",
     responses={
         **_ERRORS,
+        411: {"description": "Falta Content-Length (upload_length_required)"},
         413: {"description": "Pasa del tamaño por fichero o de la cuota (upload_too_large)"},
         422: {"description": "Nombre, tipo o carpeta no válidos (upload_rejected, con reason)"},
         429: {"description": "Demasiados ficheros en la subida o cuota del día agotada (upload_quota)"},
@@ -102,11 +105,17 @@ async def put_file(
     batch_id: Annotated[uuid.UUID, Query(description="Identificador de la subida, generado por el cliente")],
     name: Annotated[str, Query(min_length=1, max_length=255)],
     folder: Annotated[str, Query(max_length=4096)] = "",
+    subpath: Annotated[
+        str, Query(max_length=1024, description="Subcarpeta dentro de la carpeta de subidas (a/b), web 3.18")
+    ] = "",
     scan_after: bool | None = None,
 ) -> UploadOut:
     """Guarda el fichero en cuarentena (editor o superior). No llega a la carpeta hasta que lo revise
     ``…/{batch_id}/check``."""
     access = projects.get_access(db, project_id, user, min_role="editor")
+    declared = request.headers.get("content-length", "")
+    if not declared.isdigit():
+        raise UploadLengthRequiredError()
     upload = await service.receive(
         db,
         settings,
@@ -115,6 +124,8 @@ async def put_file(
         batch_id=str(batch_id),
         folder=folder,
         name=name,
+        size=int(declared),
+        subpath=subpath,
         scan_after=scan_after,
         actor=user,
         ctx=ctx,

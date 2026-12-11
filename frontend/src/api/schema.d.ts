@@ -9916,6 +9916,11 @@ export interface components {
         UploadOptionsOut: {
             /** Enabled */
             enabled: boolean;
+            /**
+             * Extensions
+             * @description Extensiones admitidas (sin punto), para no enviar lo que se rechazaría
+             */
+            extensions: string[];
             /** Folders */
             folders: string[];
             /** Max File Bytes */
@@ -16619,6 +16624,8 @@ export interface operations {
                 batch_id: string;
                 name: string;
                 folder?: string;
+                /** @description Subcarpeta dentro de la carpeta de subidas (a/b), web 3.18 */
+                subpath?: string;
                 scan_after?: boolean | null;
             };
             header?: never;
@@ -16658,6 +16665,13 @@ export interface operations {
             };
             /** @description Proyecto o subida no encontrados */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Falta Content-Length (upload_length_required) */
+            411: {
                 headers: {
                     [name: string]: unknown;
                 };

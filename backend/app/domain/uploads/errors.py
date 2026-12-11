@@ -36,6 +36,14 @@ class UploadTooLargeError(AppError):
     code = "upload_too_large"
 
 
+class UploadLengthRequiredError(AppError):
+    """La petición no dice cuánto ocupa el fichero (``Content-Length``): sin eso no se puede reservar la cuota."""
+
+    status = 411
+    title = "Falta el tamaño del fichero"
+    code = "upload_length_required"
+
+
 class UploadQuotaError(AppError):
     """Demasiados ficheros en la subida o cuota del día agotada."""
 

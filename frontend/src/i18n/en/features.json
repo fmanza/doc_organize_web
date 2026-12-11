@@ -2873,7 +2873,8 @@
       "rejected_type": "Rejected",
       "rejected_virus": "Virus",
       "expired": "Expired",
-      "error": "Error"
+      "error": "Error",
+      "receiving": "Receiving"
     },
     "unavailable": {
       "location_not_allowed": "This project's source location does not accept uploads: an administrator enables it on the location.",
@@ -2896,7 +2897,14 @@
       "publish_failed": "could not write to the folder",
       "unreadable": "could not be read",
       "missing": "the file is missing",
-      "unknown": "unexpected error"
-    }
+      "unknown": "unexpected error",
+      "too_many_files": "over the number of files per upload",
+      "invalid_path": "invalid subfolder",
+      "upload_length_required": "the browser did not send the size"
+    },
+    "subpath": "Subfolder (optional)",
+    "subpathHelp": "Inside «_subidas»; use «/» for several levels (up to 5).",
+    "subpathPlaceholder": "e.g. 2026-12 invoices",
+    "drop": "Drop files or folders here (their structure is kept), or choose them."
   }
 }

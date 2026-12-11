@@ -2873,7 +2873,8 @@
       "rejected_type": "Rechazado",
       "rejected_virus": "Virus",
       "expired": "Caducado",
-      "error": "Error"
+      "error": "Error",
+      "receiving": "Recibiendo"
     },
     "unavailable": {
       "location_not_allowed": "La ubicación de origen de este proyecto no admite subidas: lo activa un administrador en la ubicación.",
@@ -2896,7 +2897,14 @@
       "publish_failed": "no se pudo escribir en la carpeta",
       "unreadable": "no se pudo leer",
       "missing": "falta el fichero",
-      "unknown": "error inesperado"
-    }
+      "unknown": "error inesperado",
+      "too_many_files": "pasa del número de ficheros por subida",
+      "invalid_path": "subcarpeta no válida",
+      "upload_length_required": "el navegador no indicó el tamaño"
+    },
+    "subpath": "Subcarpeta (opcional)",
+    "subpathHelp": "Dentro de «_subidas»; usa «/» para varios niveles (hasta 5).",
+    "subpathPlaceholder": "p. ej. 2026-12 facturas",
+    "drop": "Arrastra aquí ficheros o carpetas (se conserva su estructura), o elígelos."
   }
 }
