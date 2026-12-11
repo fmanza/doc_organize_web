@@ -12,8 +12,8 @@ const scheme = (page: Page) => page.locator('html').getAttribute('data-mantine-c
 
 async function loginAs(page: Page, username: string) {
   await page.goto('/login');
-  await page.getByLabel('Usuario', { exact: true }).fill(username);
-  await page.getByLabel('Contraseña', { exact: true }).fill(PASSWORD);
+  await page.getByLabel(/^Usuario/).fill(username);
+  await page.getByLabel(/^Contraseña/).fill(PASSWORD);
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
   await expect(page.getByRole('button', { name: `Menú de usuario de Tema ${username}` })).toBeVisible();
 }
@@ -52,10 +52,10 @@ test('el tema elegido se guarda en el usuario y se aplica al volver', async ({ p
   // Otro usuario en el mismo navegador ve el suyo: el admin sigue en «Como el sistema».
   await own.getByRole('button', { name: `Menú de usuario de Tema ${username}` }).click();
   await own.getByRole('menuitem', { name: 'Cerrar sesión' }).click();
-  // Esperar al formulario: hasta entonces `getByLabel('Usuario')` también encuentra «Menú de usuario de…».
+  // Esperar al formulario: `getByLabel('Usuario')` a secas también encuentra «Menú de usuario de…»; el campo es obligatorio y su nombre lleva « *», de ahí /^Usuario/.
   await expect(own.getByRole('button', { name: 'Iniciar sesión' })).toBeVisible();
-  await own.getByLabel('Usuario', { exact: true }).fill(ADMIN_USER ?? '');
-  await own.getByLabel('Contraseña', { exact: true }).fill(ADMIN_PASSWORD ?? '');
+  await own.getByLabel(/^Usuario/).fill(ADMIN_USER ?? '');
+  await own.getByLabel(/^Contraseña/).fill(ADMIN_PASSWORD ?? '');
   await own.getByRole('button', { name: 'Iniciar sesión' }).click();
   await expect(own.getByText('Servicio operativo')).toBeVisible();
   await expect.poll(() => scheme(own)).toBe('light');
