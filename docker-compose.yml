@@ -18,6 +18,9 @@ x-build-args: &build-args
 # Entorno común de `worker` y `worker-gpu` (cada uno añade su cola).
 x-worker-env: &worker-env
   DOW_LOG_LEVEL: ${DOW_LOG_LEVEL:-INFO}
+  # Web 3.16: hora de los escaneos programados (zona IANA) y retención de las notificaciones leídas.
+  DOW_SCHEDULE_TIMEZONE: ${DOW_SCHEDULE_TIMEZONE:-UTC}
+  DOW_NOTIFICATION_RETENTION_DAYS: ${DOW_NOTIFICATION_RETENTION_DAYS:-30}
   # Tramos de un escaneo largo (G38, Fase 10; desde la 1.1.0 los aplica doc_organize con max_documents):
   # un proceso nuevo cada N documentos convertidos; 0 = nunca.
   DOW_SCAN_RECYCLE_DOCUMENTS: ${DOW_SCAN_RECYCLE_DOCUMENTS:-200}
@@ -35,6 +38,9 @@ x-app: &app
     args: *build-args
   environment:
     DOW_LOG_LEVEL: ${DOW_LOG_LEVEL:-INFO}
+    # Web 3.16: hora de los escaneos programados (zona IANA) y retención de las notificaciones leídas.
+    DOW_SCHEDULE_TIMEZONE: ${DOW_SCHEDULE_TIMEZONE:-UTC}
+    DOW_NOTIFICATION_RETENTION_DAYS: ${DOW_NOTIFICATION_RETENTION_DAYS:-30}
   volumes:
     - data:/data
     - workspace:/workspace
