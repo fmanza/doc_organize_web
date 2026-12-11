@@ -54,7 +54,9 @@ docker compose --profile uploads up -d
 La primera vez descarga las firmas (unos minutos) y luego las actualiza solo; las guarda en el volumen `clamav`.
 Usa unos 2–3 GB de memoria (`DOW_CLAMAV_MEM_LIMIT`, 3g por omisión). Su configuración es
 `docker/clamav/clamd.conf` (límites de tamaño por encima del máximo de subida y aviso de macros OLE). Mientras no
-responde, lo subido se queda en cuarentena: nunca se publica sin analizar. Después hay que activar las subidas en
+responde, lo subido se queda en cuarentena: nunca se publica sin analizar. Desde la 3.18 la cuota de subida se reserva en la base
+de datos, así que la web puede correr con varios procesos (`uvicorn --workers N`) sin que se pueda superar; un proxy
+delante debe conservar `Content-Length` en las subidas. Después hay que activar las subidas en
 **Ajustes** y en la ubicación de origen.
 
 ### Ayuda en `/docs/` (3.5)

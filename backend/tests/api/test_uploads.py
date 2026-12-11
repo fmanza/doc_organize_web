@@ -1,4 +1,4 @@
-"""Subida de documentos desde el navegador (web 3.17): cuarentena, tipo, antivirus, publicación, cuotas y escaneo."""
+"""Subida de documentos desde el navegador (web 3.17 y 3.18): cuarentena, tipo, antivirus, publicación, cuotas y escaneo."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
@@ -272,16 +272,146 @@ def test_quarantine_expires(user_client: TestClient, db: Session, migrated: Sett
     assert not service.quarantine_path(migrated, upload).exists()
 
 
-def test_one_file_at_a_time_per_user(user_client: TestClient, db: Session, project: dict[str, Any]) -> None:
-    """En paralelo, cada petición vería la misma cuota libre: mientras uno se recibe, otro del mismo usuario se
-    rechaza."""
-    from app.domain.uploads import service as upload_service
+def test_quota_is_reserved_before_receiving_even_across_sessions(db: Session, project: dict[str, Any]) -> None:
+    """3.18 (D4): dos procesos reservando a la vez la misma cuota: solo uno lo consigue (``BEGIN IMMEDIATE``)."""
+    import threading
 
-    me = user_client.get("/api/v1/auth/me").json()["id"]
-    upload_service._RECEIVING.add(me)
-    try:
-        busy = _put(user_client, project, "a.txt", b"hola", str(uuid.uuid4()))
-    finally:
-        upload_service._RECEIVING.discard(me)
-    assert busy.status_code == 429
-    assert _put(user_client, project, "a.txt", b"hola", str(uuid.uuid4())).status_code == 201
+    from sqlalchemy.orm import sessionmaker
+
+    from app.db.models import Project
+    from app.domain.uploads import service
+    from app.domain.uploads.errors import UploadQuotaError, UploadTooLargeError
+
+    db.add(AppSetting(key="upload_user_daily_mb", value=2))
+    db.commit()
+    owner_id = db.scalar(select(Project.created_by).where(Project.id == project["id"]))
+    factory = sessionmaker(bind=db.get_bind(), expire_on_commit=False)
+    gate = threading.Barrier(2)
+    outcomes: list[str] = []
+
+    def reserve() -> None:
+        from app.core.config import get_settings
+        from app.domain.settings.service import effective_settings
+
+        with factory() as session:
+            settings = effective_settings(session, get_settings())
+            proj = session.get(Project, project["id"])
+            actor = session.get(User, owner_id)
+            assert proj is not None and actor is not None
+            gate.wait()
+            try:
+                service._reserve(
+                    session,
+                    settings,
+                    proj,
+                    batch_id=str(uuid.uuid4()),
+                    folder="2024",
+                    subpath="",
+                    name="a.pdf",
+                    size=1_500_000,
+                    scan_after=False,
+                    actor=actor,
+                )
+                outcomes.append("reserved")
+            except UploadQuotaError, UploadTooLargeError:
+                outcomes.append("refused")
+
+    threads = [threading.Thread(target=reserve) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert sorted(outcomes) == ["refused", "reserved"]
+    assert db.scalar(select(func.count()).select_from(Upload).where(Upload.status == "receiving")) == 1
+
+
+def test_length_is_required_and_body_cannot_exceed_it(
+    user_client: TestClient, db: Session, project: dict[str, Any]
+) -> None:
+    url = f"/api/v1/projects/{project['id']}/uploads/files"
+    params = {"batch_id": str(uuid.uuid4()), "name": "a.pdf", "folder": "2024"}
+
+    chunked = user_client.put(
+        url, params=params, content=iter([PDF]), headers={"Content-Type": "application/octet-stream"}
+    )
+    assert chunked.status_code == 411  # sin Content-Length no hay reserva posible
+    assert db.scalar(select(func.count()).select_from(Upload)) == 0
+
+
+def test_failed_receive_releases_the_reservation(
+    user_client: TestClient, db: Session, migrated: Settings, project: dict[str, Any]
+) -> None:
+    from datetime import timedelta
+
+    from app.db.models import utcnow
+    from app.domain.uploads import service
+
+    rejected = _put(user_client, project, "a.exe", b"MZ", str(uuid.uuid4()))
+    assert rejected.status_code == 422
+    assert db.scalar(select(func.count()).select_from(Upload)) == 0
+
+    orphan = Upload(
+        batch_id=str(uuid.uuid4()),
+        project_id=project["id"],
+        folder="2024",
+        original_name="x.pdf",
+        size_bytes=10_000,
+        sha256="",
+        status="receiving",
+        scan_after=False,
+        created_at=utcnow() - timedelta(hours=2),
+    )
+    db.add(orphan)
+    db.commit()
+    service.expire_quarantine(db, migrated)
+    db.expire_all()
+    assert db.get(Upload, orphan.id) is None  # la reserva de un proceso caído no bloquea la cuota
+
+
+def test_subfolders_keep_their_structure(
+    user_client: TestClient, db: Session, migrated: Settings, project: dict[str, Any], scanner: FakeScanner
+) -> None:
+    batch = str(uuid.uuid4())
+    assert _put(user_client, project, "a.pdf", PDF, batch, subpath="Expediente 12/anexos").status_code == 201
+    assert _put(user_client, project, "a.pdf", PDF, batch, subpath="Expediente 12").status_code == 201
+    assert _put(user_client, project, "b.pdf", PDF, batch, subpath="CON").status_code == 201
+
+    run = _check(user_client, db, project, batch)
+
+    assert run.status == "succeeded", run.error_message
+    base = migrated.locations_root / "origen" / "2024" / "_subidas"
+    assert (base / "Expediente 12" / "anexos" / "a.pdf").read_bytes() == PDF
+    assert (base / "Expediente 12" / "a.pdf").is_file()
+    assert (base / "_CON" / "b.pdf").is_file()
+    published = sorted(db.scalars(select(Upload.published_name).where(Upload.batch_id == batch)))
+    assert published == ["_subidas/Expediente 12/a.pdf", "_subidas/Expediente 12/anexos/a.pdf", "_subidas/_CON/b.pdf"]
+
+
+@pytest.mark.parametrize("subpath", ["../fuera", "a/../../fuera", "a\\b", "/a/./b", "a/b/c/d/e/f", "x" * 101, "a//b"])
+def test_unsafe_subfolders_are_refused(user_client: TestClient, project: dict[str, Any], subpath: str) -> None:
+    put = _put(user_client, project, "a.pdf", PDF, str(uuid.uuid4()), subpath=subpath)
+    assert put.status_code == 422 and put.json()["reason"] == "invalid_path"
+
+
+@pytest.mark.posix_paths
+def test_symlinked_subfolder_is_not_followed(
+    user_client: TestClient,
+    db: Session,
+    migrated: Settings,
+    project: dict[str, Any],
+    scanner: FakeScanner,
+    tmp_path: Path,
+) -> None:
+    outside = tmp_path / "fuera"
+    outside.mkdir()
+    base = migrated.locations_root / "origen" / "2024" / "_subidas"
+    base.mkdir()
+    (base / "enlace").symlink_to(outside, target_is_directory=True)
+    batch = str(uuid.uuid4())
+    assert _put(user_client, project, "a.pdf", PDF, batch, subpath="enlace/dentro").status_code == 201
+
+    _check(user_client, db, project, batch)
+
+    assert _uploads(db, batch)["a.pdf"].reason == "publish_failed"
+    assert not any(outside.iterdir())

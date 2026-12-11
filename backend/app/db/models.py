@@ -1074,7 +1074,7 @@ class ScanSchedule(Base):
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
 
-UploadStatus = Literal["quarantined", "accepted", "rejected_type", "rejected_virus", "expired", "error"]
+UploadStatus = Literal["receiving", "quarantined", "accepted", "rejected_type", "rejected_virus", "expired", "error"]
 
 
 class Upload(Base):
@@ -1085,7 +1085,7 @@ class Upload(Base):
     __tablename__ = "uploads"
     __table_args__ = (
         CheckConstraint(
-            "status IN ('quarantined', 'accepted', 'rejected_type', 'rejected_virus', 'expired', 'error')",
+            "status IN ('receiving', 'quarantined', 'accepted', 'rejected_type', 'rejected_virus', 'expired', 'error')",
             name="status",
         ),
         Index("ix_uploads_project_created", "project_id", "created_at"),
@@ -1099,6 +1099,8 @@ class Upload(Base):
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), default=None)
     #: Carpeta de origen del proyecto (relativa a su ubicación) en cuya carpeta de subidas se publica.
     folder: Mapped[str] = mapped_column(String(4096))
+    #: Subcarpeta dentro de la carpeta de subidas (``a/b``; vacía = la propia carpeta de subidas), web 3.18.
+    subpath: Mapped[str] = mapped_column(String(512), default="", server_default="")
     original_name: Mapped[str] = mapped_column(String(255))
     #: Nombre con el que quedó publicado (relativo a la carpeta de origen), solo si se aceptó.
     published_name: Mapped[str | None] = mapped_column(String(512), default=None)
