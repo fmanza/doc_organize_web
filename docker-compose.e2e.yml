@@ -26,6 +26,8 @@ services:
       DOW_SCAN_RECYCLE_DOCUMENTS: "1"
   worker-chat:
     volumes: *e2e-volumes
+  worker-analysis:
+    volumes: *e2e-volumes
   worker-gpu:
     volumes: *e2e-volumes
   litellm-fake:
