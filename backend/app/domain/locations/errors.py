@@ -64,3 +64,11 @@ class InvalidIgnorePatternsError(AppError):
 
     title = "Patrones no válidos"
     code = "invalid_ignore_patterns"
+
+
+class InvalidUploadLocationError(AppError):
+    """Subidas permitidas en una ubicación que no es de origen de lectura y escritura (web 3.17)."""
+
+    status = 422
+    title = "Ubicación sin subidas"
+    code = "invalid_upload_location"

@@ -237,6 +237,8 @@ class Location(Base):
     latency_ms: Mapped[float | None] = mapped_column(Float, default=None)
     free_bytes: Mapped[int | None] = mapped_column(BigInteger, default=None)
     writable: Mapped[bool | None] = mapped_column(default=None)
+    #: Admite subidas desde el navegador (web 3.17): solo con ``access = rw`` y si lo activa un administrador.
+    uploads_allowed: Mapped[bool] = mapped_column(default=False, server_default=false())
     probed_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), default=None)
     #: Patrones ``fnmatch`` de nombres que no escanea ningún proyecto de esta ubicación de origen (1.4.0).
     ignore_patterns: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
@@ -1070,3 +1072,43 @@ class ScanSchedule(Base):
     last_status: Mapped[str | None] = mapped_column(String(16), default=None)
     last_error_code: Mapped[str | None] = mapped_column(String(64), default=None)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+
+
+UploadStatus = Literal["quarantined", "accepted", "rejected_type", "rejected_virus", "expired", "error"]
+
+
+class Upload(Base):
+    """Fichero subido desde el navegador (web 3.17): espera en la cuarentena de ``/data/uploads`` hasta que el run
+    ``upload_check`` valida su tipo, lo pasa por el antivirus y, si es correcto, lo publica en la carpeta de subidas
+    de una carpeta de origen del proyecto. Nunca guarda el contenido; los rechazados se borran."""
+
+    __tablename__ = "uploads"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('quarantined', 'accepted', 'rejected_type', 'rejected_virus', 'expired', 'error')",
+            name="status",
+        ),
+        Index("ix_uploads_project_created", "project_id", "created_at"),
+        Index("ix_uploads_user_created", "user_id", "created_at"),
+        Index("ix_uploads_batch", "batch_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    batch_id: Mapped[str] = mapped_column(String(36))
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), default=None)
+    #: Carpeta de origen del proyecto (relativa a su ubicación) en cuya carpeta de subidas se publica.
+    folder: Mapped[str] = mapped_column(String(4096))
+    original_name: Mapped[str] = mapped_column(String(255))
+    #: Nombre con el que quedó publicado (relativo a la carpeta de origen), solo si se aceptó.
+    published_name: Mapped[str | None] = mapped_column(String(512), default=None)
+    size_bytes: Mapped[int] = mapped_column(BigInteger)
+    sha256: Mapped[str] = mapped_column(String(64))
+    detected_type: Mapped[str | None] = mapped_column(String(16), default=None)
+    status: Mapped[str] = mapped_column(String(16), default="quarantined")
+    #: Código del rechazo (``type_mismatch``, ``macro``, ``zip_bomb``…) o nombre de la firma del antivirus.
+    reason: Mapped[str | None] = mapped_column(String(128), default=None)
+    scan_after: Mapped[bool] = mapped_column(default=True)
+    run_id: Mapped[str | None] = mapped_column(ForeignKey("runs.id", ondelete="SET NULL"), default=None)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    checked_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), default=None)

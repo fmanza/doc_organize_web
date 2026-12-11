@@ -28,6 +28,7 @@ from app.jobs.operations import (
     quality,
     scan,
     search_index,
+    upload_check,
 )
 
 Operation = Callable[[JobContext, Any, Project | None], RunResult]
@@ -55,4 +56,5 @@ REGISTRY: Final[dict[str, Operation]] = {
     "context_review_agent": agents.run_review,
     "context_audit": agents.run_audit,
     "chat_answer": chat.run,
+    "upload_check": upload_check.run,
 }

@@ -5,6 +5,15 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+### Added
+
+- **Subir documentos desde el navegador**: un editor sube ficheros a la carpeta `_subidas` de una carpeta de origen.
+  Pasan por una cuarentena: comprobación del tipo por contenido (rechaza macros y *zip bombs*) y análisis con ClamAV
+  (servicio `clamav`, perfil `uploads`); sin respuesta del antivirus no se publica nada y caduca a las 24 h. Límites
+  por fichero, por subida y diarios por usuario y proyecto; «escanear después» con valor por omisión administrable.
+  Desactivado por omisión: ajuste `uploads_enabled` y «Admite subidas» en la ubicación (rw, de origen). Migración
+  `3009`. Guía: [Subir documentos](docs/guides/subidas.md).
+
 ## [3.16.1] - 2026-12-11
 
 ### Fixed

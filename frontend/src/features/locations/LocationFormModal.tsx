@@ -5,6 +5,7 @@ import {
   Input,
   Modal,
   SegmentedControl,
+  Switch,
   Stack,
   Text,
   Textarea,
@@ -36,6 +37,8 @@ function buildSchema(editing: boolean) {
     access: z.enum(['ro', 'rw']),
     /** Patrones de nombre que no se escanean, uno por línea (1.4.1; el servidor los valida). */
     patterns: z.string(),
+    /** Admite subidas desde el navegador (web 3.17; solo origen de lectura y escritura). */
+    uploads: z.boolean(),
   });
 }
 type LocationForm = z.infer<ReturnType<typeof buildSchema>>;
@@ -68,10 +71,12 @@ export function LocationFormModal({ location, opened, onClose }: LocationFormMod
       usage: location?.usage ?? 'source',
       access: location?.access ?? 'ro',
       patterns: (location?.ignore_patterns ?? []).join('\n'),
+      uploads: location?.uploads_allowed ?? false,
     },
   });
   // Los patrones solo valen en ubicaciones de origen: en una de destino ni se muestran ni se envían (se conservan).
   const isSource = useWatch({ control, name: 'usage' }) !== 'destination';
+  const writable = useWatch({ control, name: 'access' }) === 'rw';
 
   const onSubmit = handleSubmit((values) => {
     const patterns =
@@ -83,6 +88,7 @@ export function LocationFormModal({ location, opened, onClose }: LocationFormMod
         kind: values.kind,
         usage: values.usage,
         access: values.access,
+        uploads_allowed: isSource && writable && values.uploads,
         ...patterns,
       };
       update.mutate({ id: location.id, body }, { onSuccess: onClose });
@@ -188,6 +194,20 @@ export function LocationFormModal({ location, opened, onClose }: LocationFormMod
               />
               <Alert color="yellow">{t('locations.patterns.warning')}</Alert>
             </Stack>
+          )}
+          {location && isSource && writable && (
+            <Controller
+              control={control}
+              name="uploads"
+              render={({ field }) => (
+                <Switch
+                  label={t('locations.uploads.label')}
+                  description={t('locations.uploads.help')}
+                  checked={field.value}
+                  onChange={(event) => field.onChange(event.currentTarget.checked)}
+                />
+              )}
+            />
           )}
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>

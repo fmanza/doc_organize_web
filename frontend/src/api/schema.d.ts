@@ -1911,6 +1911,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Subidas del proyecto
+         * @description Últimas subidas del proyecto y su estado (cualquier miembro).
+         */
+        get: operations["list_uploads_api_v1_projects__project_id__uploads_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/uploads/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Subir un fichero a la cuarentena
+         * @description Guarda el fichero en cuarentena (editor o superior). No llega a la carpeta hasta que lo revise
+         *     ``…/{batch_id}/check``.
+         */
+        put: operations["put_file_api_v1_projects__project_id__uploads_files_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/uploads/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Opciones de subida
+         * @description Si el usuario puede subir a este proyecto, a qué carpetas y con qué límites.
+         */
+        get: operations["get_options_api_v1_projects__project_id__uploads_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/uploads/{batch_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revisar y publicar una subida
+         * @description Encola la revisión (tipo, antivirus y publicación) de lo que el usuario dejó en cuarentena en esa subida.
+         */
+        post: operations["check_batch_api_v1_projects__project_id__uploads__batch_id__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/roles": {
         parameters: {
             query?: never;
@@ -6746,6 +6827,12 @@ export interface components {
              */
             updated_at: string;
             /**
+             * Uploads Allowed
+             * @description Admite subidas desde el navegador (web 3.17)
+             * @default false
+             */
+            uploads_allowed: boolean;
+            /**
              * Usage
              * @enum {string}
              */
@@ -6809,6 +6896,12 @@ export interface components {
             /** Status Reasons */
             status_reasons: string[] | null;
             /**
+             * Uploads Allowed
+             * @description Admite subidas desde el navegador (web 3.17)
+             * @default false
+             */
+            uploads_allowed: boolean;
+            /**
              * Usage
              * @enum {string}
              */
@@ -6862,6 +6955,11 @@ export interface components {
              * @description Pasarla a otro tenant (si ningún proyecto la usa)
              */
             tenant_id?: number | null;
+            /**
+             * Uploads Allowed
+             * @description Admite subidas desde el navegador (solo origen de lectura y escritura)
+             */
+            uploads_allowed?: boolean | null;
             /** Usage */
             usage?: ("source" | "destination" | "both") | null;
         };
@@ -8098,7 +8196,7 @@ export interface components {
              * Operation
              * @enum {string}
              */
-            operation: "noop" | "history_clear" | "project_move" | "project_delete" | "scan" | "export_zip" | "export_xlsx" | "export_site" | "export_ai_bundle" | "search_index" | "dedup_preview" | "dedup_apply" | "context_build" | "context_delete" | "taxonomy_draft" | "context_evaluate" | "context_dry_run" | "taxonomy_agent" | "taxonomy_check" | "context_review_agent" | "context_audit" | "chat_answer";
+            operation: "noop" | "history_clear" | "project_move" | "project_delete" | "scan" | "export_zip" | "export_xlsx" | "export_site" | "export_ai_bundle" | "search_index" | "dedup_preview" | "dedup_apply" | "context_build" | "context_delete" | "taxonomy_draft" | "context_evaluate" | "context_dry_run" | "taxonomy_agent" | "taxonomy_check" | "context_review_agent" | "context_audit" | "chat_answer" | "upload_check";
             /**
              * Status
              * @enum {string}
@@ -8109,7 +8207,7 @@ export interface components {
          * RunOut
          * @description Ejecución con su estado, progreso, resultado y artefactos; ``params`` y ``result`` según ``operation`` (3.0).
          */
-        RunOut: components["schemas"]["NoopRunOut"] | components["schemas"]["HistoryClearRunOut"] | components["schemas"]["ProjectMoveRunOut"] | components["schemas"]["ProjectDeleteRunOut"] | components["schemas"]["ScanRunOut"] | components["schemas"]["ExportZipRunOut"] | components["schemas"]["ExportXlsxRunOut"] | components["schemas"]["ExportSiteRunOut"] | components["schemas"]["ExportAiBundleRunOut"] | components["schemas"]["SearchIndexRunOut"] | components["schemas"]["DedupPreviewRunOut"] | components["schemas"]["DedupApplyRunOut"] | components["schemas"]["ContextBuildRunOut"] | components["schemas"]["ContextDeleteRunOut"] | components["schemas"]["TaxonomyDraftRunOut"] | components["schemas"]["ContextEvaluateRunOut"] | components["schemas"]["ContextDryRunRunOut"] | components["schemas"]["TaxonomyAgentRunOut"] | components["schemas"]["TaxonomyCheckRunOut"] | components["schemas"]["ContextReviewAgentRunOut"] | components["schemas"]["ContextAuditRunOut"] | components["schemas"]["ChatAnswerRunOut"];
+        RunOut: components["schemas"]["NoopRunOut"] | components["schemas"]["HistoryClearRunOut"] | components["schemas"]["ProjectMoveRunOut"] | components["schemas"]["ProjectDeleteRunOut"] | components["schemas"]["ScanRunOut"] | components["schemas"]["ExportZipRunOut"] | components["schemas"]["ExportXlsxRunOut"] | components["schemas"]["ExportSiteRunOut"] | components["schemas"]["ExportAiBundleRunOut"] | components["schemas"]["SearchIndexRunOut"] | components["schemas"]["DedupPreviewRunOut"] | components["schemas"]["DedupApplyRunOut"] | components["schemas"]["ContextBuildRunOut"] | components["schemas"]["ContextDeleteRunOut"] | components["schemas"]["TaxonomyDraftRunOut"] | components["schemas"]["ContextEvaluateRunOut"] | components["schemas"]["ContextDryRunRunOut"] | components["schemas"]["TaxonomyAgentRunOut"] | components["schemas"]["TaxonomyCheckRunOut"] | components["schemas"]["ContextReviewAgentRunOut"] | components["schemas"]["ContextAuditRunOut"] | components["schemas"]["ChatAnswerRunOut"] | components["schemas"]["UploadCheckRunOut"];
         /**
          * RunPage
          * @description Página del historial de ejecuciones.
@@ -9719,6 +9817,167 @@ export interface components {
         UnreadCountOut: {
             /** Unread */
             unread: number;
+        };
+        /**
+         * UploadCheckParamsOut
+         * @description Parámetros de la revisión de una subida (web 3.17).
+         */
+        UploadCheckParamsOut: {
+            /** Batch Id */
+            batch_id: string;
+            /**
+             * Operation
+             * @default upload_check
+             * @constant
+             */
+            operation: "upload_check";
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * UploadCheckResult
+         * @description Revisión de una subida: cuántos ficheros se publicaron, se rechazaron, siguen en cuarentena (antivirus sin
+         *     respuesta) o fallaron, y el escaneo que se lanzó después (o por qué no).
+         */
+        UploadCheckResult: {
+            /** Accepted */
+            accepted?: number | null;
+            /** Errors */
+            errors?: number | null;
+            /** Pending */
+            pending?: number | null;
+            /** Rejected */
+            rejected?: number | null;
+            /** Scan Run Id */
+            scan_run_id?: string | null;
+            /** Scan Skipped */
+            scan_skipped?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** UploadCheckRunOut */
+        UploadCheckRunOut: {
+            /**
+             * Ai Usage
+             * @description Consumo de IA por tarea (solo en el detalle de una ejecución; 2.1)
+             */
+            ai_usage?: components["schemas"]["AiUsageRowOut"][];
+            /** Artifacts */
+            artifacts: components["schemas"]["ArtifactOut"][];
+            /** Can Cancel */
+            can_cancel: boolean;
+            /** Cancel Requested */
+            cancel_requested: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By Username */
+            created_by_username: string | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Error Message */
+            error_message: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Id */
+            id: string;
+            /** Is Write */
+            is_write: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            operation: "upload_check";
+            params: components["schemas"]["UploadCheckParamsOut"];
+            progress: components["schemas"]["RunProgress"] | null;
+            /** Project Id */
+            project_id: number | null;
+            /** Project Name */
+            project_name: string | null;
+            /**
+             * Queue
+             * @enum {string}
+             */
+            queue: "cpu" | "gpu" | "chat";
+            result: components["schemas"]["UploadCheckResult"] | null;
+            /** Started At */
+            started_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+            /** Workspace Purged */
+            workspace_purged: boolean;
+        };
+        /** UploadOptionsOut */
+        UploadOptionsOut: {
+            /** Enabled */
+            enabled: boolean;
+            /** Folders */
+            folders: string[];
+            /** Max File Bytes */
+            max_file_bytes: number;
+            /** Max Files */
+            max_files: number;
+            /**
+             * Reason
+             * @description Por qué no se puede subir (uploads_disabled, location_not_allowed…)
+             */
+            reason: string | null;
+            /**
+             * Remaining Bytes
+             * @description Lo que queda de la cuota de hoy; null sin límite
+             */
+            remaining_bytes: number | null;
+            /**
+             * Scan After
+             * @description Valor por omisión de «escanear después» (ajuste upload_scan_after)
+             */
+            scan_after: boolean;
+        };
+        /** UploadOut */
+        UploadOut: {
+            /** Batch Id */
+            batch_id: string;
+            /** Checked At */
+            checked_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Detected Type */
+            detected_type: string | null;
+            /** Folder */
+            folder: string;
+            /** Id */
+            id: number;
+            /** Original Name */
+            original_name: string;
+            /** Published Name */
+            published_name: string | null;
+            /** Reason */
+            reason: string | null;
+            /** Run Id */
+            run_id: string | null;
+            /** Scan After */
+            scan_after: boolean;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Status */
+            status: string;
+            /** User Id */
+            user_id: number | null;
+        };
+        /** UploadPage */
+        UploadPage: {
+            /** Items */
+            items: components["schemas"]["UploadOut"][];
+            /** Total */
+            total: number;
         };
         /**
          * UserBrief
@@ -16298,6 +16557,240 @@ export interface operations {
             };
         };
     };
+    list_uploads_api_v1_projects__project_id__uploads_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadPage"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rol insuficiente o subidas no disponibles (uploads_disabled) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o subida no encontrados */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_file_api_v1_projects__project_id__uploads_files_put: {
+        parameters: {
+            query: {
+                /** @description Identificador de la subida, generado por el cliente */
+                batch_id: string;
+                name: string;
+                folder?: string;
+                scan_after?: boolean | null;
+            };
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadOut"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rol insuficiente o subidas no disponibles (uploads_disabled) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o subida no encontrados */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Pasa del tamaño por fichero o de la cuota (upload_too_large) */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nombre, tipo o carpeta no válidos (upload_rejected, con reason) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Demasiados ficheros en la subida o cuota del día agotada (upload_quota) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_options_api_v1_projects__project_id__uploads_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadOptionsOut"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rol insuficiente o subidas no disponibles (uploads_disabled) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o subida no encontrados */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_batch_api_v1_projects__project_id__uploads__batch_id__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunOut"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rol insuficiente o subidas no disponibles (uploads_disabled) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o subida no encontrados */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_roles_api_v1_roles_get: {
         parameters: {
             query?: never;
@@ -16561,7 +17054,7 @@ export interface operations {
             query?: {
                 project_id?: number | null;
                 status?: ("queued" | "running" | "succeeded" | "failed" | "cancelled") | null;
-                operation?: ("noop" | "history_clear" | "project_move" | "project_delete" | "scan" | "export_zip" | "export_xlsx" | "export_site" | "export_ai_bundle" | "search_index" | "dedup_preview" | "dedup_apply" | "context_build" | "context_delete" | "taxonomy_draft" | "context_evaluate" | "context_dry_run" | "taxonomy_agent" | "taxonomy_check" | "context_review_agent" | "context_audit" | "chat_answer") | null;
+                operation?: ("noop" | "history_clear" | "project_move" | "project_delete" | "scan" | "export_zip" | "export_xlsx" | "export_site" | "export_ai_bundle" | "search_index" | "dedup_preview" | "dedup_apply" | "context_build" | "context_delete" | "taxonomy_draft" | "context_evaluate" | "context_dry_run" | "taxonomy_agent" | "taxonomy_check" | "context_review_agent" | "context_audit" | "chat_answer" | "upload_check") | null;
                 limit?: number;
                 offset?: number;
                 /** @description Texto a buscar: contiene, sin distinguir mayúsculas */
