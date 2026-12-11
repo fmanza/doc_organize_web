@@ -5,6 +5,8 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.17.0] - 2026-12-11
+
 ### Added
 
 - **Subir documentos desde el navegador**: un editor sube ficheros a la carpeta `_subidas` de una carpeta de origen.
