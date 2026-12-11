@@ -60,7 +60,7 @@ export function stubApi(routes: Record<string, Handler>) {
     if (status === 204) {
       return new Response(null, { status });
     }
-    return new Response(JSON.stringify(body ?? {}), {
+    return new Response(JSON.stringify(body === undefined ? {} : body), {
       status,
       headers: { 'Content-Type': status < 400 ? 'application/json' : 'application/problem+json' },
     });

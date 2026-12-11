@@ -90,6 +90,20 @@ documentos van de cuántos y el documento actual, con rutas relativas al origen.
 **Cancelar** detiene el escaneo entre dos documentos: lo ya convertido se conserva y el siguiente escaneo continúa
 desde ahí.
 
+## Escaneo programado
+
+En el proyecto, la tarjeta «Escaneo programado» vuelve a escanear todas sus carpetas cada día o una vez por semana a
+una hora (en la zona horaria del servidor, `DOW_SCHEDULE_TIMEZONE`). La crea o cambia un editor o el propietario, y
+cualquier miembro la ve con la siguiente franja y cómo fue la última.
+
+- Se lanza **en nombre de quien la guardó**, con las mismas comprobaciones que un escaneo a mano (rol, cuota, carpetas,
+  exclusiones vigentes). Si ya no puede, no se lanza y se le avisa en la campana; si su cuenta se desactiva, la
+  programación se apaga y se avisa a los propietarios del proyecto.
+- Nunca «fuerza la reconversión»: eso pide la vista previa y la confirmación de una persona.
+- Si a esa hora hay otra escritura en el proyecto, esa franja se salta (no se acumula). Si el servidor estuvo parado,
+  se lanza una sola vez al volver y sigue con la siguiente franja.
+- Avisa solo si falla o si encontró cambios (documentos nuevos, cambiados o con errores de conversión).
+
 ## Errores
 
 **Errores del último escaneo** (en la pantalla de escaneo) o el enlace «Ver los N documentos con errores» del detalle

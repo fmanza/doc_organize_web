@@ -556,6 +556,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar notificaciones
+         * @description Las más recientes primero; con ``unread``, solo las sin leer.
+         */
+        get: operations["list_notifications_api_v1_notifications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Marcar todas leídas
+         * @description Marca leídas todas las del usuario.
+         */
+        post: operations["mark_all_read_api_v1_notifications_read_all_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/unread-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Notificaciones sin leer
+         * @description Cuántas hay sin leer (el cliente lo consulta cada poco).
+         */
+        get: operations["unread_count_api_v1_notifications_unread_count_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/{notification_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Marcar leída
+         * @description Marca leída una notificación del usuario; idempotente (una ya leída o ajena no cambia nada).
+         */
+        post: operations["mark_read_api_v1_notifications__notification_id__read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/permissions": {
         parameters: {
             query?: never;
@@ -1725,6 +1805,34 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/scan-schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ver programación del escaneo
+         * @description Programación del re-escaneo del proyecto, o ``null`` si no tiene.
+         */
+        get: operations["get_scan_schedule_api_v1_projects__project_id__scan_schedule_get"];
+        /**
+         * Programar el escaneo
+         * @description Crea o cambia el re-escaneo programado (editor o superior). Se lanzará en nombre de quien lo guarda.
+         */
+        put: operations["put_scan_schedule_api_v1_projects__project_id__scan_schedule_put"];
+        post?: never;
+        /**
+         * Quitar programación del escaneo
+         * @description Borra el re-escaneo programado (editor o superior); sin programación no hace nada.
+         */
+        delete: operations["delete_scan_schedule_api_v1_projects__project_id__scan_schedule_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -7080,6 +7188,46 @@ export interface components {
             workspace_purged: boolean;
         };
         /**
+         * NotificationOut
+         * @description Aviso de un run terminado o de un escaneo programado que no se pudo encolar; solo códigos, que traduce el
+         *     cliente.
+         */
+        NotificationOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error Code */
+            error_code: string | null;
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "run_finished" | "schedule_failed";
+            /** Operation */
+            operation: string | null;
+            /** Project Id */
+            project_id: number | null;
+            /** Read At */
+            read_at: string | null;
+            /** Run Id */
+            run_id: string | null;
+            /** Scheduled */
+            scheduled: boolean;
+            /** Status */
+            status: string | null;
+        };
+        /** NotificationPage */
+        NotificationPage: {
+            /** Items */
+            items: components["schemas"]["NotificationOut"][];
+            /** Total */
+            total: number;
+        };
+        /**
          * OutputAnnotations
          * @description Lo que el visor necesita para marcar un documento convertido: descripciones automáticas de imagen (no son
          *     contenido del documento) y secciones.
@@ -8315,6 +8463,38 @@ export interface components {
             workspace_purged: boolean;
         };
         /**
+         * ScanScheduleOut
+         * @description Programación del re-escaneo del proyecto, con la siguiente franja y el resultado del último disparo.
+         */
+        ScanScheduleOut: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Frequency
+             * @enum {string}
+             */
+            frequency: "daily" | "weekly";
+            /** Hour */
+            hour: number;
+            /** Last Error Code */
+            last_error_code: string | null;
+            /** Last Fired At */
+            last_fired_at: string | null;
+            /** Last Run Id */
+            last_run_id: string | null;
+            /** Last Status */
+            last_status: ("enqueued" | "skipped_busy" | "failed") | null;
+            /** Next Run At */
+            next_run_at: string | null;
+            /** Owner Id */
+            owner_id: number | null;
+            scan: components["schemas"]["ScheduleScan"];
+            /** Timezone */
+            timezone: string;
+            /** Weekday */
+            weekday: number | null;
+        };
+        /**
          * ScannedFolderCreate
          * @description Carpeta de origen nueva, relativa a la ubicación de origen del proyecto.
          */
@@ -8363,6 +8543,61 @@ export interface components {
             subpath: string;
             /** Used */
             used: boolean;
+        };
+        /**
+         * ScheduleIn
+         * @description Programación pedida: frecuencia, día (solo semanal, 0 = lunes), hora (en ``schedule_timezone``) y escaneo.
+         */
+        ScheduleIn: {
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /**
+             * Frequency
+             * @enum {string}
+             */
+            frequency: "daily" | "weekly";
+            /** Hour */
+            hour: number;
+            scan?: components["schemas"]["ScheduleScan"];
+            /** Weekday */
+            weekday?: number | null;
+        };
+        /**
+         * ScheduleScan
+         * @description Opciones del escaneo programado: las de un escaneo a mano salvo ``force`` y la vista previa, que piden
+         *     confirmación de una persona.
+         */
+        ScheduleScan: {
+            /**
+             * Extract Images
+             * @default false
+             */
+            extract_images: boolean;
+            /** Folders */
+            folders?: string[];
+            /**
+             * Include Audio Video
+             * @default false
+             */
+            include_audio_video: boolean;
+            /**
+             * Use Gpu
+             * @default false
+             */
+            use_gpu: boolean;
+            /**
+             * Use Ocr
+             * @default true
+             */
+            use_ocr: boolean;
+            /**
+             * Use Picture Description
+             * @default false
+             */
+            use_picture_description: boolean;
         };
         /** ScopeAxisOut */
         ScopeAxisOut: {
@@ -9479,6 +9714,11 @@ export interface components {
             items: components["schemas"]["TurnOut"][];
             /** Total */
             total: number;
+        };
+        /** UnreadCountOut */
+        UnreadCountOut: {
+            /** Unread */
+            unread: number;
         };
         /**
          * UserBrief
@@ -11178,6 +11418,134 @@ export interface operations {
             };
             /** @description No existe */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_notifications_api_v1_notifications_get: {
+        parameters: {
+            query?: {
+                unread?: boolean;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPage"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_all_read_api_v1_notifications_read_all_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    unread_count_api_v1_notifications_unread_count_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadCountOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    mark_read_api_v1_notifications__notification_id__read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notification_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15429,6 +15797,162 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ScanErrorPage"];
                 };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rol insuficiente en el proyecto o token CSRF no válido */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto no encontrado (o sin acceso) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_scan_schedule_api_v1_projects__project_id__scan_schedule_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanScheduleOut"] | null;
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rol insuficiente en el proyecto o token CSRF no válido */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto no encontrado (o sin acceso) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_scan_schedule_api_v1_projects__project_id__scan_schedule_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanScheduleOut"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rol insuficiente en el proyecto o token CSRF no válido */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto no encontrado (o sin acceso) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Carpeta que no es de origen (folder_not_saved) o datos no válidos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_scan_schedule_api_v1_projects__project_id__scan_schedule_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description No autenticado */
             401: {

@@ -696,6 +696,29 @@
       "toggle": "Sin IA externa: {{name}}",
       "tag": "sin IA externa",
       "tooMany": "Como mucho {{max}} carpetas."
+    },
+    "schedule": {
+      "title": "Escaneo programado",
+      "intro": "Vuelve a escanear todas las carpetas del proyecto a la hora indicada, sin «forzar reconversión». Si en ese momento hay otra escritura en marcha, esa vez se salta.",
+      "none": "Sin programación.",
+      "create": "Programar",
+      "paused": "en pausa",
+      "summaryDaily": "Cada día a las {{hour}}:00 ({{zone}}).",
+      "summaryWeekly": "Cada {{day}} a las {{hour}}:00 ({{zone}}).",
+      "next": "Siguiente: {{when}}.",
+      "frequency": "Frecuencia",
+      "daily": "Diaria",
+      "weekly": "Semanal",
+      "weekday": "Día",
+      "hour": "Hora ({{zone}})",
+      "enabled": "Activa",
+      "remove": "Quitar programación",
+      "onBehalf": "El escaneo se lanzará en tu nombre: si dejas de poder editar el proyecto, no se lanzará y se avisará.",
+      "last": {
+        "enqueued": "Última vez ({{when}}): lanzado.",
+        "skipped_busy": "Última vez ({{when}}): se saltó porque había otra escritura en marcha.",
+        "failed": "Última vez ({{when}}): no se pudo lanzar:"
+      }
     }
   },
   "runs": {
@@ -2757,6 +2780,36 @@
       "deleted": "Borrado.",
       "archivedInUse": "Ya se había usado en algún turno: se ha archivado en lugar de borrarse.",
       "imported": "Importado como borrador personal."
+    }
+  },
+  "notifications": {
+    "label": "Notificaciones",
+    "labelUnread_one": "Notificaciones: {{count}} sin leer",
+    "labelUnread_other": "Notificaciones: {{count}} sin leer",
+    "readAll": "Marcar todas leídas",
+    "empty": "No hay notificaciones.",
+    "openRun": "Ver la ejecución",
+    "openProject": "Ver el proyecto",
+    "finished": {
+      "succeeded": "{{operation}} terminó bien.",
+      "failed": "{{operation}} falló.",
+      "cancelled": "{{operation}} se canceló."
+    },
+    "scheduled": {
+      "succeeded": "El escaneo programado encontró cambios.",
+      "failed": "El escaneo programado falló.",
+      "cancelled": "El escaneo programado se canceló."
+    },
+    "scheduleFailed": "No se pudo lanzar el escaneo programado: {{reason}}",
+    "reasons": {
+      "project_forbidden": "quien lo programó ya no puede editar el proyecto.",
+      "schedule_owner_missing": "quien lo programó ya no está activo; la programación se ha desactivado.",
+      "quota_exceeded": "se llegó a la cuota del workspace.",
+      "too_many_runs": "hay demasiadas ejecuciones en cola.",
+      "folder_not_saved": "alguna carpeta ya no es de origen del proyecto.",
+      "option_unavailable": "ningún worker admite alguna opción del escaneo.",
+      "project_not_found": "el proyecto ya no está disponible.",
+      "unknown": "error inesperado."
     }
   }
 }

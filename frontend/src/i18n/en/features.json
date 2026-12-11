@@ -696,6 +696,29 @@
       "toggle": "No external AI: {{name}}",
       "tag": "no external AI",
       "tooMany": "At most {{max}} folders."
+    },
+    "schedule": {
+      "title": "Scheduled scan",
+      "intro": "Rescans every folder of the project at the chosen time, without «force reconversion». If another write is running at that moment, that slot is skipped.",
+      "none": "Not scheduled.",
+      "create": "Schedule",
+      "paused": "paused",
+      "summaryDaily": "Every day at {{hour}}:00 ({{zone}}).",
+      "summaryWeekly": "Every {{day}} at {{hour}}:00 ({{zone}}).",
+      "next": "Next: {{when}}.",
+      "frequency": "Frequency",
+      "daily": "Daily",
+      "weekly": "Weekly",
+      "weekday": "Day",
+      "hour": "Time ({{zone}})",
+      "enabled": "Active",
+      "remove": "Remove schedule",
+      "onBehalf": "The scan runs on your behalf: if you can no longer edit the project, it will not start and you will be told.",
+      "last": {
+        "enqueued": "Last time ({{when}}): started.",
+        "skipped_busy": "Last time ({{when}}): skipped because another write was running.",
+        "failed": "Last time ({{when}}): could not start:"
+      }
     }
   },
   "runs": {
@@ -2757,6 +2780,36 @@
       "deleted": "Deleted.",
       "archivedInUse": "It had already been used in a turn: it was archived instead of deleted.",
       "imported": "Imported as a personal draft."
+    }
+  },
+  "notifications": {
+    "label": "Notifications",
+    "labelUnread_one": "Notifications: {{count}} unread",
+    "labelUnread_other": "Notifications: {{count}} unread",
+    "readAll": "Mark all as read",
+    "empty": "No notifications.",
+    "openRun": "Open the run",
+    "openProject": "Open the project",
+    "finished": {
+      "succeeded": "{{operation}} finished successfully.",
+      "failed": "{{operation}} failed.",
+      "cancelled": "{{operation}} was cancelled."
+    },
+    "scheduled": {
+      "succeeded": "The scheduled scan found changes.",
+      "failed": "The scheduled scan failed.",
+      "cancelled": "The scheduled scan was cancelled."
+    },
+    "scheduleFailed": "The scheduled scan could not start: {{reason}}",
+    "reasons": {
+      "project_forbidden": "whoever scheduled it can no longer edit the project.",
+      "schedule_owner_missing": "whoever scheduled it is no longer active; the schedule was turned off.",
+      "quota_exceeded": "the workspace quota was reached.",
+      "too_many_runs": "too many runs are queued.",
+      "folder_not_saved": "a folder is no longer a source folder of the project.",
+      "option_unavailable": "no worker supports a scan option.",
+      "project_not_found": "the project is no longer available.",
+      "unknown": "unexpected error."
     }
   }
 }

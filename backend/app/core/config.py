@@ -6,7 +6,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal, Self
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DOCKER_SECRETS_DIR = Path("/run/secrets")
@@ -48,6 +48,8 @@ class Settings(BaseSettings):
         timeout_grace_seconds: Plazo para la parada ordenada al vencer el timeout: doc_organize solo para entre
             documentos y un PDF grande con OCR tarda minutos (si no para, se pierde la caché en curso, G16).
         run_retention_days: Días que se conservan las carpetas del workspace de los runs terminados.
+        schedule_timezone: Zona horaria (IANA, p. ej. ``Europe/Madrid``) de la hora de los escaneos programados.
+        notification_retention_days: Días que se conservan las notificaciones ya leídas.
         chat_enabled: Chat documental disponible para los miembros de los proyectos (fase 12; sin IA no envía
             nada fuera).
         chat_retention_days: Días sin actividad tras los que se borra una conversación del chat (0 = nunca).
@@ -137,6 +139,8 @@ class Settings(BaseSettings):
     cancel_grace_seconds: int = Field(default=30, ge=5, le=600)
     timeout_grace_seconds: int = Field(default=600, ge=5, le=3600)
     run_retention_days: int = Field(default=30, ge=1, le=3650)
+    schedule_timezone: str = Field(default="UTC", max_length=64)
+    notification_retention_days: int = Field(default=30, ge=1, le=3650)
     chat_enabled: bool = True
     chat_retention_days: int = Field(default=0, ge=0, le=3650)
     chat_ai_max_passages: int = Field(default=12, ge=1, le=50)
@@ -173,6 +177,17 @@ class Settings(BaseSettings):
     rate_limit_write: int = Field(default=120, ge=1, le=100_000)
     max_request_mb: int = Field(default=16, ge=1, le=1024)
     metrics_token: SecretStr | None = None
+
+    @field_validator("schedule_timezone")
+    @classmethod
+    def _known_timezone(cls, value: str) -> str:
+        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+        try:
+            ZoneInfo(value)
+        except ZoneInfoNotFoundError, ValueError:
+            raise ValueError(f"Zona horaria desconocida: {value}") from None
+        return value
 
     @model_validator(mode="after")
     def _require_secrets_in_production(self) -> Self:

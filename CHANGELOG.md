@@ -7,6 +7,13 @@ ROADMAP (`0.<fase+1>.0`).
 
 ### Added
 
+- **Notificaciones**: campana en la cabecera con los avisos guardados de las ejecuciones propias terminadas (bien o con
+  error), aunque la aplicación estuviera cerrada; `GET /api/v1/notifications`, `…/unread-count`, `…/{id}/read` y
+  `…/read-all`. Las leídas se purgan a los `DOW_NOTIFICATION_RETENTION_DAYS` (30). Migración `3008`.
+- **Escaneo programado**: por proyecto, diario o semanal a una hora (`DOW_SCHEDULE_TIMEZONE`, UTC por omisión), sin
+  «forzar reconversión», en nombre de quien lo guarda y con las mismas comprobaciones que uno a mano; lo dispara el
+  worker y, con varios workers, una sola vez por franja. `GET|PUT|DELETE /api/v1/projects/{id}/scan-schedule`.
+
 - **Chat**: análisis exhaustivo (`chat_analysis_enabled`, desactivado): «Analizar todo…» estima el coste y recorre todos
   los pasajes que casan con la petición en la cola `analysis` (servicio `worker-analysis`), con cobertura y exportación
   CSV. No pasó su puerta con `gpt-4.1` (ADR-019). `scripts/analysis_labeling.py` prepara el marcado y lo mide.
