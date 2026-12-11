@@ -5,6 +5,12 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+### Added
+
+- **Chat**: análisis exhaustivo (`chat_analysis_enabled`, desactivado): «Analizar todo…» estima el coste y recorre todos
+  los pasajes que casan con la petición en la cola `analysis` (servicio `worker-analysis`), con cobertura y exportación
+  CSV. No pasó su puerta con `gpt-4.1` (ADR-019). `scripts/analysis_labeling.py` prepara el marcado y lo mide.
+
 ## [3.15.0] - 2026-12-10
 
 ### Added

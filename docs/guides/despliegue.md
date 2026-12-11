@@ -29,6 +29,7 @@ con `status: degraded`. El `HEALTHCHECK` de la imagen usa el mismo endpoint.
 |---|---|---|
 | `web` | API + SPA en el puerto 8080, publicado solo en `127.0.0.1` | siempre |
 | `worker` | `python -m app.jobs.worker`: ejecuta las operaciones en cola (`cpu`), un subproceso por operación | siempre (desde la Fase 3); arranca cuando `web` está sano |
+| `worker-analysis` | El mismo worker, cola `analysis` y concurrencia 1 (análisis exhaustivo del chat, desactivado por omisión) | siempre |
 | `worker-gpu` | El mismo worker con la imagen `runtime-gpu`, cola `gpu` (escaneos con «Usar GPU») | perfil `gpu` |
 | `models-init` | Descarga los modelos de Docling al volumen `models` y termina | perfil `setup`, a mano |
 

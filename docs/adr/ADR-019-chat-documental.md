@@ -599,6 +599,15 @@ agente no termina se responde como siempre. En `dev` llegan algo más de fuentes
 mejor (0,40 → 0,60), pero cita menos (0,52 → 0,46) y retira más (0,24), con +55 % de tokens y p95 de 12,4 s. **No pasa
 su puerta**: queda desactivado, sin comprobar en `held_out`, para medirlo con un modelo mejor.
 
+**Análisis exhaustivo (F3)** (2026-12-11, `gpt-4.1`, 2 pasadas). Ajuste `chat_analysis_enabled` (desactivado): «Analizar
+todo…» estima antes (documentos, pasajes, llamadas, tokens) y recorre en la cola `analysis` (servicio `worker-analysis`)
+todos los pasajes que casan con la petición, documento a documento, hasta 300 pasajes y 150 llamadas; une los elementos
+de igual texto conservando sus citas y exporta CSV. Medido con 428 pasajes marcados por una persona en 4 peticiones y 2
+de control. Con el prompt `analysis_v2` (extracción estricta) la cobertura media es 0,74–0,76 y la precisión 0,32
+(puerta: ≥ 0,90 y ≥ 0,80), 0 citas inválidas publicadas, y la petición de control con pasajes candidatos devuelve 10–11
+elementos que no existen. El modelo extrae menciones en vez de los elementos pedidos y el prompt no lo corrige. **No pasa
+su puerta**: queda desactivado, para medirlo con un modelo mejor.
+
 ## Alternativas descartadas
 
 - **Producto externo de chat o RAG** (servidor aparte con su propia autenticación): duplica permisos, tenants,

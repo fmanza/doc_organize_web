@@ -113,3 +113,20 @@ Llamadas reales ~35 % por encima de lo estimado (reintentos de validación). Dur
   queda una sola vez; la medición por pasajes lo cuenta como no cubierto. Parte de la pérdida es del criterio de
   medida, no del análisis.
 - Queda desactivado (`chat_analysis_enabled=False`).
+
+## Resultado de la opción A (2026-12-11, `analysis_v2`, 2 pasadas)
+
+Prompt estricto (una mención no es un elemento), elementos de igual texto unidos con sus citas (hasta 10) y petición de
+control a6 con pasajes candidatos (los de a4) sin elementos esperados.
+
+| Petición | Cobertura (p1 / p2) | Precisión (p1 / p2) | Elementos |
+|---|---|---|---|
+| a1 ANS | 0,75 / 0,75 | 0,20 / 0,21 | 19–20 |
+| a2 indicadores | 1,00 / 1,00 | 0,08 / 0,07 | 62–68 |
+| a3 notificación de incidentes | 0,68 / 0,68 | 0,40 / 0,41 | 47–49 |
+| a4 normas UNE-EN ISO | 0,53 / 0,61 | 0,60 / 0,58 | 31–32 |
+| **Media** | **0,74 / 0,76** | **0,32 / 0,32** | |
+| a6 control (238 pasajes) | — | — | 11 / 10 (esperado 0) |
+
+245–247 llamadas por pasada, 0 citas inválidas publicadas. **No pasa la puerta**: mejora a4 (unir elementos), pero la
+precisión no sube y el control muestra que inventa elementos. Queda desactivado; siguiente paso, medir con Sonnet.
