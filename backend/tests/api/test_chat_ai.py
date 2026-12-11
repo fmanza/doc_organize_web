@@ -146,6 +146,7 @@ def test_ai_is_unavailable_until_the_destination_is_classified(
         "max_passages": 12,
         "stream": True,
         "local_only_folders": 0,
+        "analysis_enabled": False,
     }
     assert refused.status_code == 403 and refused.json()["code"] == "chat_ai_disabled"
     assert refused.json()["reason"] == "not_classified"

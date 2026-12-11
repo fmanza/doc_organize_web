@@ -175,6 +175,22 @@ class AiPassagesOut(BaseModel):
     total: int
 
 
+class AiDocumentsDoneOut(BaseModel):
+    done: int
+    total: int
+
+
+class AiAnalysisOut(BaseModel):
+    """Cobertura de un análisis exhaustivo (F3): documentos y pasajes recorridos frente al total, elementos extraídos y
+    documentos fuera por «sin IA externa»."""
+
+    documents: AiDocumentsDoneOut
+    passages: AiPassagesOut
+    elements: int
+    local_only_excluded: int = 0
+    whole_scope: bool = False
+
+
 class AiDiffOut(BaseModel):
     added: list[str]
     removed: list[str]
@@ -218,6 +234,7 @@ class AiTurnOut(BaseModel):
         default=0, description="compare: afirmaciones retiradas por apoyarse solo en la otra versión"
     )
     groups: int | None = Field(default=None, description="summarize: partes en que se repartió el documento")
+    analysis: AiAnalysisOut | None = Field(default=None, description="analyze: cobertura del análisis exhaustivo")
     phases_ms: dict[str, int] = Field(default_factory=dict)
     rerank: Literal["bm25", "embeddings"] | None = Field(
         default=None,
@@ -238,7 +255,7 @@ class TurnOut(BaseModel):
     id: int
     seq: int
     client_turn_id: str
-    operation: Literal["search", "count", "list", "answer", "summarize", "compare"]
+    operation: Literal["search", "count", "list", "answer", "summarize", "compare", "analyze"]
     mode: Literal["search", "ai"] = "search"
     request: dict[str, Any]
     result: dict[str, Any] | None
@@ -308,6 +325,9 @@ class ChatAiOut(BaseModel):
         default=False, description="Las respuestas se ven mientras se escriben, sin verificar (``chat_ai_stream``)"
     )
     local_only_folders: int = Field(description="Carpetas «sin IA externa» del proyecto")
+    analysis_enabled: bool = Field(
+        default=False, description="Análisis exhaustivo activado (F3, ``chat_analysis_enabled``)"
+    )
 
 
 class ChatScopeOptions(BaseModel):
@@ -330,3 +350,46 @@ class OutputAnnotations(BaseModel):
 
     image_descriptions: list[str]
     sections: list[str]
+
+
+class AnalysisIn(BaseModel):
+    """Análisis exhaustivo (F3): la petición (qué elementos extraer) y el ámbito. ``whole_scope`` recorre todo el ámbito;
+    sin él, los documentos con algún término de ``text``."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(min_length=1, max_length=QUESTION_MAX)
+    scope: ChatScopeIn = Field(default_factory=ChatScopeIn)
+    whole_scope: bool = False
+
+
+class AnalysisCreate(AnalysisIn):
+    """Lanzar un análisis ya estimado; ``client_turn_id`` lo hace idempotente, como un turno."""
+
+    client_turn_id: str = Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+
+
+class AnalysisDocumentOut(BaseModel):
+    output: str
+    title: str
+    passages: int
+
+
+class AnalysisEstimateOut(BaseModel):
+    """Coste de un análisis, sin IA. ``over``: topes que pasa (``passages``, ``calls``); con alguno, o sin documentos,
+    ``can_run`` es falso. ``destination``: adónde sale el texto."""
+
+    can_run: bool
+    documents: int
+    passages: int
+    calls: int
+    prompt_tokens: int
+    seconds: int
+    destination: Literal["local", "external"] | None
+    local_only_excluded: int
+    truncated: int
+    unknown_coverage: int
+    over: list[str]
+    max_passages: int
+    max_calls: int
+    items: list[AnalysisDocumentOut] = Field(description="Documentos que se recorrerán (los primeros 200)")

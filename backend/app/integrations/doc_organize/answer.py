@@ -179,14 +179,14 @@ def redact(text: str) -> str:
     return str(redact_credentials(text).text)
 
 
-def answer_schema() -> dict[str, Any]:
+def answer_schema(max_claims: int = MAX_CLAIMS) -> dict[str, Any]:
     """Esquema JSON de la respuesta (``grounded_answer_schema``), uno nuevo cada vez, con :data:`MAX_CLAIMS`
     afirmaciones y :data:`MAX_CITATIONS_PER_CLAIM` citas por afirmación como mucho."""
     from doc_organize import grounded_answer_schema
 
     schema = copy.deepcopy(dict(grounded_answer_schema()))
     claims = schema["properties"]["claims"]
-    claims["maxItems"] = MAX_CLAIMS
+    claims["maxItems"] = max_claims
     claims["items"]["properties"]["citations"]["maxItems"] = MAX_CITATIONS_PER_CLAIM
     return schema
 
@@ -330,6 +330,7 @@ def generate(
     *,
     on_request: Callable[[], None] | None = None,
     on_draft: Callable[[list[str]], None] | None = None,
+    max_claims: int = MAX_CLAIMS,
 ) -> Generation:
     """Una llamada a ``answer`` con salida estructurada (``complete_json`` cae a ``json_object`` si el modelo no la
     admite). Los mensajes se redactan otra vez en la librería si ``redact_credentials``. ``on_request`` se llama en
@@ -358,7 +359,7 @@ def generate(
             return await llm.complete_json(
                 TASK,
                 messages,
-                schema=answer_schema(),
+                schema=answer_schema(max_claims),
                 parse=GroundedAnswer.model_validate,
                 schema_name="grounded_answer",
             )
@@ -369,7 +370,11 @@ def generate(
         received, last = "", 0.0
         sent: list[str] = []
         stream = llm.stream_json(
-            TASK, messages, schema=answer_schema(), parse=GroundedAnswer.model_validate, schema_name="grounded_answer"
+            TASK,
+            messages,
+            schema=answer_schema(max_claims),
+            parse=GroundedAnswer.model_validate,
+            schema_name="grounded_answer",
         )
         async with contextlib.aclosing(stream) as events:
             async for event in events:

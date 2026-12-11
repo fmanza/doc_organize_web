@@ -423,6 +423,22 @@
         "label": "Passages per agent search",
         "hint": "Most new passages each model search brings in agent mode."
       },
+      "chat_analysis_enabled": {
+        "label": "Exhaustive analysis",
+        "hint": "In the chat, \"Analyze all\" goes through every document about the request (or the whole scope) and extracts each item with its citation. Its cost is shown before it starts."
+      },
+      "chat_analysis_max_passages": {
+        "label": "Passages per analysis",
+        "hint": "Most passages one analysis can go through. With more, the estimate asks to narrow the request or the scope."
+      },
+      "chat_analysis_max_calls": {
+        "label": "Calls per analysis",
+        "hint": "Most model calls of one analysis. If they run out, the result is partial."
+      },
+      "chat_analysis_timeout_seconds": {
+        "label": "Maximum analysis duration (s)",
+        "hint": "When this time is reached, the analysis stops and leaves a partial result with what it covered."
+      },
       "chat_ai_stream": {
         "label": "Show the answer while it is written",
         "hint": "For AI questions, summaries and comparisons, the text appears as the model writes it, marked \"Unverified\", and is replaced by the answer with its citations checked when it finishes. It does not change the answer or its cost."
@@ -2315,7 +2331,8 @@
       "list": "List",
       "answer": "Ask",
       "summarize": "Summarise a document",
-      "compare": "Compare two versions"
+      "compare": "Compare two versions",
+      "analyze": "Exhaustive analysis"
     },
     "mode": {
       "auto": "Automatic",
@@ -2538,7 +2555,9 @@
         "downgraded_one": "{{count}} statement became an inference: its citation was not enough.",
         "downgraded_other": "{{count}} statements became inferences: their citations were not enough.",
         "other_version_removed_one": "{{count}} statement was removed because it relied only on the other version.",
-        "other_version_removed_other": "{{count}} statements were removed because they relied only on the other version."
+        "other_version_removed_other": "{{count}} statements were removed because they relied only on the other version.",
+        "analysis_budget": "The analysis ran out of calls or time before covering every document.",
+        "analysis_passages_budget": "The analysis had more passages than the maximum: only the first ones were covered."
       },
       "coverage": {
         "not_indexed": "some documents in the scope are not indexed",
@@ -2604,6 +2623,37 @@
       "used": "Assistant {{name}} (v{{version}})",
       "instructionsNote": "This assistant adds its instructions to the request; the citation and abstention rules still prevail.",
       "manage": "Assistants and templates"
+    },
+    "analysis": {
+      "open": "Analyze all…",
+      "title": "Exhaustive analysis",
+      "intro": "Goes through every document about the request (or the whole conversation scope) and extracts each item with its citation. Its cost is estimated first; the model is not called until you start it.",
+      "request": "Items to extract",
+      "requestHint": "Put what to search for in quotes and describe what to extract. For example: \"\\\"service level agreement\\\": each commitment and its value\". Without quotes, every word is searched.",
+      "wholeScope": "Whole scope",
+      "wholeScopeHint": "Goes through every document in the scope, not only those containing a word of the request. It costs more.",
+      "estimate": "Estimate",
+      "launch": "Start the analysis",
+      "cancel": "Cancel",
+      "documents": "Documents",
+      "passages": "Passages",
+      "calls": "Model calls (approx.)",
+      "tokens": "Tokens sent (approx.)",
+      "time": "Time (approx.)",
+      "minutes": "{{value}} min",
+      "destination": "Destination",
+      "unknown": "Not classified",
+      "localOnly_one": "{{count}} document in \"no external AI\" folders is left out.",
+      "localOnly_other": "{{count}} documents in \"no external AI\" folders are left out.",
+      "truncated_one": "{{count}} document is truncated in the index: its end is not covered.",
+      "truncated_other": "{{count}} documents are truncated in the index: their end is not covered.",
+      "unknownCoverage_one": "{{count}} document has unknown coverage.",
+      "unknownCoverage_other": "{{count}} documents have unknown coverage.",
+      "noDocuments": "No document in the scope is about the request: change the words or check \"Whole scope\".",
+      "overPassages": "That is {{passages}} passages and the maximum is {{max}}: narrow the request (quoted phrases) or the scope.",
+      "overCalls": "It would take about {{calls}} calls and the maximum is {{max}}: narrow the request or the scope.",
+      "coverage": "Covered {{done}} of {{total}} documents ({{sent}} of {{passages}} passages): {{elements}} items.",
+      "exportCsv": "Export CSV"
     }
   },
   "assistants": {

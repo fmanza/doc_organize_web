@@ -262,6 +262,38 @@ export function aiTurnJson(turn: Turn, t: TFunction): string {
 }
 
 /** Descarga un texto como fichero (sin pasar por el servidor). */
+/** Un campo CSV entre comillas (con las comillas dobladas), sin que una fórmula se active al abrirlo en una hoja. */
+function csvField(value: string): string {
+  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  return `"${safe.replaceAll('"', '""')}"`;
+}
+
+/**
+ * Elementos de un análisis exhaustivo (F3) como CSV: una fila por elemento y cita, con el documento, la sección, las
+ * páginas y la cita literal. Separador `;` y BOM para que una hoja de cálculo en español lo abra bien.
+ */
+export function analysisCsv(turn: Turn): string {
+  const sources = new Map((turn.sources ?? []).map((source) => [sourceLabel(source), source]));
+  const header = ['documento', 'elemento', 'tipo', 'fuente', 'seccion', 'paginas', 'cita'];
+  const rows: string[][] = [];
+  for (const claim of turn.ai?.claims ?? []) {
+    const citations = claim.citations.length > 0 ? claim.citations : [{ source_id: '', quote: null }];
+    for (const citation of citations) {
+      const source = sources.get(citation.source_id);
+      rows.push([
+        source?.title ?? '',
+        claim.text,
+        claim.kind,
+        citation.source_id,
+        source?.section ?? '',
+        (source?.page_numbers ?? []).join(','),
+        citation.quote ?? '',
+      ]);
+    }
+  }
+  return '\uFEFF' + [header, ...rows].map((row) => row.map(csvField).join(';')).join('\r\n') + '\r\n';
+}
+
 export function downloadText(name: string, type: string, content: string): void {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const anchor = document.createElement('a');

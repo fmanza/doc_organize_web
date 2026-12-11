@@ -42,7 +42,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.db.models import ChatTurn, ChatTurnSource, Conversation, Project, User, utcnow
-from app.domain.chat import agent, availability, rerank
+from app.domain.chat import agent, analysis, availability, rerank
 from app.domain.chat import answer as compose
 from app.domain.chat.answer import ClaimView, ContextSource, TurnOperation
 from app.domain.chat.errors import CHAT_MODEL_INCOMPATIBLE
@@ -142,6 +142,8 @@ class _State:
     agent_stop: str | None = None
     agent_steps: int = 0
     agent_searches: int = 0
+    #: Afirmaciones por llamada como mucho (el análisis exhaustivo pide más, F3).
+    max_claims: int = library.MAX_CLAIMS
 
     def _count(self) -> None:
         self.calls += 1
@@ -234,6 +236,7 @@ class _State:
                 messages,
                 on_request=self._count,
                 on_draft=self.draft if stream else None,
+                max_claims=self.max_claims,
             )
         except library.AnswerFormatError:
             self.calls = max(self.calls, before + 1)
@@ -313,6 +316,11 @@ def run(ctx: JobContext, params: ChatAnswerParams, project: Project | None) -> C
     state.phase("scope")
     try:
         loaded = _load(ctx, params, project)
+        if loaded.operation == "analyze":
+            # Un análisis tiene su propio presupuesto (F3): muchas llamadas, en su cola.
+            state.max_calls = settings.chat_analysis_max_calls
+            state.deadline = time.monotonic() + settings.chat_analysis_timeout_seconds
+            state.max_claims = analysis.MAX_ELEMENTS
         _apply_limits(state, loaded)
         state.destination = loaded.availability.destination
         state.model = loaded.availability.model
@@ -973,6 +981,124 @@ def _summarize(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
     )
 
 
+# --- análisis exhaustivo (F3) ---------------------------------------------------------------------------------------
+
+
+def _analyze(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
+    """Recorre todos los documentos candidatos (:func:`analysis.plan`) por partes y extrae cada elemento con su cita.
+    Si se acaban las llamadas o el tiempo, o se cancela, el resultado es parcial con lo recorrido."""
+    request = str(loaded.request.get("text") or "")
+    state.phase("retrieve")
+    local_only = availability.local_only_filter(project) if state.destination == "external" else None
+    try:
+        status_, documents, excluded = analysis.plan(
+            state_dir(state.ctx.settings, project.id),
+            request,
+            whole_scope=bool(loaded.request.get("whole_scope")),
+            visible=loaded.scope.visible,
+            local_only=local_only,
+        )
+    except SearchTooBroadError:
+        raise _TurnFailed("search_too_broad") from None
+    if status_ != "ready":
+        raise _TurnFailed("chat_index_unavailable")
+    warnings: list[str] = ["local_only_removed"] if excluded else []
+    limit = state.ctx.settings.chat_analysis_max_passages
+    kept: list[analysis.Planned] = []
+    for planned in documents:
+        if sum(p.passages for p in kept) + planned.passages > limit:
+            warnings.append("analysis_passages_budget")
+            break
+        kept.append(planned)
+    documents = kept
+    fixed = compose.messages_for(
+        "analyze", request=request, sources=[], instructions=_instructions(loaded), version=analysis.PROMPT_VERSION
+    )
+    state.prompt_version = analysis.PROMPT_VERSION
+    budget = _budget(state, fixed)
+    max_passages = _passage_budget(state)
+    redact = _redactor(state)
+    all_sources: dict[str, ContextSource] = {}
+    parts: list[list[ClaimView]] = []
+    removed = downgraded = 0
+    retried = stopped = False
+    done = passages_sent = passages_total = 0
+    generation: str | None = None
+    state.phase("analyze")
+    for doc_ref in documents:
+        if state.ctx.cancelled:
+            raise JobCancelled(state.result(turn_status="cancelled"))
+        doc = passage_text(state_dir(state.ctx.settings, project.id), doc_ref.output, doc_ref.passage_ids)
+        if doc is None or not loaded.scope.visible(doc.output, doc.source, doc.context_key):
+            warnings.append("coverage:document_missing")
+            continue
+        generation = generation or doc.generation
+        warnings.extend(_document_warnings(state, project, doc))
+        passages_total += len(doc.passages)
+        for group in compose.plan_groups(doc.passages, budget_tokens=budget, max_passages=max_passages):
+            selection = compose.select_sources(
+                group, budget_tokens=budget, max_passages=max_passages, redact=redact, start=len(all_sources) + 1
+            )
+            if selection.dropped_budget:
+                warnings.append("context_budget")
+            if not selection.sources:
+                continue
+            messages = compose.messages_for(
+                "analyze",
+                request=request,
+                sources=selection.sources,
+                instructions=_instructions(loaded),
+                version=analysis.PROMPT_VERSION,
+            )
+            try:
+                checked = _generate_and_validate(state, messages, selection.sources, soft=True)
+            except _OutOfCalls:
+                stopped = True
+                break
+            all_sources.update({s.source_id: s for s in selection.sources})
+            passages_sent += len(selection.sources)
+            parts.append(checked.claims)
+            removed += checked.removed
+            downgraded += checked.downgraded
+            retried = retried or checked.retried
+        if stopped:
+            warnings.append("analysis_budget")
+            break
+        done += 1
+        state.ctx.progress("analyze", done, len(documents))
+    state.passages = passages_sent
+    claims = analysis.merge_elements(parts)
+    cited = {sid for claim in claims for sid, _ in claim.citations}
+    sources = {sid: source for sid, source in all_sources.items() if sid in cited}
+    if passages_sent < passages_total:
+        warnings.append("coverage:passages_not_sent")
+    warnings = list(dict.fromkeys(warnings))
+    status = "partial" if removed or compose.has_coverage_warning(warnings) or stopped else "complete"
+    if not claims:
+        status = "partial" if stopped else "no_evidence"
+    return _Outcome(
+        status=status,
+        claims=claims,
+        gaps=[],
+        clarification=None,
+        sources=sources,
+        warnings=warnings,
+        generation=generation,
+        removed=removed,
+        downgraded=downgraded,
+        retried=retried,
+        extra={
+            "analysis": {
+                "documents": {"done": done, "total": len(documents)},
+                "passages": {"sent": passages_sent, "total": passages_total},
+                "elements": len(claims),
+                "local_only_excluded": excluded,
+                "whole_scope": bool(loaded.request.get("whole_scope")),
+            }
+        },
+    )
+
+
 # --- comparación ----------------------------------------------------------------------------------------------------
 
 
@@ -1041,6 +1167,7 @@ def _compare(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
 
 
 _OPERATIONS: Final[dict[str, Callable[[_State, Project, _Loaded], _Outcome]]] = {
+    "analyze": _analyze,
     "answer": _answer,
     "summarize": _summarize,
     "compare": _compare,

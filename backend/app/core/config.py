@@ -40,7 +40,7 @@ class Settings(BaseSettings):
         location_min_free_gb: Espacio libre por debajo del que una ubicación está ``degraded`` (0 = no se comprueba).
         location_probe_interval_minutes: Cada cuánto sondea el worker las ubicaciones (0 = nunca; Fase 3).
         worker_queues: Colas que atiende el worker, separadas por comas (``cpu``, ``gpu``; ADR-002; ``chat`` para los
-            turnos del chat con IA, fase 13).
+            turnos del chat con IA, fase 13; ``analysis`` para el análisis exhaustivo, F3).
         worker_concurrency: Jobs simultáneos por worker (Docling consume mucha memoria).
         worker_heartbeat_seconds: Intervalo del latido del worker y de sus runs.
         job_timeout_seconds: Duración máxima de un run; después se termina su subproceso.
@@ -68,6 +68,11 @@ class Settings(BaseSettings):
             (desactivado hasta pasar la medición).
         chat_ai_agent_max_steps: Llamadas al modelo como mucho en el modo agente (dentro de ``chat_ai_max_calls``).
         chat_ai_agent_passages: Pasajes nuevos como mucho por cada búsqueda del modo agente.
+        chat_analysis_enabled: Análisis exhaustivo en el chat (F3): recorre todos los documentos candidatos y extrae
+            cada elemento con su cita (desactivado hasta pasar la medición).
+        chat_analysis_max_passages: Pasajes como mucho de un análisis (la estimación no deja lanzar más).
+        chat_analysis_max_calls: Llamadas al modelo como mucho de un análisis.
+        chat_analysis_timeout_seconds: Duración máxima de un análisis; al llegar, resultado parcial.
         chat_ai_per_document: Pasajes como mucho de un mismo documento en las preguntas con IA (F1, mejora A).
         chat_ai_skip_copies: En las preguntas con IA, no enviar dos pasajes con el mismo texto (copias de un documento
             en otro) y dar su hueco a otro pasaje (F1, mejora A; desactivado hasta pasar la medición).
@@ -125,7 +130,7 @@ class Settings(BaseSettings):
     location_latency_degraded_ms: int = Field(default=500, ge=10, le=60_000)
     location_min_free_gb: int = Field(default=5, ge=0, le=100_000)
     location_probe_interval_minutes: int = Field(default=5, ge=0, le=24 * 60)
-    worker_queues: str = Field(default="cpu", pattern=r"^(cpu|gpu|chat)(,(cpu|gpu|chat))*$")
+    worker_queues: str = Field(default="cpu", pattern=r"^(cpu|gpu|chat|analysis)(,(cpu|gpu|chat|analysis))*$")
     worker_concurrency: int = Field(default=1, ge=1, le=8)
     worker_heartbeat_seconds: int = Field(default=10, ge=2, le=60)
     job_timeout_seconds: int = Field(default=21_600, ge=60, le=7 * 24 * 3600)
@@ -145,6 +150,10 @@ class Settings(BaseSettings):
     chat_ai_prompt_version: int = Field(default=2, ge=2, le=3)
     chat_ai_per_document: int = Field(default=3, ge=1, le=5)
     chat_ai_agent: bool = False
+    chat_analysis_enabled: bool = False
+    chat_analysis_max_passages: int = Field(default=300, ge=1, le=5000)
+    chat_analysis_max_calls: int = Field(default=150, ge=10, le=1000)
+    chat_analysis_timeout_seconds: int = Field(default=1800, ge=60, le=7200)
     chat_ai_agent_max_steps: int = Field(default=4, ge=2, le=8)
     chat_ai_agent_passages: int = Field(default=6, ge=1, le=12)
     chat_ai_skip_copies: bool = False

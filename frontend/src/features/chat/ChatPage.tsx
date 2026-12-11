@@ -28,6 +28,7 @@ import { useProject } from '../projects/useProjects';
 import { useCancelRun, useRunEvents } from '../runs/useRuns';
 import { aiState, aiStateLabel } from './aiExport';
 import { AiTurnResult } from './AiTurnResult';
+import { AnalysisDialog } from './AnalysisDialog';
 import { ConversationList } from './ConversationList';
 import { TurnComposer } from './TurnComposer';
 import { TurnResult } from './TurnResult';
@@ -37,6 +38,7 @@ import {
   isAiActive,
   isAiOperation,
   newClientTurnId,
+  useCreateAnalysis,
   type Turn,
   TURN_PAGE,
   type TurnCreate,
@@ -179,7 +181,7 @@ function retryBody(turn: Turn): Omit<TurnCreate, 'client_turn_id'> {
           assistant: { ref: assistant.ref, version: assistant.version, variables: assistant.variables ?? {} },
         }
       : {}),
-    operation: turn.operation,
+    operation: turn.operation === 'analyze' ? 'answer' : turn.operation,
     scope: request.scope ?? DEFAULT_SCOPE,
     text: request.text || null,
     output: request.output ?? null,
@@ -271,6 +273,8 @@ function Conversation({ projectId, conversationId }: { projectId: number; conver
   const [page, setPage] = useState(1);
   const turns = useTurns(projectId, conversationId, page);
   const create = useCreateTurn(projectId, conversationId);
+  const reanalyze = useCreateAnalysis(projectId, conversationId);
+  const [analysisOpen, setAnalysisOpen] = useState(false);
   // Mientras el usuario no lo cambie, el ámbito es el del último turno: al abrir una conversación la interfaz nunca
   // cambia el ámbito por su cuenta.
   const [chosenScope, setScope] = useState<ChatScope | null>(null);
@@ -366,6 +370,20 @@ function Conversation({ projectId, conversationId }: { projectId: number; conver
   const retry = (turn: Turn) => {
     setPending(null);
     setRetryingId(turn.id);
+    if (turn.operation === 'analyze') {
+      // Un análisis se repite con su petición y su ámbito; el servidor vuelve a comprobar los topes.
+      const request = turn.request as { text?: string; scope?: ChatScope; whole_scope?: boolean };
+      reanalyze.mutate(
+        {
+          text: request.text ?? '',
+          scope: request.scope ?? DEFAULT_SCOPE,
+          whole_scope: Boolean(request.whole_scope),
+          client_turn_id: newClientTurnId(),
+        },
+        { onSuccess: (created) => setWatchedId(created.id) },
+      );
+      return;
+    }
     send(retryBody(turn), newClientTurnId());
   };
   const refreshTurns = () =>
@@ -460,6 +478,26 @@ function Conversation({ projectId, conversationId }: { projectId: number; conver
       )}
       {create.isError && <TurnError error={create.error} operation={create.variables?.operation} />}
       {cancel.isError && <ErrorAlert error={cancel.error} />}
+      {reanalyze.isError && <ErrorAlert error={reanalyze.error} />}
+      {options.data?.ai?.available && options.data.ai.analysis_enabled && (
+        <Group justify="flex-end">
+          <Button variant="default" onClick={() => setAnalysisOpen(true)} disabled={activeAi !== undefined}>
+            {t('chat.analysis.open')}
+          </Button>
+        </Group>
+      )}
+      <AnalysisDialog
+        projectId={projectId}
+        conversationId={conversationId}
+        scope={scope}
+        opened={analysisOpen}
+        onClose={() => setAnalysisOpen(false)}
+        onLaunched={(turn) => {
+          setWatchedId(turn.id);
+          setPage(Math.max(1, Math.ceil(((turns.data?.total ?? 0) + 1) / TURN_PAGE)));
+        }}
+        newClientTurnId={newClientTurnId}
+      />
       <Card withBorder>
         <TurnComposer
           projectId={projectId}

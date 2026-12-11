@@ -1360,6 +1360,48 @@ export interface paths {
         patch: operations["rename_conversation_api_v1_projects__project_id__conversations__conversation_id__patch"];
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/conversations/{conversation_id}/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lanzar un análisis exhaustivo
+         * @description Encola el análisis como un turno con IA (``operation=analyze``, cola ``analysis``): el resultado se guarda en la
+         *     conversación, privado de su autor, con cada elemento citado. Repetir el ``client_turn_id`` devuelve el guardado.
+         */
+        post: operations["create_analysis_api_v1_projects__project_id__conversations__conversation_id__analysis_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/conversations/{conversation_id}/analysis/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Estimar un análisis exhaustivo (sin IA)
+         * @description Documentos, pasajes, llamadas, tokens y tiempo que costaría analizar ``text`` en el ámbito, adónde saldría el
+         *     texto y qué se queda fuera. No llama al modelo ni guarda nada.
+         */
+        post: operations["estimate_analysis_api_v1_projects__project_id__conversations__conversation_id__analysis_estimate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/conversations/{conversation_id}/turns": {
         parameters: {
             query?: never;
@@ -2231,6 +2273,27 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AiAnalysisOut
+         * @description Cobertura de un análisis exhaustivo (F3): documentos y pasajes recorridos frente al total, elementos extraídos y
+         *     documentos fuera por «sin IA externa».
+         */
+        AiAnalysisOut: {
+            documents: components["schemas"]["AiDocumentsDoneOut"];
+            /** Elements */
+            elements: number;
+            /**
+             * Local Only Excluded
+             * @default 0
+             */
+            local_only_excluded: number;
+            passages: components["schemas"]["AiPassagesOut"];
+            /**
+             * Whole Scope
+             * @default false
+             */
+            whole_scope: boolean;
+        };
         /** AiCitationOut */
         AiCitationOut: {
             /** Quote */
@@ -2273,6 +2336,13 @@ export interface components {
             removed: string[];
             /** Unchanged */
             unchanged: number;
+        };
+        /** AiDocumentsDoneOut */
+        AiDocumentsDoneOut: {
+            /** Done */
+            done: number;
+            /** Total */
+            total: number;
         };
         /** AiFamilyOut */
         AiFamilyOut: {
@@ -2527,6 +2597,8 @@ export interface components {
              * @default true
              */
             ai_generated: boolean;
+            /** @description analyze: cobertura del análisis exhaustivo */
+            analysis?: components["schemas"]["AiAnalysisOut"] | null;
             /**
              * Budget Dropped
              * @description Pasajes que no cupieron en el contexto del modelo
@@ -2858,6 +2930,84 @@ export interface components {
              * @description Hubo un reintento por citas no válidas
              */
             retried: boolean;
+        };
+        /**
+         * AnalysisCreate
+         * @description Lanzar un análisis ya estimado; ``client_turn_id`` lo hace idempotente, como un turno.
+         */
+        AnalysisCreate: {
+            /** Client Turn Id */
+            client_turn_id: string;
+            scope?: components["schemas"]["ChatScopeIn"];
+            /** Text */
+            text: string;
+            /**
+             * Whole Scope
+             * @default false
+             */
+            whole_scope: boolean;
+        };
+        /** AnalysisDocumentOut */
+        AnalysisDocumentOut: {
+            /** Output */
+            output: string;
+            /** Passages */
+            passages: number;
+            /** Title */
+            title: string;
+        };
+        /**
+         * AnalysisEstimateOut
+         * @description Coste de un análisis, sin IA. ``over``: topes que pasa (``passages``, ``calls``); con alguno, o sin documentos,
+         *     ``can_run`` es falso. ``destination``: adónde sale el texto.
+         */
+        AnalysisEstimateOut: {
+            /** Calls */
+            calls: number;
+            /** Can Run */
+            can_run: boolean;
+            /** Destination */
+            destination: ("local" | "external") | null;
+            /** Documents */
+            documents: number;
+            /**
+             * Items
+             * @description Documentos que se recorrerán (los primeros 200)
+             */
+            items: components["schemas"]["AnalysisDocumentOut"][];
+            /** Local Only Excluded */
+            local_only_excluded: number;
+            /** Max Calls */
+            max_calls: number;
+            /** Max Passages */
+            max_passages: number;
+            /** Over */
+            over: string[];
+            /** Passages */
+            passages: number;
+            /** Prompt Tokens */
+            prompt_tokens: number;
+            /** Seconds */
+            seconds: number;
+            /** Truncated */
+            truncated: number;
+            /** Unknown Coverage */
+            unknown_coverage: number;
+        };
+        /**
+         * AnalysisIn
+         * @description Análisis exhaustivo (F3): la petición (qué elementos extraer) y el ámbito. ``whole_scope`` recorre todo el ámbito;
+         *     sin él, los documentos con algún término de ``text``.
+         */
+        AnalysisIn: {
+            scope?: components["schemas"]["ChatScopeIn"];
+            /** Text */
+            text: string;
+            /**
+             * Whole Scope
+             * @default false
+             */
+            whole_scope: boolean;
         };
         /**
          * ArtifactOut
@@ -3487,6 +3637,12 @@ export interface components {
          *     ``not_classified`` o ``external_not_allowed``.
          */
         ChatAiOut: {
+            /**
+             * Analysis Enabled
+             * @description Análisis exhaustivo activado (F3, ``chat_analysis_enabled``)
+             * @default false
+             */
+            analysis_enabled: boolean;
             /** Available */
             available: boolean;
             /** Destination */
@@ -9291,7 +9447,7 @@ export interface components {
              * Operation
              * @enum {string}
              */
-            operation: "search" | "count" | "list" | "answer" | "summarize" | "compare";
+            operation: "search" | "count" | "list" | "answer" | "summarize" | "compare" | "analyze";
             /** Request */
             request: {
                 [key: string]: unknown;
@@ -14011,6 +14167,137 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    create_analysis_api_v1_projects__project_id__conversations__conversation_id__analysis_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+                conversation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnalysisCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TurnOut"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Chat desactivado (chat_disabled), análisis desactivado (chat_analysis_disabled) o modo IA no disponible (chat_ai_disabled) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o conversación no encontrados (o sin acceso: las conversaciones son privadas) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sin índice publicado (chat_index_unavailable), turno con IA en curso (chat_turn_active) o client_turn_id de otro modo (chat_turn_conflict) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Pasa de los topes o no tiene documentos (chat_analysis_too_large, con over), ámbito sin documentos (chat_scope_empty) o búsqueda demasiado amplia (search_too_broad) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Demasiados turnos con IA en curso del usuario (chat_ai_busy) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    estimate_analysis_api_v1_projects__project_id__conversations__conversation_id__analysis_estimate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+                conversation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnalysisIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalysisEstimateOut"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Chat desactivado (chat_disabled), análisis desactivado (chat_analysis_disabled) o modo IA no disponible (chat_ai_disabled) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o conversación no encontrados (o sin acceso: las conversaciones son privadas) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No hay índice de búsqueda publicado (chat_index_unavailable) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ámbito sin documentos (chat_scope_empty), búsqueda demasiado amplia (search_too_broad) o datos no válidos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

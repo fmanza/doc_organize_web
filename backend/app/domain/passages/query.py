@@ -521,3 +521,74 @@ def passage_text(
         truncated=bool(doc[4]),
         coverage=str(doc[5]),
     )
+
+
+@dataclass(frozen=True)
+class CandidateDocument:
+    """Documento candidato de un análisis exhaustivo (F3): su salida, título, pasajes y si tiene avisos."""
+
+    output: str
+    title: str
+    source: str | None
+    passages: int
+    chars: int
+    truncated: bool
+    unknown_coverage: bool
+
+
+def candidate_documents(
+    project_state: Path, text: str | None, *, visible: VisibleFn | None
+) -> tuple[IndexStatus, list[CandidateDocument]]:
+    """Documentos visibles con su número de pasajes (sin ``index`` ni ``repeated``), en orden de salida: todos los del
+    ámbito si ``text`` es ``None``, o los que tienen algún término de ``text`` (búsqueda de alta cobertura: cualquier
+    palabra, sin corte de resultados).
+
+    Raises:
+        SearchTooBroadError: la consulta pasa de ``QUERY_SECONDS``.
+    """
+    status, path = _status(project_state)
+    if path is None:
+        return status, []
+    hidden = f"r.kind NOT IN ({', '.join(repr(k) for k in sorted(HIDDEN_KINDS))})"
+    deadline = time.monotonic() + QUERY_SECONDS
+    with closing(_open(path, visible)) as conn:
+        conn.set_progress_handler(lambda: int(time.monotonic() > deadline), 10_000)
+        where, params = "", []
+        if text is not None:
+            compiled = compile_query(text, "auto")
+            selects: list[str] = []
+            if compiled.match is not None:
+                selects.append(
+                    "SELECT r.doc_id FROM passages JOIN passage_rows r ON r.rowid = passages.rowid WHERE passages MATCH ?"
+                )
+                params.append(compiled.match)
+            for code in compiled.codes:
+                selects.append("SELECT t.doc_id FROM titles t WHERE t.text LIKE ? ESCAPE '\\'")
+                key = code_key(code)
+                params.append("% " + key.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + " %")
+            if not selects:
+                return status, []
+            where = f"AND d.doc_id IN ({' UNION '.join(selects)})"
+        query = (
+            "SELECT d.output, d.title, d.source, d.truncated, d.coverage, count(r.rowid), sum(length(r.body)) FROM documents d "  # noqa: S608
+            f"JOIN passage_rows r ON r.doc_id = d.doc_id AND {hidden} WHERE d.reason IS NULL {where} "
+            "AND dow_visible(d.output, d.source, d.context_key) GROUP BY d.doc_id ORDER BY d.output"
+        )
+        try:
+            rows = conn.execute(query, params).fetchall()
+        except sqlite3.OperationalError as exc:
+            if "interrupted" in str(exc):
+                raise SearchTooBroadError("Concreta más la petición: añade palabras menos comunes.") from None
+            raise
+    return status, [
+        CandidateDocument(
+            output=str(o),
+            title=str(t),
+            source=s if isinstance(s, str) else None,
+            passages=int(n),
+            chars=int(c or 0),
+            truncated=bool(tr),
+            unknown_coverage=cov == "unknown",
+        )
+        for o, t, s, tr, cov, n, c in rows
+    ]
