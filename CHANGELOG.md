@@ -5,6 +5,8 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.16.0] - 2026-12-11
+
 ### Added
 
 - **Notificaciones**: campana en la cabecera con los avisos guardados de las ejecuciones propias terminadas (bien o con
