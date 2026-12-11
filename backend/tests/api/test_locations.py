@@ -582,3 +582,23 @@ def test_health_reports_worst_location_status(admin_client: TestClient, location
 
 def test_health_without_locations(client: TestClient) -> None:
     assert client.get("/api/health").json()["locations"] == "none"
+
+
+def test_uploads_can_be_allowed_when_creating(admin_client: TestClient, mnt: Path) -> None:
+    """3.17.1: «Admite subidas» también en el alta, con la misma regla que al editar (origen de lectura y escritura)."""
+    refused = admin_client.post("/api/v1/locations", json={**LOCATION, "uploads_allowed": True})
+    assert refused.status_code == 422 and refused.json()["code"] == "invalid_upload_location"
+    refused = admin_client.post(
+        "/api/v1/locations",
+        json={"name": "Salidas", "path": "salidas", "usage": "destination", "access": "rw", "uploads_allowed": True},
+    )
+    assert refused.status_code == 422
+    created = admin_client.post("/api/v1/locations", json={**LOCATION, "access": "rw", "uploads_allowed": True})
+    assert created.status_code == 201, created.text
+    assert created.json()["uploads_allowed"] is True
+    assert (
+        admin_client.post("/api/v1/locations", json={**LOCATION, "name": "Otra", "path": "salidas"}).json()[
+            "uploads_allowed"
+        ]
+        is False
+    )

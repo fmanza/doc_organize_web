@@ -84,6 +84,7 @@ describe('LocationsPage', () => {
       kind: 'local',
       usage: 'source',
       access: 'rw',
+      uploads_allowed: false,
       ignore_patterns: [],
     });
   });
@@ -111,6 +112,32 @@ describe('LocationsPage', () => {
     await waitFor(() => expect(callsTo(fetchMock, 'POST', '/api/v1/locations')).toHaveLength(1));
     const [request] = callsTo(fetchMock, 'POST', '/api/v1/locations');
     expect(await request?.json()).toMatchObject({ usage: 'source', ignore_patterns: ['~$*', '@eaDir'] });
+  });
+
+  it('3.17.1: el admin permite las subidas al registrar una ubicación de origen de lectura y escritura', async () => {
+    const fetchMock = stubApi({
+      ...session(ADMIN),
+      'GET /api/v1/locations': { body: { items: [], total: 0 } },
+      'GET /api/v1/admin/mounts': { body: { ...folders('', ['expedientes']).body, location_id: null } },
+      'POST /api/v1/locations': { status: 201, body: ADMIN_VIEW },
+    });
+    const user = userEvent.setup();
+
+    renderRoute('/locations');
+    await user.click(await screen.findByRole('button', { name: 'Nueva ubicación' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByRole('textbox', { name: /^Nombre/ }), 'Expedientes');
+    await user.click(await within(dialog).findByRole('button', { name: /expedientes/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Elegir esta carpeta' }));
+    // De solo lectura no se ofrece; con lectura y escritura, sí.
+    expect(within(dialog).queryByRole('switch', { name: /Admite subidas/ })).not.toBeInTheDocument();
+    await user.click(within(dialog).getByText('Lectura y escritura'));
+    await user.click(await within(dialog).findByRole('switch', { name: /Admite subidas/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Registrar ubicación' }));
+
+    await waitFor(() => expect(callsTo(fetchMock, 'POST', '/api/v1/locations')).toHaveLength(1));
+    const [request] = callsTo(fetchMock, 'POST', '/api/v1/locations');
+    expect(await request?.json()).toMatchObject({ usage: 'source', access: 'rw', uploads_allowed: true });
   });
 
   it('en una ubicación de destino no se piden ni se envían patrones', async () => {

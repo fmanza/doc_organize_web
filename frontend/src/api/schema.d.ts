@@ -6770,6 +6770,12 @@ export interface components {
              */
             path: string;
             /**
+             * Uploads Allowed
+             * @description Admite subidas desde el navegador (solo origen de lectura y escritura)
+             * @default false
+             */
+            uploads_allowed: boolean;
+            /**
              * Usage
              * @enum {string}
              */

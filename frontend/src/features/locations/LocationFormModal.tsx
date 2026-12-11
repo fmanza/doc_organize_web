@@ -101,6 +101,7 @@ export function LocationFormModal({ location, opened, onClose }: LocationFormMod
           kind: values.kind,
           usage: values.usage,
           access: values.access,
+          uploads_allowed: isSource && writable && values.uploads,
           ...patterns,
         },
         { onSuccess: onClose },
@@ -195,7 +196,7 @@ export function LocationFormModal({ location, opened, onClose }: LocationFormMod
               <Alert color="yellow">{t('locations.patterns.warning')}</Alert>
             </Stack>
           )}
-          {location && isSource && writable && (
+          {isSource && writable && (
             <Controller
               control={control}
               name="uploads"

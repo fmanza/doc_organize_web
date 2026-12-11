@@ -18,6 +18,17 @@ ROADMAP (`0.<fase+1>.0`).
   web puede correr con varios procesos sin que se pueda superar la cuota. Estado nuevo `receiving`; las reservas
   huérfanas se borran pasada una hora. Migración `3010` (`uploads.subpath`).
 
+### Fixed
+
+- **Ubicaciones**: «Admite subidas desde el navegador» solo aparecía al editar; ahora también al registrar una
+  ubicación de origen de lectura y escritura (`uploads_allowed` en el alta, con la misma regla).
+- **Notificaciones**: quien sale de un proyecto (o pasa a otro tenant) deja de ver los avisos de ese proyecto.
+- **Escaneos programados**: un disparo fallido queda en la auditoría (`project.scan_schedule_fail`).
+
+### Docs
+
+- ROADMAP: la subida de documentos (3.17) pasa a hecha.
+
 ## [3.17.0] - 2026-12-11
 
 ### Added

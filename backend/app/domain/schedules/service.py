@@ -183,6 +183,20 @@ def _record(db: Session, project_id: int, status: str, *, run_id: str | None = N
     if run_id is not None:
         values["last_run_id"] = run_id
     db.execute(update(ScanSchedule).where(ScanSchedule.project_id == project_id).values(**values))
+    if status == "failed":
+        # 3.17.1: un disparo fallido queda en la auditoría (antes solo en la programación y en la notificación).
+        project = db.get(Project, project_id)
+        audit.record(
+            db,
+            action=AuditAction.PROJECT_SCAN_SCHEDULE_FAIL,
+            ctx=SCHEDULE_CONTEXT,
+            actor_id=None,
+            outcome="failure",
+            target_type="project",
+            target_id=project_id,
+            details={"code": code},
+            tenant_id=project.tenant_id if project is not None else None,
+        )
     db.commit()
 
 

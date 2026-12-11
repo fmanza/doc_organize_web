@@ -357,3 +357,6 @@ convertido, migración de `config.db` a PostgreSQL.
 
 > **Hechas (web 3.16)**: notificaciones guardadas al terminar una ejecución (la campana de la cabecera, además del aviso
 > al momento de la Fase 10) y re-escaneo programado por proyecto, diario o semanal.
+>
+> **Hecha (web 3.17)**: subida de documentos desde el navegador, con cuarentena, comprobación del tipo por contenido y
+> antivirus (ClamAV); ver [Subir documentos](../guides/subidas.md).

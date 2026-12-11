@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final, cast
 
-from sqlalchemy import Select, func, or_, select
+from sqlalchemy import Select, delete, func, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from app.core.config import Settings
@@ -22,6 +22,7 @@ from app.db.models import (
     ACTIVE_RUN_STATUSES,
     Location,
     MemberRole,
+    Notification,
     Project,
     ProjectMember,
     Run,
@@ -644,6 +645,8 @@ def remove_member(db: Session, project: Project, *, user_id: int, actor: User, c
     if member.role == "owner" and _owners(db, project.id) <= 1:
         raise MemberConflictError("El proyecto debe tener al menos un propietario.")
     db.delete(member)
+    # 3.17.1: sin acceso al proyecto, sus avisos (nombre del proyecto, ejecuciones) tampoco deben verse.
+    db.execute(delete(Notification).where(Notification.user_id == user_id, Notification.project_id == project.id))
     audit.record(
         db,
         action=AuditAction.PROJECT_MEMBER_REMOVE,

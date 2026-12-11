@@ -11535,6 +11535,12 @@
             "title": "Path",
             "type": "string"
           },
+          "uploads_allowed": {
+            "default": false,
+            "description": "Admite subidas desde el navegador (solo origen de lectura y escritura)",
+            "title": "Uploads Allowed",
+            "type": "boolean"
+          },
           "usage": {
             "enum": [
               "source",
