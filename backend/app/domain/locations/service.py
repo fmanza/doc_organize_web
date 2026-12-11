@@ -295,6 +295,7 @@ def create_location(
     ctx: RequestContext,
     tenant_id: int,
     ignore_patterns: list[str] | None = None,
+    uploads_allowed: bool = False,
 ) -> Location:
     """Registra una ubicación del tenant con la carpeta ``path`` (relativa a ``DOW_LOCATIONS_ROOT``) y la sondea.
 
@@ -305,7 +306,12 @@ def create_location(
         LocationConflictError: Nombre o carpeta ya registrados.
         InvalidLocationPathError: Carpeta no válida.
         InvalidIgnorePatternsError: Patrones no válidos, o en una ubicación de destino.
+        InvalidUploadLocationError: Subidas en una ubicación que no es de origen de lectura y escritura.
     """
+    if uploads_allowed and (access != "rw" or usage == "destination"):
+        raise InvalidUploadLocationError(
+            "Solo una ubicación de origen de lectura y escritura admite subidas desde el navegador."
+        )
     patterns = check_ignore_patterns(ignore_patterns or [])
     if patterns and usage == "destination":
         raise InvalidIgnorePatternsError("Los patrones solo se aplican a ubicaciones de origen.")
@@ -321,11 +327,14 @@ def create_location(
         usage=usage,
         access=access,
         ignore_patterns=patterns,
+        uploads_allowed=uploads_allowed,
     )
     _apply_probe(location, settings)
     db.add(location)
     db.flush()
     details: dict[str, object] = {"name": location.name, "usage": usage, "access": access, "status": location.status}
+    if uploads_allowed:
+        details["uploads_allowed"] = True
     if patterns:
         details["ignore_patterns"] = patterns
     audit.record(

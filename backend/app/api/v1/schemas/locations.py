@@ -82,6 +82,9 @@ class LocationCreate(BaseModel):
     usage: LocationUsage
     access: LocationAccess = "ro"
     ignore_patterns: IgnorePatterns = None
+    uploads_allowed: bool = Field(
+        default=False, description="Admite subidas desde el navegador (solo origen de lectura y escritura)"
+    )
 
 
 class LocationUpdate(BaseModel):
