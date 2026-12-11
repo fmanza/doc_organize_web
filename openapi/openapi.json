@@ -20075,6 +20075,14 @@
             "title": "Enabled",
             "type": "boolean"
           },
+          "extensions": {
+            "description": "Extensiones admitidas (sin punto), para no enviar lo que se rechazaría",
+            "items": {
+              "type": "string"
+            },
+            "title": "Extensions",
+            "type": "array"
+          },
           "folders": {
             "items": {
               "type": "string"
@@ -20127,7 +20135,8 @@
           "max_file_bytes",
           "max_files",
           "scan_after",
-          "remaining_bytes"
+          "remaining_bytes",
+          "extensions"
         ],
         "title": "UploadOptionsOut",
         "type": "object"
@@ -28905,6 +28914,19 @@
             }
           },
           {
+            "description": "Subcarpeta dentro de la carpeta de subidas (a/b), web 3.18",
+            "in": "query",
+            "name": "subpath",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "Subcarpeta dentro de la carpeta de subidas (a/b), web 3.18",
+              "maxLength": 1024,
+              "title": "Subpath",
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "scan_after",
             "required": false,
@@ -28951,6 +28973,9 @@
           },
           "404": {
             "description": "Proyecto o subida no encontrados"
+          },
+          "411": {
+            "description": "Falta Content-Length (upload_length_required)"
           },
           "413": {
             "description": "Pasa del tamaño por fichero o de la cuota (upload_too_large)"

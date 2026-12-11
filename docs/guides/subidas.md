@@ -14,13 +14,17 @@ Si falta algo, la tarjeta dice el motivo (o no aparece, si las subidas están de
 
 ## Cómo funciona
 
-1. Se elige la carpeta de origen (si el proyecto tiene varias) y los ficheros.
+1. Se elige la carpeta de origen (si el proyecto tiene varias), opcionalmente una **subcarpeta** dentro de
+   `_subidas` (3.18; `/` para varios niveles, hasta 5) y los ficheros: con el botón o **arrastrándolos** sobre la
+   tarjeta. Al arrastrar **carpetas** se conserva su estructura (`_subidas/<subcarpeta>/Expediente 12/anexos/…`); lo
+   que no es de un tipo admitido se lista como omitido y no se envía. Se envían tres a la vez.
 2. Cada fichero se guarda en una **cuarentena** fuera de la carpeta de origen. Nada llega a la carpeta sin revisarse.
 3. Al terminar el envío se lanza una ejecución **Revisar subida** que, para cada fichero:
    - comprueba que el **contenido** es del tipo que indica la extensión (un `.pdf` que no es PDF se rechaza);
    - rechaza documentos de Office **con macros** y comprimidos sospechosos (*zip bomb*);
    - lo analiza con **ClamAV**; si tiene virus se borra;
-   - si todo va bien, lo **publica** en `<carpeta>/_subidas/`. Si ya hay uno con ese nombre se añade « (2)», « (3)»…
+   - si todo va bien, lo **publica** en `<carpeta>/_subidas/` (o en su subcarpeta). Si ya hay uno con ese nombre se
+     añade « (2)», « (3)»… Las carpetas que ya existan se reutilizan; si alguna es un enlace, no se publica.
 4. Si se marcó **Escanear después de publicar**, se encola un escaneo de esa carpeta con lo publicado. El valor por
    omisión es el ajuste «Escanear después de subir»; se puede cambiar en cada subida.
 
@@ -43,5 +47,9 @@ Ajustes de **Administración → Ajustes → Almacenamiento**:
 | Ficheros por subida | 50 |
 | Subida diaria por usuario | 1024 MB (últimas 24 h; 0 = sin límite) |
 | Subida diaria por proyecto | 5120 MB (últimas 24 h; 0 = sin límite) |
+
+La cuota se **reserva** al empezar cada fichero con el tamaño que declara el navegador, así que varios envíos a la vez
+(o varios procesos web) no pueden pasarse de ella; si un envío se corta, la reserva se libera (o se borra sola pasada
+una hora si el proceso se cayó).
 
 Cada subida queda en la auditoría (`project.upload`) y en la lista **Últimas subidas** de la tarjeta, con su estado.

@@ -21,11 +21,12 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Final
 
-from sqlalchemy import ColumnElement, func, select, update
+from sqlalchemy import ColumnElement, delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.db.models import Project, Run, Upload, User, utcnow
+from app.db.session import begin_immediate
 from app.domain.identity import audit
 from app.domain.identity.audit import AuditAction, RequestContext
 from app.domain.locations.paths import resolve_within
@@ -59,6 +60,7 @@ class UploadOptions:
     max_files: int
     scan_after: bool
     remaining_bytes: int | None
+    extensions: list[str]
 
 
 def quarantine_dir(settings: Settings) -> Path:
@@ -108,12 +110,76 @@ def options(db: Session, settings: Settings, access: ProjectAccess, user: User) 
         max_files=settings.upload_max_files,
         scan_after=settings.upload_scan_after,
         remaining_bytes=_remaining(db, settings, access.project.id, user.id),
+        extensions=sorted(files.ALLOWED_EXTENSIONS),
     )
 
 
-# Un fichero a la vez por usuario: la cuota se calcula antes de recibir y, en paralelo, cada petición vería la misma
-# cuota libre. La web es un único proceso (uvicorn sin --workers), así que basta un candado en memoria.
-_RECEIVING: set[int] = set()
+#: Ficheros que un usuario puede estar subiendo a la vez (el navegador manda 3).
+MAX_OPEN_RECEIVING: Final = 6
+#: Una reserva ``receiving`` más vieja que esto es de un proceso que se cayó a medias: la limpieza la borra.
+RECEIVING_STALE: Final = timedelta(hours=1)
+
+
+def _reserve(
+    db: Session,
+    settings: Settings,
+    project: Project,
+    *,
+    batch_id: str,
+    folder: str,
+    subpath: str,
+    name: str,
+    size: int,
+    scan_after: bool | None,
+    actor: User,
+) -> Upload:
+    """Comprueba límites y cuota y confirma la fila ``receiving`` con ``size`` bytes **en la misma transacción de
+    escritura**: dos procesos no pueden reservar la misma cuota (D4 de la 3.18)."""
+    if size > settings.upload_max_file_mb * MB:
+        raise UploadTooLargeError(f"El fichero pasa de {settings.upload_max_file_mb} MB.")
+    begin_immediate(db)
+    try:
+        in_batch = db.scalar(
+            select(func.count()).select_from(Upload).where(Upload.batch_id == batch_id, Upload.user_id == actor.id)
+        )
+        if (in_batch or 0) >= settings.upload_max_files:
+            raise UploadQuotaError(f"Una subida admite como mucho {settings.upload_max_files} ficheros.")
+        receiving = db.scalar(
+            select(func.count()).select_from(Upload).where(Upload.user_id == actor.id, Upload.status == "receiving")
+        )
+        if (receiving or 0) >= MAX_OPEN_RECEIVING:
+            raise UploadQuotaError("Hay demasiados ficheros subiéndose a la vez.")
+        remaining = _remaining(db, settings, project.id, actor.id)
+        if remaining is not None and size > remaining:
+            if remaining == 0:
+                raise UploadQuotaError("Se ha llegado al límite de subida de hoy.")
+            raise UploadTooLargeError(f"Solo quedan {remaining // MB} MB de la cuota de hoy.")
+        upload = Upload(
+            batch_id=batch_id,
+            project_id=project.id,
+            user_id=actor.id,
+            folder=folder,
+            subpath=subpath,
+            original_name=name,
+            size_bytes=size,
+            sha256="",
+            status="receiving",
+            scan_after=settings.upload_scan_after if scan_after is None else scan_after,
+        )
+        db.add(upload)
+        db.commit()
+    except BaseException:
+        db.rollback()
+        raise
+    return upload
+
+
+def _discard(db: Session, settings: Settings, upload: Upload) -> None:
+    """Quita una reserva que no llegó a recibirse (y su fichero a medias)."""
+    db.rollback()
+    quarantine_path(settings, upload).unlink(missing_ok=True)
+    db.execute(delete(Upload).where(Upload.id == upload.id))
+    db.commit()
 
 
 async def receive(
@@ -125,104 +191,76 @@ async def receive(
     batch_id: str,
     folder: str,
     name: str,
+    size: int,
     scan_after: bool | None,
     actor: User,
     ctx: RequestContext,
+    subpath: str = "",
 ) -> Upload:
     """Guarda en cuarentena un fichero de la subida ``batch_id`` (editor o superior: lo comprueba la API).
 
+    ``size`` es el tamaño declarado (``Content-Length``): se reserva de la cuota **antes** de leer el cuerpo y el
+    cuerpo no puede pasar de él. ``subpath`` es la subcarpeta dentro de la carpeta de subidas (3.18).
+
     Raises:
         UploadsDisabledError: Subidas desactivadas o ubicación sin subidas.
-        UploadRejectedError: Nombre no válido, extensión no aceptada o carpeta que no es del proyecto.
-        UploadQuotaError: Demasiados ficheros en la subida o cuota del día agotada.
-        UploadTooLargeError: Pasa del tamaño por fichero o de lo que queda de la cuota.
+        UploadRejectedError: Nombre, subcarpeta o extensión no válidos, o carpeta que no es del proyecto.
+        UploadQuotaError: Demasiados ficheros en la subida o a la vez, o cuota del día agotada.
+        UploadTooLargeError: Pasa del tamaño por fichero, de lo que queda de la cuota o de lo declarado.
     """
-    if actor.id in _RECEIVING:
-        raise UploadQuotaError("Ya hay un fichero subiéndose: se envían de uno en uno.")
-    _RECEIVING.add(actor.id)
-    try:
-        return await _receive(
-            db,
-            settings,
-            access,
-            chunks,
-            batch_id=batch_id,
-            folder=folder,
-            name=name,
-            scan_after=scan_after,
-            actor=actor,
-            ctx=ctx,
-        )
-    finally:
-        _RECEIVING.discard(actor.id)
-
-
-async def _receive(
-    db: Session,
-    settings: Settings,
-    access: ProjectAccess,
-    chunks: AsyncIterator[bytes],
-    *,
-    batch_id: str,
-    folder: str,
-    name: str,
-    scan_after: bool | None,
-    actor: User,
-    ctx: RequestContext,
-) -> Upload:
     project = access.project
-    reason = _unavailable_reason(settings, project)
-    if reason is not None:
+    if _unavailable_reason(settings, project) is not None:
         raise UploadsDisabledError()
     if folder not in project.source_subpaths:
         raise UploadRejectedError("folder_not_saved", "La carpeta no es de origen del proyecto.")
     try:
         safe = files.safe_name(name)
+        sub = files.safe_subpath(subpath)
     except files.RejectedFile as exc:
         raise UploadRejectedError(exc.code) from None
-    in_batch = db.scalar(
-        select(func.count()).select_from(Upload).where(Upload.batch_id == batch_id, Upload.user_id == actor.id)
-    )
-    if (in_batch or 0) >= settings.upload_max_files:
-        raise UploadQuotaError(f"Una subida admite como mucho {settings.upload_max_files} ficheros.")
-    remaining = _remaining(db, settings, project.id, actor.id)
-    if remaining == 0:
-        raise UploadQuotaError("Se ha llegado al límite de subida de hoy.")
-    limit = settings.upload_max_file_mb * MB if remaining is None else min(settings.upload_max_file_mb * MB, remaining)
-    upload = Upload(
+    if size <= 0:
+        raise UploadRejectedError("empty")
+    upload = _reserve(
+        db,
+        settings,
+        project,
         batch_id=batch_id,
-        project_id=project.id,
-        user_id=actor.id,
         folder=folder,
-        original_name=safe,
-        size_bytes=0,
-        sha256="",
-        scan_after=settings.upload_scan_after if scan_after is None else scan_after,
+        subpath=sub,
+        name=safe,
+        size=size,
+        scan_after=scan_after,
+        actor=actor,
     )
-    db.add(upload)
-    db.flush()
     path = quarantine_path(settings, upload)
-    path.parent.mkdir(parents=True, exist_ok=True)
     digest = hashlib.sha256()
-    size = 0
+    received = 0
     try:
+        path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("xb") as handle:
             async for chunk in chunks:
-                size += len(chunk)
-                if size > limit:
-                    raise UploadTooLargeError(f"El fichero pasa de {limit // MB} MB.")
+                received += len(chunk)
+                if received > size:
+                    raise UploadTooLargeError("El fichero es más grande de lo declarado.")
                 digest.update(chunk)
                 handle.write(chunk)
     except BaseException:
-        db.rollback()
-        path.unlink(missing_ok=True)
+        _discard(db, settings, upload)
         raise
-    if size == 0:
-        db.rollback()
-        path.unlink(missing_ok=True)
+    if received == 0:
+        _discard(db, settings, upload)
         raise UploadRejectedError("empty")
-    upload.size_bytes = size
+    upload.size_bytes = received
     upload.sha256 = digest.hexdigest()
+    upload.status = "quarantined"
+    details: dict[str, object] = {
+        "batch_id": batch_id,
+        "upload_id": upload.id,
+        "size_bytes": received,
+        "sha256": upload.sha256,
+    }
+    if sub:
+        details["subpath"] = sub
     audit.record(
         db,
         action=AuditAction.PROJECT_UPLOAD,
@@ -230,7 +268,7 @@ async def _receive(
         actor_id=actor.id,
         target_type="project",
         target_id=project.id,
-        details={"batch_id": batch_id, "upload_id": upload.id, "size_bytes": size, "sha256": upload.sha256},
+        details=details,
     )
     db.commit()
     return upload
@@ -302,20 +340,33 @@ def _unique(target_dir: Path, name: str) -> Path:
     return candidate
 
 
-def publish(root: Path, folder: str, name: str, source: Path, *, timeout: float) -> str:
-    """Copia ``source`` a la carpeta de subidas de ``folder`` (relativa a ``root``) sin pisar nada; devuelve la ruta
-    publicada relativa a ``folder``.
+def _enter(parent: Path, name: str, root: Path) -> Path:
+    """``parent/name`` como carpeta (la crea si falta), sin seguir enlaces y sin salir de ``root``."""
+    child = parent / name
+    if child.is_symlink():
+        raise OSError("La carpeta de subidas contiene un enlace")
+    child.mkdir(exist_ok=True)
+    if child.is_symlink() or not child.is_dir():
+        raise OSError("La carpeta de subidas no es una carpeta")
+    if not child.resolve().is_relative_to(root):
+        raise OSError("La carpeta de subidas sale de la ubicación")
+    return child
+
+
+def publish(root: Path, folder: str, name: str, source: Path, *, timeout: float, subpath: str = "") -> str:
+    """Copia ``source`` a la carpeta de subidas de ``folder`` (relativa a ``root``), en su subcarpeta ``subpath`` si
+    la hay, sin pisar nada; devuelve la ruta publicada relativa a ``folder``.
+
+    Cada nivel se crea o se reutiliza comprobando que no es un enlace ni sale de ``root``.
 
     Raises:
-        OSError: No se pudo escribir (el temporal ``.part`` se borra).
+        OSError: No se pudo escribir (el temporal ``.part`` se borra) o la ruta no es segura.
     """
+    real_root = root.resolve()
     base = resolve_within(root, folder or None, timeout=timeout).absolute
-    target_dir = base / files.UPLOAD_DIR
-    if target_dir.is_symlink():
-        raise OSError("La carpeta de subidas es un enlace")
-    target_dir.mkdir(exist_ok=True)
-    if not target_dir.resolve().is_relative_to(root.resolve()):
-        raise OSError("La carpeta de subidas sale de la ubicación")
+    target_dir = _enter(base, files.UPLOAD_DIR, real_root)
+    for segment in files.safe_subpath(subpath).split("/") if subpath else ():
+        target_dir = _enter(target_dir, segment, real_root)
     part = target_dir / f"{files.PART_PREFIX}{uuid.uuid4().hex}.part"
     try:
         shutil.copyfile(source, part)
@@ -323,7 +374,8 @@ def publish(root: Path, folder: str, name: str, source: Path, *, timeout: float)
         os.replace(part, final)
     finally:
         part.unlink(missing_ok=True)
-    return f"{files.UPLOAD_DIR}/{final.name}"
+    relative = "/".join(p for p in (files.UPLOAD_DIR, subpath, final.name) if p)
+    return relative
 
 
 @dataclass(frozen=True)
@@ -361,6 +413,7 @@ def check_one(settings: Settings, upload: Upload, project: Project, scanner: Sca
             upload.original_name,
             path,
             timeout=settings.location_probe_timeout_seconds,
+            subpath=upload.subpath,
         )
     except OSError as exc:
         logger.warning("No se pudo publicar un fichero subido", extra={"exc_type": type(exc).__name__})
@@ -389,6 +442,14 @@ def expire_quarantine(db: Session, settings: Settings) -> int:
             update(Upload).where(Upload.id.in_([u.id for u in stale])).values(status="expired", checked_at=utcnow())
         )
     db.commit()
+    orphans = list(
+        db.scalars(select(Upload).where(Upload.status == "receiving", Upload.created_at < utcnow() - RECEIVING_STALE))
+    )
+    for upload in orphans:
+        quarantine_path(settings, upload).unlink(missing_ok=True)
+    if orphans:
+        db.execute(delete(Upload).where(Upload.id.in_([u.id for u in orphans])))
+        db.commit()
     root = quarantine_dir(settings)
     if root.is_dir():
         for batch in root.iterdir():
