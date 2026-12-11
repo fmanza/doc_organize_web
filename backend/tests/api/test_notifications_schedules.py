@@ -15,7 +15,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.db.models import Location, Notification, Run, ScanSchedule, User
+from app.db.models import AuditEntry, Location, Notification, Run, ScanSchedule, User
 from app.domain.notifications import service as notifications
 from app.domain.schedules import service as schedules
 from app.jobs import queue
@@ -226,6 +226,8 @@ def test_owner_without_permission_is_not_used_and_is_told(
     assert db.scalars(select(Run).where(Run.project_id == project["id"])).first() is None
     told = _mine(db, member_id)
     assert [(n.kind, n.error_code) for n in told] == [("schedule_failed", "project_forbidden")]
+    failures = db.scalars(select(AuditEntry).where(AuditEntry.action == "project.scan_schedule_fail")).all()
+    assert [(e.outcome, e.details) for e in failures] == [("failure", {"code": "project_forbidden"})]  # 3.17.1
 
 
 def test_deactivated_owner_disables_the_schedule(
@@ -292,3 +294,19 @@ def test_failed_notification_does_not_leave_the_run_open(
     db.expire_all()
     run = db.get(Run, run_id)
     assert run is not None and run.status == "succeeded" and _mine(db, user.id) == []
+
+
+def test_removed_member_loses_the_project_notifications(
+    user_client: TestClient, db: Session, project: dict[str, Any], make_user: Callable[..., User]
+) -> None:
+    """3.17.1: quien sale de un proyecto deja de ver sus avisos (nombre del proyecto, ejecuciones)."""
+    editor = add_member(user_client, project["id"], make_user, "editora", "editor")
+    member_id = editor.get("/api/v1/auth/me").json()["id"]
+    run_id = _running(db, project["id"], member_id)
+    assert queue.finish(db, run_id, "succeeded")
+    assert len(_mine(db, member_id)) == 1
+
+    assert user_client.delete(f"/api/v1/projects/{project['id']}/members/{member_id}").is_success
+
+    assert _mine(db, member_id) == []
+    assert editor.get("/api/v1/notifications").json()["total"] == 0

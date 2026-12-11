@@ -87,6 +87,7 @@ def create_location(
         ctx=ctx,
         tenant_id=admin.scope_tenant_id,
         ignore_patterns=body.ignore_patterns,
+        uploads_allowed=body.uploads_allowed,
     )
     return LocationOut.model_validate(location)
 
