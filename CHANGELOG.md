@@ -5,6 +5,14 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.16.1] - 2026-12-11
+
+### Fixed
+
+- **Despliegue**: `docker-compose.yml` no pasaba a los contenedores `DOW_SCHEDULE_TIMEZONE` ni
+  `DOW_NOTIFICATION_RETENTION_DAYS` (3.16.0): ponerlas en `.env` no tenía efecto y los escaneos programados usaban UTC.
+  Ahora llegan a `web` y a todos los workers.
+
 ## [3.16.0] - 2026-12-11
 
 ### Added
