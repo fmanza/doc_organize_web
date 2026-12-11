@@ -89,3 +89,27 @@ puerta con el etiquetado de una persona.
   sigue. La puerta de calidad no cambia (cobertura ≥ 0,90, precisión ≥ 0,80, 0 citas inválidas).
 - **Conjunto de medición** (en `build/private/etiquetado_analisis.xlsx`): 5 peticiones (ANS, indicadores,
   notificación de incidentes, normas UNE-EN ISO y una sin elementos), ~430 pasajes que marca una persona.
+
+## Resultado (2026-12-11, gpt-4.1, 2 pasadas)
+
+Marcado por una persona: 428 pasajes, 97 con elementos (a1 4, a2 2, a3 19, a4 72; a5 sin candidatos).
+
+| Petición | Cobertura (p1 / p2) | Precisión (p1 / p2) | Elementos | Llamadas |
+|---|---|---|---|---|
+| a1 ANS | 0,75 / 0,75 | 0,21 / 0,22 | 43–45 | 30 |
+| a2 indicadores | 1,00 / 1,00 | 0,03 / 0,11 | 86–97 | 28–31 |
+| a3 notificación de incidentes | 0,74 / 0,74 | 0,32 / 0,38 | 82–89 | 49 |
+| a4 normas UNE-EN ISO | 0,36 / 0,53 | 0,52 / 0,61 | 59–74 | 80–82 |
+| **Media** | **0,71 / 0,75** | **0,27 / 0,33** | | 187–192 |
+
+0 citas inválidas publicadas. a5 no tuvo pasajes candidatos: no llegó al modelo, así que no mide si inventa.
+Llamadas reales ~35 % por encima de lo estimado (reintentos de validación). Duración máx. 154 s por petición.
+
+**No pasa la puerta** (cobertura ≥ 0,90 y precisión ≥ 0,80). Diagnóstico:
+
+- **Precisión**: el modelo extrae cada *mención* del término (86–97 «indicadores» donde la persona marcó 2 pasajes
+  con indicadores definidos). La petición no basta para separar «se define» de «se menciona».
+- **Cobertura de a4**: `merge_claims` quita los elementos de igual texto, y la misma norma citada en muchos pasajes
+  queda una sola vez; la medición por pasajes lo cuenta como no cubierto. Parte de la pérdida es del criterio de
+  medida, no del análisis.
+- Queda desactivado (`chat_analysis_enabled=False`).
