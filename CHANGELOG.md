@@ -5,6 +5,8 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.18.0] - 2026-12-11
+
 ### Added
 
 - **Subida de documentos**: arrastrar y soltar ficheros y **carpetas** (se conserva su estructura), **subcarpeta**
