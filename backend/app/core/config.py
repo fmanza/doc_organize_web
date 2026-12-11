@@ -48,6 +48,17 @@ class Settings(BaseSettings):
         timeout_grace_seconds: Plazo para la parada ordenada al vencer el timeout: doc_organize solo para entre
             documentos y un PDF grande con OCR tarda minutos (si no para, se pierde la caché en curso, G16).
         run_retention_days: Días que se conservan las carpetas del workspace de los runs terminados.
+        uploads_enabled: Subida de documentos desde el navegador (web 3.17; desactivada: exige además una ubicación
+            con subidas permitidas y ClamAV).
+        upload_max_file_mb: Tamaño máximo de un fichero subido.
+        upload_max_files: Ficheros como mucho en una subida.
+        upload_user_daily_mb: MB que puede subir un usuario en 24 h (0 = sin límite).
+        upload_project_daily_mb: MB que se pueden subir a un proyecto en 24 h (0 = sin límite).
+        upload_scan_after: Escanear la carpeta de subidas al publicar lo subido (cada subida puede cambiarlo).
+        upload_quarantine_hours: Horas que espera en cuarentena lo que no se pudo analizar antes de borrarse.
+        clamav_host: Servidor ``clamd`` (servicio ``clamav`` del perfil ``uploads``).
+        clamav_port: Puerto TCP de ``clamd``.
+        clamav_timeout_seconds: Tiempo máximo del análisis de un fichero.
         schedule_timezone: Zona horaria (IANA, p. ej. ``Europe/Madrid``) de la hora de los escaneos programados.
         notification_retention_days: Días que se conservan las notificaciones ya leídas.
         chat_enabled: Chat documental disponible para los miembros de los proyectos (fase 12; sin IA no envía
@@ -140,6 +151,16 @@ class Settings(BaseSettings):
     timeout_grace_seconds: int = Field(default=600, ge=5, le=3600)
     run_retention_days: int = Field(default=30, ge=1, le=3650)
     schedule_timezone: str = Field(default="UTC", max_length=64)
+    uploads_enabled: bool = False
+    upload_max_file_mb: int = Field(default=100, ge=1, le=2048)
+    upload_max_files: int = Field(default=50, ge=1, le=500)
+    upload_user_daily_mb: int = Field(default=1024, ge=0, le=10_000_000)
+    upload_project_daily_mb: int = Field(default=5120, ge=0, le=10_000_000)
+    upload_scan_after: bool = True
+    upload_quarantine_hours: int = Field(default=24, ge=1, le=720)
+    clamav_host: str = Field(default="clamav", max_length=255)
+    clamav_port: int = Field(default=3310, ge=1, le=65535)
+    clamav_timeout_seconds: int = Field(default=300, ge=5, le=3600)
     notification_retention_days: int = Field(default=30, ge=1, le=3650)
     chat_enabled: bool = True
     chat_retention_days: int = Field(default=0, ge=0, le=3650)

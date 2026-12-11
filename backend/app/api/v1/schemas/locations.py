@@ -34,6 +34,7 @@ class LocationPublic(_Out):
     ignore_patterns: list[str] = Field(
         default_factory=list, description="Patrones de nombre que no escanea ningún proyecto (ubicaciones de origen)"
     )
+    uploads_allowed: bool = Field(default=False, description="Admite subidas desde el navegador (web 3.17)")
 
 
 class LocationOut(LocationPublic):
@@ -95,6 +96,9 @@ class LocationUpdate(BaseModel):
     access: LocationAccess | None = None
     tenant_id: int | None = Field(default=None, description="Pasarla a otro tenant (si ningún proyecto la usa)")
     ignore_patterns: IgnorePatterns = None
+    uploads_allowed: bool | None = Field(
+        default=None, description="Admite subidas desde el navegador (solo origen de lectura y escritura)"
+    )
 
 
 class LocationPage(BaseModel):

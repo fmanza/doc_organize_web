@@ -36,6 +36,7 @@ Operation = Literal[
     "context_review_agent",
     "context_audit",
     "chat_answer",
+    "upload_check",
 ]
 
 

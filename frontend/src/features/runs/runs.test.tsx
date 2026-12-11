@@ -96,7 +96,7 @@ describe('RunsPage', () => {
       expect(element).not.toBeNull();
       return element as HTMLElement;
     });
-    expect(within(listbox).getAllByRole('option', { hidden: true })).toHaveLength(22);
+    expect(within(listbox).getAllByRole('option', { hidden: true })).toHaveLength(23);
     await user.click(screen.getByRole('option', { name: 'Escaneo', hidden: true }));
     await waitFor(() =>
       expect(

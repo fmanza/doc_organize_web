@@ -32,6 +32,7 @@ from app.domain.runs.operations import (
     SearchIndexParams,
     TaxonomyAgentParams,
     TaxonomyDraftParams,
+    UploadCheckParams,
 )
 from app.domain.runs.results import (
     ChatAnswerResult,
@@ -57,6 +58,7 @@ from app.domain.runs.results import (
     TaxonomyAgentResult,
     TaxonomyCheckResult,
     TaxonomyDraftResult,
+    UploadCheckResult,
 )
 
 
@@ -226,6 +228,12 @@ class ChatAnswerParamsOut(ChatAnswerParams):
     model_config = _OUT_CONFIG
 
 
+class UploadCheckParamsOut(UploadCheckParams):
+    """Parámetros de la revisión de una subida (web 3.17)."""
+
+    model_config = _OUT_CONFIG
+
+
 #: Modelo de los parámetros devueltos de cada operación.
 PARAMS_OUT_MODELS: Final[dict[str, type[BaseModel]]] = {
     "noop": NoopParamsOut,
@@ -250,6 +258,7 @@ PARAMS_OUT_MODELS: Final[dict[str, type[BaseModel]]] = {
     "context_review_agent": ContextReviewAgentParamsOut,
     "context_audit": ContextAuditParamsOut,
     "chat_answer": ChatAnswerParamsOut,
+    "upload_check": UploadCheckParamsOut,
 }
 
 
@@ -415,6 +424,12 @@ class ChatAnswerRunOut(_RunOutBase):
     result: ChatAnswerResult | None
 
 
+class UploadCheckRunOut(_RunOutBase):
+    operation: Literal["upload_check"]
+    params: UploadCheckParamsOut
+    result: UploadCheckResult | None
+
+
 #: Modelo de la respuesta de cada operación (las mismas claves que ``RESULT_MODELS``).
 RUN_OUT_MODELS: Final[dict[str, type[_RunOutBase]]] = {
     "noop": NoopRunOut,
@@ -439,6 +454,7 @@ RUN_OUT_MODELS: Final[dict[str, type[_RunOutBase]]] = {
     "context_review_agent": ContextReviewAgentRunOut,
     "context_audit": ContextAuditRunOut,
     "chat_answer": ChatAnswerRunOut,
+    "upload_check": UploadCheckRunOut,
 }
 
 RunOutVariant = Annotated[
@@ -463,7 +479,8 @@ RunOutVariant = Annotated[
     | TaxonomyCheckRunOut
     | ContextReviewAgentRunOut
     | ContextAuditRunOut
-    | ChatAnswerRunOut,
+    | ChatAnswerRunOut
+    | UploadCheckRunOut,
     Field(discriminator="operation"),
 ]
 

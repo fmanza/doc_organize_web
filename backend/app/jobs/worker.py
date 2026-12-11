@@ -55,6 +55,7 @@ from app.domain.locations.service import probe_all
 from app.domain.notifications import service as notifications
 from app.domain.schedules import service as schedules
 from app.domain.settings.service import effective_settings
+from app.domain.uploads import service as uploads
 from app.integrations.doc_organize import library_version, run_probe
 from app.jobs import queue, runner
 from app.jobs.context import RECYCLE_EXIT
@@ -71,6 +72,7 @@ PURGE_EVERY: Final = timedelta(hours=1)
 CHAT_PURGE_EVERY: Final = timedelta(days=1)
 SCHEDULES_EVERY: Final = timedelta(minutes=1)
 NOTIFICATIONS_PURGE_EVERY: Final = timedelta(days=1)
+UPLOADS_EXPIRE_EVERY: Final = timedelta(hours=1)
 ORPHANS_EVERY: Final = timedelta(minutes=1)
 STALE_WORKER_ROWS: Final = timedelta(days=1)
 TIMEOUT_MESSAGE: Final = "La operación superó el tiempo máximo."
@@ -412,6 +414,8 @@ class JobWorker:
                 fired = schedules.fire_due(db, settings)
                 if fired:
                     logger.info("Escaneos programados", extra={"outcomes": fired})
+            if queue.claim_periodic(db, "expire_uploads", self.id, UPLOADS_EXPIRE_EVERY):
+                uploads.expire_quarantine(db, settings)
             if queue.claim_periodic(db, "purge_notifications", self.id, NOTIFICATIONS_PURGE_EVERY):
                 notifications.purge_read(db, retention_days=settings.notification_retention_days)
             if queue.claim_periodic(db, "close_orphans", self.id, ORPHANS_EVERY):

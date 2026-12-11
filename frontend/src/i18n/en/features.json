@@ -281,6 +281,10 @@
       "examples": "Wildcards * and ?, case-insensitive, no “/” or “\\”, up to 30 of 64 characters. Examples: ~$*, @eaDir, #recycle, $RECYCLE.BIN, System Volume Information.",
       "save": "Save patterns",
       "none": "None."
+    },
+    "uploads": {
+      "label": "Accepts uploads from the browser",
+      "help": "Editors of the projects that read from this location can upload documents to the «_subidas» folder of their source folders, after the antivirus."
     }
   },
   "settings": {
@@ -446,6 +450,34 @@
       "chat_retention_days": {
         "label": "Conversation retention (days)",
         "hint": "Conversations with no activity for this long are deleted. 0 = never deleted."
+      },
+      "uploads_enabled": {
+        "label": "Document uploads",
+        "hint": "Allows uploading documents from the browser (the location must allow it and ClamAV must be running)."
+      },
+      "upload_max_file_mb": {
+        "label": "Maximum size per file (MB)",
+        "hint": "From 1 to 2048."
+      },
+      "upload_max_files": {
+        "label": "Files per upload",
+        "hint": "Maximum number of files in one upload."
+      },
+      "upload_user_daily_mb": {
+        "label": "Daily upload per user (MB)",
+        "hint": "In the last 24 h; 0 = no limit."
+      },
+      "upload_project_daily_mb": {
+        "label": "Daily upload per project (MB)",
+        "hint": "In the last 24 h; 0 = no limit."
+      },
+      "upload_scan_after": {
+        "label": "Scan after uploading",
+        "hint": "Default value; the uploader can change it for each upload."
+      },
+      "upload_quarantine_hours": {
+        "label": "Hours in quarantine",
+        "hint": "Files that could not be scanned (antivirus down) are deleted after this time."
       }
     },
     "aiMoved": "AI timeouts, retries and limits are now in",
@@ -779,7 +811,8 @@
       "taxonomy_check": "Check manifest",
       "context_review_agent": "Reviewer proposals (AI)",
       "context_audit": "Auditor report",
-      "chat_answer": "AI chat answer"
+      "chat_answer": "AI chat answer",
+      "upload_check": "Check upload"
     },
     "phases": {
       "noop": "Test",
@@ -1002,7 +1035,12 @@
       "content_not_compared": "Not compared by content (not converted or almost empty)",
       "semantic_threshold": "Similar content threshold",
       "reused": "Chunks taken from the index (no model call)",
-      "embedded": "Chunks sent to the model"
+      "embedded": "Chunks sent to the model",
+      "accepted": "Published",
+      "rejected": "Rejected",
+      "pending": "In quarantine",
+      "scan_run_id": "Scan started",
+      "scan_skipped": "Scan not started"
     },
     "errors": {
       "internal": "Internal error while running the operation.",
@@ -2810,6 +2848,55 @@
       "option_unavailable": "no worker supports a scan option.",
       "project_not_found": "the project is no longer available.",
       "unknown": "unexpected error."
+    }
+  },
+  "uploads": {
+    "title": "Upload documents",
+    "intro": "Files go through a quarantine: their content is checked against their type and scanned by the antivirus. Only clean files reach the source folder.",
+    "folder": "Source folder",
+    "scanAfter": "Scan after publishing",
+    "choose": "Choose files…",
+    "limits": "Up to {{size}} per file and {{files}} files per upload. They are published in {{folder}}.",
+    "remaining": "You have {{size}} left today.",
+    "sentOk": "«{{name}}»: in quarantine.",
+    "sentFailed": "«{{name}}»: not uploaded ({{reason}})",
+    "checking": "Checking the files (type and antivirus).",
+    "recent": "Recent uploads",
+    "columns": {
+      "name": "File",
+      "status": "Status",
+      "when": "Uploaded"
+    },
+    "status": {
+      "quarantined": "In quarantine",
+      "accepted": "Published",
+      "rejected_type": "Rejected",
+      "rejected_virus": "Virus",
+      "expired": "Expired",
+      "error": "Error"
+    },
+    "unavailable": {
+      "location_not_allowed": "This project's source location does not accept uploads: an administrator enables it on the location.",
+      "location_unavailable": "The source location is not available right now.",
+      "forbidden": "Only an editor or the owner can upload documents.",
+      "unknown": "Uploads are not available right now."
+    },
+    "reasons": {
+      "unsupported_type": "file type not allowed",
+      "type_mismatch": "the content does not match the extension",
+      "macro": "contains macros",
+      "zip_bomb": "suspicious archive",
+      "empty": "is empty",
+      "invalid_name": "invalid name",
+      "folder_not_saved": "the folder is not part of the project",
+      "upload_too_large": "too large",
+      "upload_quota": "upload limit reached",
+      "uploads_disabled": "uploads disabled",
+      "antivirus_unavailable": "the antivirus is not responding; it will be retried",
+      "publish_failed": "could not write to the folder",
+      "unreadable": "could not be read",
+      "missing": "the file is missing",
+      "unknown": "unexpected error"
     }
   }
 }

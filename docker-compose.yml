@@ -21,6 +21,10 @@ x-worker-env: &worker-env
   # Web 3.16: hora de los escaneos programados (zona IANA) y retención de las notificaciones leídas.
   DOW_SCHEDULE_TIMEZONE: ${DOW_SCHEDULE_TIMEZONE:-UTC}
   DOW_NOTIFICATION_RETENTION_DAYS: ${DOW_NOTIFICATION_RETENTION_DAYS:-30}
+  # Web 3.17: antivirus de las subidas (servicio `clamav`, perfil `uploads`).
+  DOW_CLAMAV_HOST: ${DOW_CLAMAV_HOST:-clamav}
+  DOW_CLAMAV_PORT: ${DOW_CLAMAV_PORT:-3310}
+  DOW_CLAMAV_TIMEOUT_SECONDS: ${DOW_CLAMAV_TIMEOUT_SECONDS:-300}
   # Tramos de un escaneo largo (G38, Fase 10; desde la 1.1.0 los aplica doc_organize con max_documents):
   # un proceso nuevo cada N documentos convertidos; 0 = nunca.
   DOW_SCAN_RECYCLE_DOCUMENTS: ${DOW_SCAN_RECYCLE_DOCUMENTS:-200}
@@ -41,6 +45,10 @@ x-app: &app
     # Web 3.16: hora de los escaneos programados (zona IANA) y retención de las notificaciones leídas.
     DOW_SCHEDULE_TIMEZONE: ${DOW_SCHEDULE_TIMEZONE:-UTC}
     DOW_NOTIFICATION_RETENTION_DAYS: ${DOW_NOTIFICATION_RETENTION_DAYS:-30}
+    # Web 3.17: antivirus de las subidas (servicio `clamav`, perfil `uploads`).
+    DOW_CLAMAV_HOST: ${DOW_CLAMAV_HOST:-clamav}
+    DOW_CLAMAV_PORT: ${DOW_CLAMAV_PORT:-3310}
+    DOW_CLAMAV_TIMEOUT_SECONDS: ${DOW_CLAMAV_TIMEOUT_SECONDS:-300}
   volumes:
     - data:/data
     - workspace:/workspace
@@ -185,7 +193,19 @@ services:
     profiles: ["setup-gpu"]
     command: ["download", "--easyocr"]
 
+  # Antivirus de la subida de documentos (web 3.17): solo con `--profile uploads`. Descarga las firmas al arrancar
+  # (freshclam) y las actualiza solo; necesita ~1,5 GB de RAM. Sin puerto publicado: la API llega por la red interna.
+  clamav:
+    image: clamav/clamav:1.5.5
+    profiles: ["uploads"]
+    restart: unless-stopped
+    volumes:
+      - clamav:/var/lib/clamav
+      - ./docker/clamav/clamd.conf:/etc/clamav/clamd.conf:ro
+    mem_limit: ${DOW_CLAMAV_MEM_LIMIT:-3g}
+
 volumes:
+  clamav:
   data:
   workspace:
   models:

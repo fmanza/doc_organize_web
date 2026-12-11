@@ -281,6 +281,10 @@
       "examples": "Comodines * y ?, sin distinguir mayúsculas, sin «/» ni «\\», hasta 30 de 64 caracteres. Ejemplos: ~$*, @eaDir, #recycle, $RECYCLE.BIN, System Volume Information.",
       "save": "Guardar patrones",
       "none": "Ninguno."
+    },
+    "uploads": {
+      "label": "Admite subidas desde el navegador",
+      "help": "Los editores de los proyectos que leen de esta ubicación podrán subir documentos a la carpeta «_subidas» de sus carpetas de origen, tras pasar el antivirus."
     }
   },
   "settings": {
@@ -446,6 +450,34 @@
       "chat_retention_days": {
         "label": "Retención de conversaciones (días)",
         "hint": "Las conversaciones sin actividad durante este plazo se borran. 0 = no se borran nunca."
+      },
+      "uploads_enabled": {
+        "label": "Subida de documentos",
+        "hint": "Permite subir documentos desde el navegador (además, la ubicación debe admitirlo y ClamAV estar en marcha)."
+      },
+      "upload_max_file_mb": {
+        "label": "Tamaño máximo por fichero (MB)",
+        "hint": "De 1 a 2048."
+      },
+      "upload_max_files": {
+        "label": "Ficheros por subida",
+        "hint": "Cuántos ficheros como mucho en una subida."
+      },
+      "upload_user_daily_mb": {
+        "label": "Subida diaria por usuario (MB)",
+        "hint": "En las últimas 24 h; 0 = sin límite."
+      },
+      "upload_project_daily_mb": {
+        "label": "Subida diaria por proyecto (MB)",
+        "hint": "En las últimas 24 h; 0 = sin límite."
+      },
+      "upload_scan_after": {
+        "label": "Escanear después de subir",
+        "hint": "Valor por omisión; quien sube puede cambiarlo en cada subida."
+      },
+      "upload_quarantine_hours": {
+        "label": "Horas en cuarentena",
+        "hint": "Lo que no se pudo analizar (antivirus caído) se borra pasado este tiempo."
       }
     },
     "aiMoved": "Los tiempos, reintentos y límites de la IA están ahora en",
@@ -779,7 +811,8 @@
       "taxonomy_check": "Comprobar manifiesto",
       "context_review_agent": "Propuestas del revisor (IA)",
       "context_audit": "Informe del auditor",
-      "chat_answer": "Respuesta del chat con IA"
+      "chat_answer": "Respuesta del chat con IA",
+      "upload_check": "Revisar subida"
     },
     "phases": {
       "noop": "Prueba",
@@ -1002,7 +1035,12 @@
       "content_not_compared": "Sin comparar por contenido (sin conversión o casi vacíos)",
       "semantic_threshold": "Umbral de contenido parecido",
       "reused": "Bloques sacados del índice (sin llamar al modelo)",
-      "embedded": "Bloques enviados al modelo"
+      "embedded": "Bloques enviados al modelo",
+      "accepted": "Publicados",
+      "rejected": "Rechazados",
+      "pending": "En cuarentena",
+      "scan_run_id": "Escaneo lanzado",
+      "scan_skipped": "Escaneo no lanzado"
     },
     "errors": {
       "internal": "Error interno al ejecutar la operación.",
@@ -2810,6 +2848,55 @@
       "option_unavailable": "ningún worker admite alguna opción del escaneo.",
       "project_not_found": "el proyecto ya no está disponible.",
       "unknown": "error inesperado."
+    }
+  },
+  "uploads": {
+    "title": "Subir documentos",
+    "intro": "Los ficheros pasan por una cuarentena: se comprueba que su contenido es del tipo que dicen y se analizan con el antivirus. Solo lo correcto llega a la carpeta de origen.",
+    "folder": "Carpeta de origen",
+    "scanAfter": "Escanear después de publicar",
+    "choose": "Elegir ficheros…",
+    "limits": "Hasta {{size}} por fichero y {{files}} ficheros por subida. Se publican en {{folder}}.",
+    "remaining": "Te quedan {{size}} hoy.",
+    "sentOk": "«{{name}}»: en cuarentena.",
+    "sentFailed": "«{{name}}»: no se ha subido ({{reason}})",
+    "checking": "Revisando los ficheros (tipo y antivirus).",
+    "recent": "Últimas subidas",
+    "columns": {
+      "name": "Fichero",
+      "status": "Estado",
+      "when": "Subido"
+    },
+    "status": {
+      "quarantined": "En cuarentena",
+      "accepted": "Publicado",
+      "rejected_type": "Rechazado",
+      "rejected_virus": "Virus",
+      "expired": "Caducado",
+      "error": "Error"
+    },
+    "unavailable": {
+      "location_not_allowed": "La ubicación de origen de este proyecto no admite subidas: lo activa un administrador en la ubicación.",
+      "location_unavailable": "La ubicación de origen no está disponible ahora.",
+      "forbidden": "Solo un editor o el propietario puede subir documentos.",
+      "unknown": "No se puede subir ahora."
+    },
+    "reasons": {
+      "unsupported_type": "tipo de fichero no admitido",
+      "type_mismatch": "el contenido no es del tipo que indica la extensión",
+      "macro": "contiene macros",
+      "zip_bomb": "comprimido sospechoso",
+      "empty": "está vacío",
+      "invalid_name": "nombre no válido",
+      "folder_not_saved": "la carpeta no es del proyecto",
+      "upload_too_large": "demasiado grande",
+      "upload_quota": "límite de subida alcanzado",
+      "uploads_disabled": "subidas desactivadas",
+      "antivirus_unavailable": "el antivirus no responde; se volverá a intentar",
+      "publish_failed": "no se pudo escribir en la carpeta",
+      "unreadable": "no se pudo leer",
+      "missing": "falta el fichero",
+      "unknown": "error inesperado"
     }
   }
 }

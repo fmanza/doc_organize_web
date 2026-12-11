@@ -11671,6 +11671,12 @@
             "title": "Updated At",
             "type": "string"
           },
+          "uploads_allowed": {
+            "default": false,
+            "description": "Admite subidas desde el navegador (web 3.17)",
+            "title": "Uploads Allowed",
+            "type": "boolean"
+          },
           "usage": {
             "enum": [
               "source",
@@ -11842,6 +11848,12 @@
             ],
             "title": "Status Reasons"
           },
+          "uploads_allowed": {
+            "default": false,
+            "description": "Admite subidas desde el navegador (web 3.17)",
+            "title": "Uploads Allowed",
+            "type": "boolean"
+          },
           "usage": {
             "enum": [
               "source",
@@ -12004,6 +12016,18 @@
             ],
             "description": "Pasarla a otro tenant (si ningún proyecto la usa)",
             "title": "Tenant Id"
+          },
+          "uploads_allowed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Admite subidas desde el navegador (solo origen de lectura y escritura)",
+            "title": "Uploads Allowed"
           },
           "usage": {
             "anyOf": [
@@ -15293,7 +15317,8 @@
               "taxonomy_check",
               "context_review_agent",
               "context_audit",
-              "chat_answer"
+              "chat_answer",
+              "upload_check"
             ],
             "title": "Operation",
             "type": "string"
@@ -15345,7 +15370,8 @@
             "search_index": "#/components/schemas/SearchIndexRunOut",
             "taxonomy_agent": "#/components/schemas/TaxonomyAgentRunOut",
             "taxonomy_check": "#/components/schemas/TaxonomyCheckRunOut",
-            "taxonomy_draft": "#/components/schemas/TaxonomyDraftRunOut"
+            "taxonomy_draft": "#/components/schemas/TaxonomyDraftRunOut",
+            "upload_check": "#/components/schemas/UploadCheckRunOut"
           },
           "propertyName": "operation"
         },
@@ -15415,6 +15441,9 @@
           },
           {
             "$ref": "#/components/schemas/ChatAnswerRunOut"
+          },
+          {
+            "$ref": "#/components/schemas/UploadCheckRunOut"
           }
         ],
         "title": "RunOut"
@@ -19740,6 +19769,504 @@
           "unread"
         ],
         "title": "UnreadCountOut",
+        "type": "object"
+      },
+      "UploadCheckParamsOut": {
+        "additionalProperties": true,
+        "description": "Parámetros de la revisión de una subida (web 3.17).",
+        "properties": {
+          "batch_id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "operation": {
+            "const": "upload_check",
+            "default": "upload_check",
+            "title": "Operation",
+            "type": "string"
+          }
+        },
+        "required": [
+          "batch_id"
+        ],
+        "title": "UploadCheckParamsOut",
+        "type": "object"
+      },
+      "UploadCheckResult": {
+        "additionalProperties": true,
+        "description": "Revisión de una subida: cuántos ficheros se publicaron, se rechazaron, siguen en cuarentena (antivirus sin\nrespuesta) o fallaron, y el escaneo que se lanzó después (o por qué no).",
+        "properties": {
+          "accepted": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted"
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "pending": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending"
+          },
+          "rejected": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejected"
+          },
+          "scan_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scan Run Id"
+          },
+          "scan_skipped": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scan Skipped"
+          }
+        },
+        "title": "UploadCheckResult",
+        "type": "object"
+      },
+      "UploadCheckRunOut": {
+        "properties": {
+          "ai_usage": {
+            "description": "Consumo de IA por tarea (solo en el detalle de una ejecución; 2.1)",
+            "items": {
+              "$ref": "#/components/schemas/AiUsageRowOut"
+            },
+            "title": "Ai Usage",
+            "type": "array"
+          },
+          "artifacts": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactOut"
+            },
+            "title": "Artifacts",
+            "type": "array"
+          },
+          "can_cancel": {
+            "title": "Can Cancel",
+            "type": "boolean"
+          },
+          "cancel_requested": {
+            "title": "Cancel Requested",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Username"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_write": {
+            "title": "Is Write",
+            "type": "boolean"
+          },
+          "operation": {
+            "const": "upload_check",
+            "title": "Operation",
+            "type": "string"
+          },
+          "params": {
+            "$ref": "#/components/schemas/UploadCheckParamsOut"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunProgress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "project_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Name"
+          },
+          "queue": {
+            "enum": [
+              "cpu",
+              "gpu",
+              "chat"
+            ],
+            "title": "Queue",
+            "type": "string"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UploadCheckResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "workspace_purged": {
+            "title": "Workspace Purged",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "project_name",
+          "operation",
+          "queue",
+          "status",
+          "is_write",
+          "params",
+          "progress",
+          "result",
+          "error_code",
+          "error_message",
+          "cancel_requested",
+          "created_by_username",
+          "created_at",
+          "started_at",
+          "finished_at",
+          "workspace_purged",
+          "artifacts",
+          "can_cancel"
+        ],
+        "title": "UploadCheckRunOut",
+        "type": "object"
+      },
+      "UploadOptionsOut": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "folders": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Folders",
+            "type": "array"
+          },
+          "max_file_bytes": {
+            "title": "Max File Bytes",
+            "type": "integer"
+          },
+          "max_files": {
+            "title": "Max Files",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Por qué no se puede subir (uploads_disabled, location_not_allowed…)",
+            "title": "Reason"
+          },
+          "remaining_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Lo que queda de la cuota de hoy; null sin límite",
+            "title": "Remaining Bytes"
+          },
+          "scan_after": {
+            "description": "Valor por omisión de «escanear después» (ajuste upload_scan_after)",
+            "title": "Scan After",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "reason",
+          "folders",
+          "max_file_bytes",
+          "max_files",
+          "scan_after",
+          "remaining_bytes"
+        ],
+        "title": "UploadOptionsOut",
+        "type": "object"
+      },
+      "UploadOut": {
+        "properties": {
+          "batch_id": {
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "detected_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detected Type"
+          },
+          "folder": {
+            "title": "Folder",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "original_name": {
+            "title": "Original Name",
+            "type": "string"
+          },
+          "published_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Name"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "scan_after": {
+            "title": "Scan After",
+            "type": "boolean"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          }
+        },
+        "required": [
+          "id",
+          "batch_id",
+          "folder",
+          "original_name",
+          "published_name",
+          "size_bytes",
+          "detected_type",
+          "status",
+          "reason",
+          "scan_after",
+          "run_id",
+          "user_id",
+          "created_at",
+          "checked_at"
+        ],
+        "title": "UploadOut",
+        "type": "object"
+      },
+      "UploadPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UploadOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "UploadPage",
         "type": "object"
       },
       "UserBrief": {
@@ -28248,6 +28775,307 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/uploads": {
+      "get": {
+        "description": "Últimas subidas del proyecto y su estado (cualquier miembro).",
+        "operationId": "list_uploads_api_v1_projects__project_id__uploads_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Rol insuficiente o subidas no disponibles (uploads_disabled)"
+          },
+          "404": {
+            "description": "Proyecto o subida no encontrados"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Subidas del proyecto",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/uploads/files": {
+      "put": {
+        "description": "Guarda el fichero en cuarentena (editor o superior). No llega a la carpeta hasta que lo revise\n``…/{batch_id}/check``.",
+        "operationId": "put_file_api_v1_projects__project_id__uploads_files_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Identificador de la subida, generado por el cliente",
+            "in": "query",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "description": "Identificador de la subida, generado por el cliente",
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "folder",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 4096,
+              "title": "Folder",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scan_after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Scan After"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Rol insuficiente o subidas no disponibles (uploads_disabled)"
+          },
+          "404": {
+            "description": "Proyecto o subida no encontrados"
+          },
+          "413": {
+            "description": "Pasa del tamaño por fichero o de la cuota (upload_too_large)"
+          },
+          "422": {
+            "description": "Nombre, tipo o carpeta no válidos (upload_rejected, con reason)"
+          },
+          "429": {
+            "description": "Demasiados ficheros en la subida o cuota del día agotada (upload_quota)"
+          }
+        },
+        "summary": "Subir un fichero a la cuarentena",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/uploads/options": {
+      "get": {
+        "description": "Si el usuario puede subir a este proyecto, a qué carpetas y con qué límites.",
+        "operationId": "get_options_api_v1_projects__project_id__uploads_options_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadOptionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Rol insuficiente o subidas no disponibles (uploads_disabled)"
+          },
+          "404": {
+            "description": "Proyecto o subida no encontrados"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Opciones de subida",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/uploads/{batch_id}/check": {
+      "post": {
+        "description": "Encola la revisión (tipo, antivirus y publicación) de lo que el usuario dejó en cuarentena en esa subida.",
+        "operationId": "check_batch_api_v1_projects__project_id__uploads__batch_id__check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Rol insuficiente o subidas no disponibles (uploads_disabled)"
+          },
+          "404": {
+            "description": "Proyecto o subida no encontrados"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revisar y publicar una subida",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
     "/api/v1/roles": {
       "get": {
         "description": "Roles del tenant activo con su número de usuarios; los base primero (``roles.manage`` o ``users.manage``).",
@@ -28551,7 +29379,8 @@
                     "taxonomy_check",
                     "context_review_agent",
                     "context_audit",
-                    "chat_answer"
+                    "chat_answer",
+                    "upload_check"
                   ],
                   "type": "string"
                 },

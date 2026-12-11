@@ -15,6 +15,7 @@ from sqlalchemy.orm import sessionmaker
 from app import __version__
 from app.api import docs, health, metrics, site
 from app.api.v1 import router as v1_router
+from app.api.v1.uploads import UPLOAD_MAX_BODY, UPLOAD_PATH
 from app.core.config import Settings, get_settings
 from app.core.errors import install_error_handlers, problem
 from app.core.logging import configure_logging
@@ -60,7 +61,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     http_metrics = HttpMetrics()
     app.state.http_metrics = http_metrics
     # El último que se añade es el más externo: RequestMiddleware pone request_id y cabeceras también a los 429.
-    app.add_middleware(BodyLimitMiddleware, max_bytes=settings.max_request_mb * 1024 * 1024)
+    app.add_middleware(
+        BodyLimitMiddleware,
+        max_bytes=settings.max_request_mb * 1024 * 1024,
+        # La subida de documentos (web 3.17): tope fijo (el máximo del ajuste); el del ajuste lo aplica la API al leer.
+        large=((UPLOAD_PATH, UPLOAD_MAX_BODY),),
+    )
     app.add_middleware(RateLimitMiddleware, login=settings.rate_limit_login, write=settings.rate_limit_write)
     app.add_middleware(RequestMiddleware, metrics=http_metrics, hsts=settings.cookie_secure)
 

@@ -34,6 +34,7 @@ import { type DangerousOperation, DangerousOperationModal } from './DangerousOpe
 import { MembersPanel } from './MembersPanel';
 import { ProjectChatAiCard } from './ProjectChatAiCard';
 import { ProjectExclusionsCard } from './ProjectExclusionsCard';
+import { ProjectUploadsCard } from '../uploads/ProjectUploadsCard';
 import { ProjectScheduleCard } from './ProjectScheduleCard';
 import {
   canDo,
@@ -344,6 +345,8 @@ export function ProjectDetailPage() {
       <ProjectChatAiCard project={project} />
 
       <ProjectScheduleCard project={project} />
+
+      <ProjectUploadsCard project={project} />
 
       {canDo(project, 'editor') && <AiSettingsCard project={project} />}
 
