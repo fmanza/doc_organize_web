@@ -52,6 +52,8 @@ from app.db.session import get_engine
 from app.domain.chat import service as chat_service
 from app.domain.identity import users as identity_users
 from app.domain.locations.service import probe_all
+from app.domain.notifications import service as notifications
+from app.domain.schedules import service as schedules
 from app.domain.settings.service import effective_settings
 from app.integrations.doc_organize import library_version, run_probe
 from app.jobs import queue, runner
@@ -67,6 +69,8 @@ CAPABILITIES_EVERY: Final = timedelta(hours=1)
 PURGE_EVERY: Final = timedelta(hours=1)
 #: Purga de conversaciones del chat caducadas (``chat_retention_days``, fase 12).
 CHAT_PURGE_EVERY: Final = timedelta(days=1)
+SCHEDULES_EVERY: Final = timedelta(minutes=1)
+NOTIFICATIONS_PURGE_EVERY: Final = timedelta(days=1)
 ORPHANS_EVERY: Final = timedelta(minutes=1)
 STALE_WORKER_ROWS: Final = timedelta(days=1)
 TIMEOUT_MESSAGE: Final = "La operación superó el tiempo máximo."
@@ -394,7 +398,7 @@ class JobWorker:
                 logger.error("Tarea periódica fallida", extra={"exc_type": type(exc).__name__})
 
     def maintenance_once(self) -> None:
-        """Sondeo de ubicaciones, purga del workspace, capacidades y limpieza de workers caídos, si les toca."""
+        """Sondeo de ubicaciones, escaneos programados, purgas, capacidades y limpieza de workers caídos, si les toca."""
         with self.factory() as db:
             settings = effective_settings(db, self.settings)
             interval = settings.location_probe_interval_minutes
@@ -404,6 +408,12 @@ class JobWorker:
                 purge_workspace(db, settings)
             if settings.chat_retention_days and queue.claim_periodic(db, "purge_chat", self.id, CHAT_PURGE_EVERY):
                 chat_service.purge_expired(db, settings)
+            if queue.claim_periodic(db, "scan_schedules", self.id, SCHEDULES_EVERY):
+                fired = schedules.fire_due(db, settings)
+                if fired:
+                    logger.info("Escaneos programados", extra={"outcomes": fired})
+            if queue.claim_periodic(db, "purge_notifications", self.id, NOTIFICATIONS_PURGE_EVERY):
+                notifications.purge_read(db, retention_days=settings.notification_retention_days)
             if queue.claim_periodic(db, "close_orphans", self.id, ORPHANS_EVERY):
                 # Runs de workers que murieron sin que nadie los reiniciara (varios workers, o uno que no vuelve).
                 for run_id in queue.close_orphans(db, stale_before=self._stale_before()):

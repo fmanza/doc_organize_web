@@ -354,3 +354,6 @@ descartado o pendiente se registra. **Cierre**: mejora demostrada sin degradar p
 Ejecuciones programadas (re-escaneo nocturno por proyecto), notificaciones al terminar, subida de documentos desde el
 navegador (con antivirus), tokens de API personales, búsqueda de texto completo (SQLite FTS5) sobre el Markdown
 convertido, migración de `config.db` a PostgreSQL.
+
+> **Hechas (web 3.16)**: notificaciones guardadas al terminar una ejecución (la campana de la cabecera, además del aviso
+> al momento de la Fase 10) y re-escaneo programado por proyecto, diario o semanal.

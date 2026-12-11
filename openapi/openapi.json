@@ -12803,6 +12803,134 @@
         "title": "NoopRunOut",
         "type": "object"
       },
+      "NotificationOut": {
+        "description": "Aviso de un run terminado o de un escaneo programado que no se pudo encolar; solo códigos, que traduce el\ncliente.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "run_finished",
+              "schedule_failed"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "operation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operation"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read At"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "scheduled": {
+            "title": "Scheduled",
+            "type": "boolean"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "project_id",
+          "run_id",
+          "operation",
+          "status",
+          "error_code",
+          "scheduled",
+          "created_at",
+          "read_at"
+        ],
+        "title": "NotificationOut",
+        "type": "object"
+      },
+      "NotificationPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "NotificationPage",
+        "type": "object"
+      },
       "OutputAnnotations": {
         "description": "Lo que el visor necesita para marcar un documento convertido: descripciones automáticas de imagen (no son\ncontenido del documento) y secciones.",
         "properties": {
@@ -16281,6 +16409,134 @@
         "title": "ScanRunOut",
         "type": "object"
       },
+      "ScanScheduleOut": {
+        "description": "Programación del re-escaneo del proyecto, con la siguiente franja y el resultado del último disparo.",
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "frequency": {
+            "enum": [
+              "daily",
+              "weekly"
+            ],
+            "title": "Frequency",
+            "type": "string"
+          },
+          "hour": {
+            "title": "Hour",
+            "type": "integer"
+          },
+          "last_error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error Code"
+          },
+          "last_fired_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Fired At"
+          },
+          "last_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run Id"
+          },
+          "last_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "enqueued",
+                  "skipped_busy",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Status"
+          },
+          "next_run_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Run At"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "scan": {
+            "$ref": "#/components/schemas/ScheduleScan"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "weekday": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekday"
+          }
+        },
+        "required": [
+          "frequency",
+          "weekday",
+          "hour",
+          "timezone",
+          "enabled",
+          "scan",
+          "owner_id",
+          "next_run_at",
+          "last_fired_at",
+          "last_run_id",
+          "last_status",
+          "last_error_code"
+        ],
+        "title": "ScanScheduleOut",
+        "type": "object"
+      },
       "ScannedFolderCreate": {
         "description": "Carpeta de origen nueva, relativa a la ubicación de origen del proyecto.",
         "properties": {
@@ -16396,6 +16652,94 @@
           "used"
         ],
         "title": "ScannedFolderRemoved",
+        "type": "object"
+      },
+      "ScheduleIn": {
+        "additionalProperties": false,
+        "description": "Programación pedida: frecuencia, día (solo semanal, 0 = lunes), hora (en ``schedule_timezone``) y escaneo.",
+        "properties": {
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "frequency": {
+            "enum": [
+              "daily",
+              "weekly"
+            ],
+            "title": "Frequency",
+            "type": "string"
+          },
+          "hour": {
+            "maximum": 23.0,
+            "minimum": 0.0,
+            "title": "Hour",
+            "type": "integer"
+          },
+          "scan": {
+            "$ref": "#/components/schemas/ScheduleScan"
+          },
+          "weekday": {
+            "anyOf": [
+              {
+                "maximum": 6.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekday"
+          }
+        },
+        "required": [
+          "frequency",
+          "hour"
+        ],
+        "title": "ScheduleIn",
+        "type": "object"
+      },
+      "ScheduleScan": {
+        "additionalProperties": false,
+        "description": "Opciones del escaneo programado: las de un escaneo a mano salvo ``force`` y la vista previa, que piden\nconfirmación de una persona.",
+        "properties": {
+          "extract_images": {
+            "default": false,
+            "title": "Extract Images",
+            "type": "boolean"
+          },
+          "folders": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Folders",
+            "type": "array"
+          },
+          "include_audio_video": {
+            "default": false,
+            "title": "Include Audio Video",
+            "type": "boolean"
+          },
+          "use_gpu": {
+            "default": false,
+            "title": "Use Gpu",
+            "type": "boolean"
+          },
+          "use_ocr": {
+            "default": true,
+            "title": "Use Ocr",
+            "type": "boolean"
+          },
+          "use_picture_description": {
+            "default": false,
+            "title": "Use Picture Description",
+            "type": "boolean"
+          }
+        },
+        "title": "ScheduleScan",
         "type": "object"
       },
       "ScopeAxisOut": {
@@ -19385,6 +19729,19 @@
         "title": "TurnPage",
         "type": "object"
       },
+      "UnreadCountOut": {
+        "properties": {
+          "unread": {
+            "title": "Unread",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "unread"
+        ],
+        "title": "UnreadCountOut",
+        "type": "object"
+      },
       "UserBrief": {
         "description": "Usuario activo para invitar a un proyecto.",
         "properties": {
@@ -21702,6 +22059,158 @@
         "summary": "Proyectos que usan la ubicación",
         "tags": [
           "locations"
+        ]
+      }
+    },
+    "/api/v1/notifications": {
+      "get": {
+        "description": "Las más recientes primero; con ``unread``, solo las sin leer.",
+        "operationId": "list_notifications_api_v1_notifications_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "unread",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Unread",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Listar notificaciones",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/v1/notifications/read-all": {
+      "post": {
+        "description": "Marca leídas todas las del usuario.",
+        "operationId": "mark_all_read_api_v1_notifications_read_all_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "summary": "Marcar todas leídas",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/v1/notifications/unread-count": {
+      "get": {
+        "description": "Cuántas hay sin leer (el cliente lo consulta cada poco).",
+        "operationId": "unread_count_api_v1_notifications_unread_count_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadCountOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "summary": "Notificaciones sin leer",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/v1/notifications/{notification_id}/read": {
+      "post": {
+        "description": "Marca leída una notificación del usuario; idempotente (una ya leída o ajena no cambia nada).",
+        "operationId": "mark_read_api_v1_notifications__notification_id__read_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notification_id",
+            "required": true,
+            "schema": {
+              "title": "Notification Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Marcar leída",
+        "tags": [
+          "notifications"
         ]
       }
     },
@@ -27222,6 +27731,162 @@
           }
         },
         "summary": "Errores del último escaneo",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/scan-schedule": {
+      "delete": {
+        "description": "Borra el re-escaneo programado (editor o superior); sin programación no hace nada.",
+        "operationId": "delete_scan_schedule_api_v1_projects__project_id__scan_schedule_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Rol insuficiente en el proyecto o token CSRF no válido"
+          },
+          "404": {
+            "description": "Proyecto no encontrado (o sin acceso)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Quitar programación del escaneo",
+        "tags": [
+          "projects"
+        ]
+      },
+      "get": {
+        "description": "Programación del re-escaneo del proyecto, o ``null`` si no tiene.",
+        "operationId": "get_scan_schedule_api_v1_projects__project_id__scan_schedule_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ScanScheduleOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Scan Schedule Api V1 Projects  Project Id  Scan Schedule Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Rol insuficiente en el proyecto o token CSRF no válido"
+          },
+          "404": {
+            "description": "Proyecto no encontrado (o sin acceso)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ver programación del escaneo",
+        "tags": [
+          "projects"
+        ]
+      },
+      "put": {
+        "description": "Crea o cambia el re-escaneo programado (editor o superior). Se lanzará en nombre de quien lo guarda.",
+        "operationId": "put_scan_schedule_api_v1_projects__project_id__scan_schedule_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanScheduleOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Rol insuficiente en el proyecto o token CSRF no válido"
+          },
+          "404": {
+            "description": "Proyecto no encontrado (o sin acceso)"
+          },
+          "422": {
+            "description": "Carpeta que no es de origen (folder_not_saved) o datos no válidos"
+          }
+        },
+        "summary": "Programar el escaneo",
         "tags": [
           "projects"
         ]

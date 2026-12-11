@@ -1018,3 +1018,55 @@ class AssistantVersion(Base):
     examples: Mapped[list[str]] = mapped_column(JSON, default=list)
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), default=None)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+
+
+class Notification(Base):
+    """Aviso para un usuario de que terminó un run suyo (web 3.16). Solo códigos que traduce el frontend: nunca rutas,
+    textos de excepción ni contenido de documentos."""
+
+    __tablename__ = "notifications"
+    __table_args__ = (
+        CheckConstraint("kind IN ('run_finished', 'schedule_failed')", name="kind"),
+        Index("ix_notifications_user_unread", "user_id", "read_at", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    project_id: Mapped[int | None] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), default=None)
+    run_id: Mapped[str | None] = mapped_column(ForeignKey("runs.id", ondelete="SET NULL"), default=None)
+    kind: Mapped[str] = mapped_column(String(32))
+    operation: Mapped[str | None] = mapped_column(String(32), default=None)
+    status: Mapped[str | None] = mapped_column(String(16), default=None)
+    error_code: Mapped[str | None] = mapped_column(String(64), default=None)
+    #: Lanzado por la programación del proyecto (y no a mano).
+    scheduled: Mapped[bool] = mapped_column(default=False, server_default=false())
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    read_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), default=None)
+
+
+class ScanSchedule(Base):
+    """Re-escaneo programado de un proyecto (web 3.16): diario o semanal a una hora, en nombre de ``owner_id``."""
+
+    __tablename__ = "scan_schedules"
+    __table_args__ = (
+        CheckConstraint("frequency IN ('daily', 'weekly')", name="frequency"),
+        CheckConstraint("hour BETWEEN 0 AND 23", name="hour"),
+        CheckConstraint("weekday IS NULL OR weekday BETWEEN 0 AND 6", name="weekday"),
+        Index("ix_scan_schedules_due", "enabled", "next_run_at"),
+    )
+
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True)
+    owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), default=None)
+    #: Opciones del escaneo (carpetas y opciones de conversión); nunca ``force`` ni vista previa.
+    params: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    frequency: Mapped[str] = mapped_column(String(8))
+    weekday: Mapped[int | None] = mapped_column(Integer, default=None)
+    hour: Mapped[int] = mapped_column(Integer)
+    enabled: Mapped[bool] = mapped_column(default=True)
+    next_run_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), default=None)
+    last_fired_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), default=None)
+    last_run_id: Mapped[str | None] = mapped_column(ForeignKey("runs.id", ondelete="SET NULL"), default=None)
+    #: ``enqueued``, ``skipped_busy`` o ``failed`` (con ``last_error_code``).
+    last_status: Mapped[str | None] = mapped_column(String(16), default=None)
+    last_error_code: Mapped[str | None] = mapped_column(String(64), default=None)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)

@@ -53,6 +53,8 @@ class AuditAction:
     SCAN_FOLDER_EXCLUSIONS: Final = "project.scan_folder_exclusions"
     PROJECT_EXCLUSIONS: Final = "project.exclusions"
     PROJECT_SCAN_FORCE: Final = "project.scan_force"
+    PROJECT_SCAN_SCHEDULE_SAVE: Final = "project.scan_schedule_save"
+    PROJECT_SCAN_SCHEDULE_DELETE: Final = "project.scan_schedule_delete"
     DUPLICATE_MOVE: Final = "duplicate.move"
     DUPLICATE_COPY: Final = "duplicate.copy"
     DUPLICATE_APPLY: Final = "duplicate.apply"

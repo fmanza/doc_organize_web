@@ -20,6 +20,7 @@ from app.api.v1 import (
     fs,
     instance,
     locations,
+    notifications,
     projects,
     runs,
     sessions,
@@ -45,3 +46,4 @@ router.include_router(context.router)
 router.include_router(chat.router)
 router.include_router(assistants.router)
 router.include_router(runs.router)
+router.include_router(notifications.router)

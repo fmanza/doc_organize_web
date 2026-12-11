@@ -22,6 +22,7 @@ import { NavLink as RouterNavLink, Outlet, useLocation, useMatch } from 'react-r
 import { UserMenu } from '../features/auth/UserMenu';
 import { ColorSchemeSync } from './ColorSchemeSync';
 import { LanguageSync } from './LanguageSync';
+import { NotificationsBell } from '../features/notifications/NotificationsBell';
 import { RunNotifier } from '../features/runs/RunNotifier';
 import { Icon } from '../components/Icon';
 import { HelpIcon, NAV_ICON_SIZE, NAV_ICONS, NAV_RAIL_ICONS, type NavIconKey } from '../components/icons';
@@ -271,6 +272,7 @@ export function Layout() {
           </Group>
           <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
             <TenantSwitcher />
+            <NotificationsBell />
             {/* Documentación servida por la API en /docs/ (fuera de la SPA): enlace normal en una pestaña nueva. */}
             <Tooltip label={t('nav.help')}>
               <ActionIcon

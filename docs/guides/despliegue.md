@@ -202,6 +202,8 @@ sin reiniciar; lo guardado allí tiene prioridad ([ADR-012](../adr/ADR-012-ajust
 | `DOW_LOCATION_LATENCY_DEGRADED_MS` | `500` | Latencia a partir de la que una ubicación está degradada |
 | `DOW_LOCATION_MIN_FREE_GB` | `5` | Espacio libre mínimo de una ubicación (0 = no se comprueba) |
 | `DOW_LOCATION_PROBE_INTERVAL_MINUTES` | `5` | Cada cuánto sondea el worker las ubicaciones (0 = nunca) |
+| `DOW_SCHEDULE_TIMEZONE` | `UTC` | Zona horaria IANA (p. ej. `Europe/Madrid`) de la hora de los escaneos programados |
+| `DOW_NOTIFICATION_RETENTION_DAYS` | `30` | Días que se guardan las notificaciones ya leídas |
 | `DOW_RUN_RETENTION_DAYS` | `30` | Días que se guardan los ficheros de las ejecuciones terminadas (el historial se conserva) |
 | `DOW_USER_QUOTA_MB` | `0` | Espacio de ficheros de ejecuciones por usuario (0 = sin límite) |
 | `DOW_AI_TIMEOUT_SECONDS` | `120` | Tiempo máximo de cada petición de IA |
