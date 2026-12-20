@@ -1,4 +1,4 @@
-import { Anchor, Notification, Portal, Stack } from '@mantine/core';
+import { Anchor, getDefaultZIndex, Notification, Portal, Stack } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,6 +12,10 @@ import type { RunOut } from './useRuns';
 const POLL_MS = 15_000;
 /** Cuánto se ve un aviso antes de cerrarse solo. */
 const TOAST_MS = 15_000;
+/** Por encima de la página pero **debajo de los diálogos**: abajo a la derecha tapaba su botón principal («Crear
+ * proyecto», «Guardar») y no se podía pulsar hasta que el aviso se cerraba. Con un diálogo abierto queda detrás; avisan
+ * igual la campana y el navegador. */
+export const TOAST_Z_INDEX = getDefaultZIndex('modal') - 1;
 const ACTIVE = new Set<RunOut['status']>(['queued', 'running']);
 const COLOR: Partial<Record<RunOut['status'], string>> = {
   succeeded: 'green',
@@ -93,7 +97,7 @@ export function RunNotifier() {
         gap="xs"
         role="status"
         aria-live="polite"
-        style={{ position: 'fixed', right: 16, bottom: 16, zIndex: 400, maxWidth: 360 }}
+        style={{ position: 'fixed', right: 16, bottom: 16, zIndex: TOAST_Z_INDEX, maxWidth: 360 }}
       >
         {toasts.map(({ run }) => (
           <Notification

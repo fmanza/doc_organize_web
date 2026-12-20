@@ -5,6 +5,11 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+### Fixed
+
+- El aviso de «… ha terminado» se pinta debajo de los diálogos: abajo a la derecha tapaba su botón principal («Crear
+  proyecto», «Guardar») hasta que se cerraba (también el origen de un fallo intermitente de `projects.spec.ts`).
+
 ## [3.18.1] - 2026-12-20
 
 ### Security
