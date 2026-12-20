@@ -5,6 +5,12 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+### Fixed
+
+- La campana de notificaciones y los avisos de ejecución terminada mostraban las claves (`notifications.…`,
+  `runs.notify.…`) en lugar de los textos en la portada: es la única pantalla que no descarga `features.json`. Ahora
+  la cabecera la descarga al montarse y se repinta al llegar.
+
 ## [3.18.1] - 2026-12-20
 
 ### Security

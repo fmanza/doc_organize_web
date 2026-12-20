@@ -53,6 +53,8 @@ void i18n.use(initReactI18next).init({
   lng: language,
   fallbackLng: DEFAULT_LANGUAGE,
   interpolation: { escapeValue: false },
+  // Al llegar `features.json`, repintar lo ya montado (la cabecera: campana y avisos de ejecución terminada).
+  react: { bindI18nStore: 'added' },
 });
 document.documentElement.lang = language;
 
