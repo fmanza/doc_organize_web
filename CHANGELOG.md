@@ -5,6 +5,8 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.18.1] - 2026-12-20
+
 ### Security
 
 - Subidas: un envío que pasa 60 s sin mandar datos se corta con 408 (`upload_timeout`) y libera su reserva de cuota al
