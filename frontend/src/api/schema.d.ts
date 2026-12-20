@@ -16676,6 +16676,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description El fichero dejó de llegar a medias (upload_timeout) */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Falta Content-Length (upload_length_required) */
             411: {
                 headers: {

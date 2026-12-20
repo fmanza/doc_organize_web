@@ -2900,7 +2900,8 @@
       "unknown": "error inesperado",
       "too_many_files": "pasa del número de ficheros por subida",
       "invalid_path": "subcarpeta no válida",
-      "upload_length_required": "el navegador no indicó el tamaño"
+      "upload_length_required": "el navegador no indicó el tamaño",
+      "upload_timeout": "el fichero dejó de llegar a medias"
     },
     "subpath": "Subcarpeta (opcional)",
     "subpathHelp": "Dentro de «_subidas»; usa «/» para varios niveles (hasta 5).",

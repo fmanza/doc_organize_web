@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import os
 import uuid
 import zipfile
 from collections.abc import Callable
@@ -367,6 +368,96 @@ def test_failed_receive_releases_the_reservation(
     service.expire_quarantine(db, migrated)
     db.expire_all()
     assert db.get(Upload, orphan.id) is None  # la reserva de un proceso caído no bloquea la cuota
+
+
+def test_stalled_upload_is_cut_and_releases_its_reservation(
+    db: Session, migrated: Settings, project: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Una conexión que deja de mandar datos no retiene la cuota hasta la limpieza de una hora."""
+    import asyncio
+    from collections.abc import AsyncIterator
+
+    from app.core.config import get_settings
+    from app.db.models import Project
+    from app.domain.identity.audit import CLI_CONTEXT
+    from app.domain.projects.service import ProjectAccess
+    from app.domain.settings.service import effective_settings
+    from app.domain.uploads import service
+    from app.domain.uploads.errors import UploadTimeoutError
+
+    monkeypatch.setattr(service, "RECEIVING_IDLE_SECONDS", 0.05)
+    proj = db.get(Project, project["id"])
+    assert proj is not None
+    actor = db.get(User, proj.created_by)
+    assert actor is not None
+
+    async def stalled() -> AsyncIterator[bytes]:
+        yield PDF[:10]
+        await asyncio.sleep(5)
+        yield PDF[10:]
+
+    with pytest.raises(UploadTimeoutError):
+        asyncio.run(
+            service.receive(
+                db,
+                effective_settings(db, get_settings()),
+                ProjectAccess(project=proj, role="owner"),
+                stalled(),
+                batch_id=str(uuid.uuid4()),
+                folder="2024",
+                name="a.pdf",
+                size=len(PDF),
+                scan_after=False,
+                actor=actor,
+                ctx=CLI_CONTEXT,
+            )
+        )
+    assert db.scalar(select(func.count()).select_from(Upload)) == 0
+    assert not any(p.is_file() for p in service.quarantine_dir(migrated).rglob("*"))
+
+
+def test_publish_never_overwrites_and_keeps_numbering(tmp_path: Path) -> None:
+    from app.domain.uploads import service
+
+    root = tmp_path / "ubicacion"
+    (root / "2024").mkdir(parents=True)
+    source = tmp_path / "a.pdf"
+    source.write_bytes(PDF)
+    names = [service.publish(root, "2024", "a.pdf", source, timeout=5, subpath="x/y") for _ in range(3)]
+
+    assert names == ["_subidas/x/y/a.pdf", "_subidas/x/y/a (2).pdf", "_subidas/x/y/a (3).pdf"]
+    assert sorted(p.name for p in (root / "2024" / "_subidas" / "x" / "y").iterdir()) == [
+        "a (2).pdf",
+        "a (3).pdf",
+        "a.pdf",
+    ]
+
+
+@pytest.mark.posix_paths
+def test_symlink_swapped_in_after_the_check_is_not_followed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Sin carrera entre comprobar y usar: aunque la carpeta pase a ser un enlace justo al abrirla, no se sigue."""
+    from app.domain.uploads import service
+
+    assert service._FD_WALK
+    root = tmp_path / "ubicacion"
+    (root / "2024" / "_subidas").mkdir(parents=True)
+    outside = tmp_path / "fuera"
+    outside.mkdir()
+    source = tmp_path / "a.pdf"
+    source.write_bytes(PDF)
+    real_open_dir = service._open_dir
+
+    def swap(name: str, dir_fd: int) -> int:
+        if name == "dentro":  # el atacante cambia la carpeta por un enlace tras crearla
+            os.mkdir(name, dir_fd=dir_fd)
+            os.rmdir(name, dir_fd=dir_fd)
+            os.symlink(outside, name, dir_fd=dir_fd)
+        return real_open_dir(name, dir_fd)
+
+    monkeypatch.setattr(service, "_open_dir", swap)
+    with pytest.raises(OSError):
+        service.publish(root, "2024", "a.pdf", source, timeout=5, subpath="dentro")
+    assert not any(outside.iterdir())
 
 
 def test_subfolders_keep_their_structure(

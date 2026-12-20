@@ -5,6 +5,14 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+### Security
+
+- Subidas: un envío que pasa 60 s sin mandar datos se corta con 408 (`upload_timeout`) y libera su reserva de cuota al
+  momento, en lugar de retenerla hasta la limpieza de una hora.
+- Subidas: en Linux la publicación recorre `_subidas/<subcarpeta>` por descriptores (`O_NOFOLLOW`, `dir_fd`): cambiar
+  una carpeta por un enlace entre la comprobación y la escritura ya no la saca de la ubicación. El nombre final se
+  fija con `link`, que no pisa un fichero aparecido mientras tanto.
+
 ## [3.18.0] - 2026-12-11
 
 ### Added

@@ -84,6 +84,7 @@ def get_options(project_id: int, user: CurrentUser, db: DbSession, settings: Set
     responses={
         **_ERRORS,
         411: {"description": "Falta Content-Length (upload_length_required)"},
+        408: {"description": "El fichero dejó de llegar a medias (upload_timeout)"},
         413: {"description": "Pasa del tamaño por fichero o de la cuota (upload_too_large)"},
         422: {"description": "Nombre, tipo o carpeta no válidos (upload_rejected, con reason)"},
         429: {"description": "Demasiados ficheros en la subida o cuota del día agotada (upload_quota)"},

@@ -2900,7 +2900,8 @@
       "unknown": "unexpected error",
       "too_many_files": "over the number of files per upload",
       "invalid_path": "invalid subfolder",
-      "upload_length_required": "the browser did not send the size"
+      "upload_length_required": "the browser did not send the size",
+      "upload_timeout": "the file stopped arriving halfway"
     },
     "subpath": "Subfolder (optional)",
     "subpathHelp": "Inside «_subidas»; use «/» for several levels (up to 5).",
