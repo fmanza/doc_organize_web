@@ -1,3 +1,4 @@
+import { getDefaultZIndex } from '@mantine/core';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -5,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { callsTo, session, stubApi, USER } from '../../test/api';
 import { PROJECT, runOut } from '../../test/fixtures';
 import { renderRoute, renderWithProviders } from '../../test/render';
+import { TOAST_Z_INDEX } from './RunNotifier';
 import { RunResult } from './RunResult';
 
 type Listener = (event: MessageEvent<string>) => void;
@@ -383,6 +385,11 @@ describe('Fase 10', () => {
 
       expect(await screen.findByText('Escaneo ha terminado')).toBeInTheDocument();
       expect(screen.getByText(/Terminó bien en «Proyecto A»/)).toBeInTheDocument();
+      // Debajo de los diálogos: no tapa su botón principal (fallo intermitente de projects.spec.ts en el CI).
+      const stack = screen.getByText('Escaneo ha terminado').closest<HTMLElement>('[role="status"]');
+      expect(Number(stack?.style.zIndex)).toBe(TOAST_Z_INDEX);
+      expect(TOAST_Z_INDEX).toBeLessThan(getDefaultZIndex('modal'));
+      expect(TOAST_Z_INDEX).toBeGreaterThan(getDefaultZIndex('app'));
     } finally {
       vi.useRealTimers();
     }

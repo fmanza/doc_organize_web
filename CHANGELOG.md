@@ -10,6 +10,8 @@ ROADMAP (`0.<fase+1>.0`).
 - La campana de notificaciones y los avisos de ejecución terminada mostraban las claves (`notifications.…`,
   `runs.notify.…`) en lugar de los textos en la portada: es la única pantalla que no descarga `features.json`. Ahora
   la cabecera la descarga al montarse y se repinta al llegar.
+- El aviso de «… ha terminado» se pinta debajo de los diálogos: abajo a la derecha tapaba su botón principal («Crear
+  proyecto», «Guardar») hasta que se cerraba (también el origen de un fallo intermitente de `projects.spec.ts`).
 
 ## [3.18.1] - 2026-12-20
 
