@@ -5,6 +5,8 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.18.2] - 2026-12-21
+
 ### Fixed
 
 - La campana de notificaciones y los avisos de ejecución terminada mostraban las claves (`notifications.…`,
