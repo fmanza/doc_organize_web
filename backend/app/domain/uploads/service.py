@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
 import os
@@ -38,6 +39,7 @@ from app.domain.uploads.errors import (
     UploadQuotaError,
     UploadRejectedError,
     UploadsDisabledError,
+    UploadTimeoutError,
     UploadTooLargeError,
 )
 from app.integrations.clamav import Scanner
@@ -118,6 +120,9 @@ def options(db: Session, settings: Settings, access: ProjectAccess, user: User) 
 MAX_OPEN_RECEIVING: Final = 6
 #: Una reserva ``receiving`` más vieja que esto es de un proceso que se cayó a medias: la limpieza la borra.
 RECEIVING_STALE: Final = timedelta(hours=1)
+#: Segundos sin recibir nada a partir de los que se corta la subida y se libera su reserva (una conexión lenta o
+#: abandonada no retiene la cuota hasta ``RECEIVING_STALE``).
+RECEIVING_IDLE_SECONDS: float = 60
 
 
 def _reserve(
@@ -207,6 +212,7 @@ async def receive(
         UploadRejectedError: Nombre, subcarpeta o extensión no válidos, o carpeta que no es del proyecto.
         UploadQuotaError: Demasiados ficheros en la subida o a la vez, o cuota del día agotada.
         UploadTooLargeError: Pasa del tamaño por fichero, de lo que queda de la cuota o de lo declarado.
+        UploadTimeoutError: Pasaron ``RECEIVING_IDLE_SECONDS`` sin recibir nada (la reserva se libera).
     """
     project = access.project
     if _unavailable_reason(settings, project) is not None:
@@ -238,7 +244,14 @@ async def receive(
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("xb") as handle:
-            async for chunk in chunks:
+            pending = aiter(chunks)
+            while True:
+                try:
+                    chunk = await asyncio.wait_for(anext(pending), RECEIVING_IDLE_SECONDS)
+                except StopAsyncIteration:
+                    break
+                except TimeoutError:
+                    raise UploadTimeoutError("El fichero dejó de llegar a medias.") from None
                 received += len(chunk)
                 if received > size:
                     raise UploadTooLargeError("El fichero es más grande de lo declarado.")
@@ -341,7 +354,8 @@ def _unique(target_dir: Path, name: str) -> Path:
 
 
 def _enter(parent: Path, name: str, root: Path) -> Path:
-    """``parent/name`` como carpeta (la crea si falta), sin seguir enlaces y sin salir de ``root``."""
+    """``parent/name`` como carpeta (la crea si falta), sin seguir enlaces y sin salir de ``root`` (camino por rutas,
+    para sistemas sin ``dir_fd``; tiene una carrera entre comprobar y usar que ``_publish_fd`` no tiene)."""
     child = parent / name
     if child.is_symlink():
         raise OSError("La carpeta de subidas contiene un enlace")
@@ -353,29 +367,82 @@ def _enter(parent: Path, name: str, root: Path) -> Path:
     return child
 
 
+#: Recorrido por descriptores (Linux, el contenedor): cada nivel se abre relativo al anterior con ``O_NOFOLLOW``, así
+#: que cambiar una carpeta por un enlace entre la comprobación y el uso no saca la escritura de la ubicación.
+_FD_WALK: Final = (
+    hasattr(os, "O_NOFOLLOW")
+    and hasattr(os, "O_DIRECTORY")
+    and {os.open, os.mkdir, os.stat, os.link, os.unlink} <= os.supports_dir_fd
+)
+
+
+def _open_dir(name: str, dir_fd: int) -> int:
+    """Abre (creándola si falta) la carpeta ``name`` dentro de ``dir_fd`` sin seguir enlaces."""
+    try:
+        os.mkdir(name, 0o755, dir_fd=dir_fd)
+    except FileExistsError:
+        pass
+    return os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=dir_fd)
+
+
+def _publish_fd(base: Path, segments: list[str], name: str, source: Path) -> str:
+    """Copia ``source`` a ``base/segments…`` sin seguir enlaces ni pisar nada; devuelve el nombre final."""
+    fds = [os.open(base, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)]
+    try:
+        for segment in segments:
+            fds.append(_open_dir(segment, fds[-1]))
+        target = fds[-1]
+        part = f"{files.PART_PREFIX}{uuid.uuid4().hex}.part"
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+        try:
+            with source.open("rb") as src, os.fdopen(os.open(part, flags, 0o644, dir_fd=target), "wb") as dst:
+                shutil.copyfileobj(src, dst)
+            stem, dot, ext = name.rpartition(".")
+            number = 1
+            while True:
+                candidate = name if number == 1 else f"{stem} ({number}){dot}{ext}"
+                try:
+                    os.link(part, candidate, src_dir_fd=target, dst_dir_fd=target)  # falla si ya existe: no pisa
+                    return candidate
+                except FileExistsError:
+                    number += 1
+        finally:
+            try:
+                os.unlink(part, dir_fd=target)
+            except FileNotFoundError:
+                pass
+    finally:
+        for fd in fds:
+            os.close(fd)
+
+
 def publish(root: Path, folder: str, name: str, source: Path, *, timeout: float, subpath: str = "") -> str:
     """Copia ``source`` a la carpeta de subidas de ``folder`` (relativa a ``root``), en su subcarpeta ``subpath`` si
     la hay, sin pisar nada; devuelve la ruta publicada relativa a ``folder``.
 
-    Cada nivel se crea o se reutiliza comprobando que no es un enlace ni sale de ``root``.
+    Cada nivel se crea o se reutiliza sin seguir enlaces ni salir de ``root`` (en Linux, por descriptores).
 
     Raises:
         OSError: No se pudo escribir (el temporal ``.part`` se borra) o la ruta no es segura.
     """
     real_root = root.resolve()
     base = resolve_within(root, folder or None, timeout=timeout).absolute
-    target_dir = _enter(base, files.UPLOAD_DIR, real_root)
-    for segment in files.safe_subpath(subpath).split("/") if subpath else ():
-        target_dir = _enter(target_dir, segment, real_root)
-    part = target_dir / f"{files.PART_PREFIX}{uuid.uuid4().hex}.part"
-    try:
-        shutil.copyfile(source, part)
-        final = _unique(target_dir, name)
-        os.replace(part, final)
-    finally:
-        part.unlink(missing_ok=True)
-    relative = "/".join(p for p in (files.UPLOAD_DIR, subpath, final.name) if p)
-    return relative
+    segments = [files.UPLOAD_DIR, *(files.safe_subpath(subpath).split("/") if subpath else ())]
+    if _FD_WALK:
+        final_name = _publish_fd(base, segments, name, source)
+    else:
+        target_dir = base
+        for segment in segments:
+            target_dir = _enter(target_dir, segment, real_root)
+        part = target_dir / f"{files.PART_PREFIX}{uuid.uuid4().hex}.part"
+        try:
+            shutil.copyfile(source, part)
+            final = _unique(target_dir, name)
+            os.replace(part, final)
+        finally:
+            part.unlink(missing_ok=True)
+        final_name = final.name
+    return "/".join(p for p in (files.UPLOAD_DIR, subpath, final_name) if p)
 
 
 @dataclass(frozen=True)

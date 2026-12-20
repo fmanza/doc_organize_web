@@ -28974,6 +28974,9 @@
           "404": {
             "description": "Proyecto o subida no encontrados"
           },
+          "408": {
+            "description": "El fichero dejó de llegar a medias (upload_timeout)"
+          },
           "411": {
             "description": "Falta Content-Length (upload_length_required)"
           },

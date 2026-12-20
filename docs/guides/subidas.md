@@ -49,7 +49,7 @@ Ajustes de **Administración → Ajustes → Almacenamiento**:
 | Subida diaria por proyecto | 5120 MB (últimas 24 h; 0 = sin límite) |
 
 La cuota se **reserva** al empezar cada fichero con el tamaño que declara el navegador, así que varios envíos a la vez
-(o varios procesos web) no pueden pasarse de ella; si un envío se corta, la reserva se libera (o se borra sola pasada
-una hora si el proceso se cayó).
+(o varios procesos web) no pueden pasarse de ella; si un envío se corta o pasa **60 segundos sin mandar datos**, se
+cancela y la reserva se libera al momento (o se borra sola pasada una hora si el proceso se cayó).
 
 Cada subida queda en la auditoría (`project.upload`) y en la lista **Últimas subidas** de la tarjeta, con su estado.

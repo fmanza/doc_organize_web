@@ -44,6 +44,14 @@ class UploadLengthRequiredError(AppError):
     code = "upload_length_required"
 
 
+class UploadTimeoutError(AppError):
+    """El navegador dejó de mandar el fichero a medias (se libera su reserva de cuota)."""
+
+    status = 408
+    title = "Subida interrumpida"
+    code = "upload_timeout"
+
+
 class UploadQuotaError(AppError):
     """Demasiados ficheros en la subida o cuota del día agotada."""
 
