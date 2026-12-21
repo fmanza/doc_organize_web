@@ -52,7 +52,7 @@ def _aggregates(db_ok: bool) -> tuple[LocationsHealth, WorkerHealth]:
         return "unknown", "unknown"
     try:
         with sessionmaker(bind=get_engine())() as db:
-            return aggregate_status(db), workers.health(db, get_settings())  # type: ignore[return-value]
+            return aggregate_status(db), workers.health(db, get_settings())
     except SQLAlchemyError:
         return "unknown", "unknown"  # p. ej. antes de aplicar las migraciones
 

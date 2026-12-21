@@ -1,5 +1,5 @@
 import { useMantineColorScheme } from '@mantine/core';
-import { useEffect } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 
 import { useMe } from '../features/auth/useAuth';
 
@@ -13,12 +13,16 @@ export function ColorSchemeSync() {
   const { colorScheme, setColorScheme } = useMantineColorScheme();
   const wanted = me?.color_scheme;
 
-  useEffect(() => {
-    if (wanted && wanted !== colorScheme) {
-      setColorScheme(wanted);
+  // Lee el `colorScheme` del momento sin ser dependencia del efecto: este solo corre cuando cambia el del servidor
+  // (`colorScheme` cambia también por otra pestaña, y eso no se deshace aquí).
+  const apply = useEffectEvent((scheme: typeof wanted) => {
+    if (scheme && scheme !== colorScheme) {
+      setColorScheme(scheme);
     }
-    // Solo cuando cambia el del servidor: `colorScheme` cambia también por otra pestaña, y eso no se deshace aquí.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
+
+  useEffect(() => {
+    apply(wanted);
   }, [wanted]);
 
   return null;

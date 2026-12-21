@@ -87,7 +87,7 @@ class FieldView:
     value: str | None
     hint: str | None
     undecryptable: bool = False
-    task: str | None = None
+    task: TaskKey | None = None
     stale: bool = False
 
 
@@ -159,8 +159,8 @@ def _family_view(settings: Settings, spec: FamilySpec, rows: dict[tuple[str, str
     configured = all(value for (view, value) in views if view.required)
     values = {view.name: value for view, value in views if value}
     fields = [
-        replace(view, stale=_is_stale(values, rows, spec.key, view.task))  # type: ignore[arg-type]
-        if view.name.startswith("destination_") and view.value
+        replace(view, stale=_is_stale(values, rows, spec.key, view.task))
+        if view.name.startswith("destination_") and view.value and view.task is not None
         else view
         for view, _ in views
     ]
@@ -187,10 +187,10 @@ def destination_fingerprint(values: Mapping[str, str], task: TaskKey) -> str:
     return hashlib.sha256("\x1f".join((model, base_url, key)).encode("utf-8")).hexdigest()[:16]
 
 
-def _is_stale(values: Mapping[str, str], rows: dict[tuple[str, str], AiSetting], family: str, task: str) -> bool:
+def _is_stale(values: Mapping[str, str], rows: dict[tuple[str, str], AiSetting], family: str, task: TaskKey) -> bool:
     """Si el destino guardado de ``task`` se clasificó con otro modelo, otra URL u otra clave (o sin huella)."""
     row = rows.get((family, _fingerprint_field(task)))
-    return row is None or row.value != destination_fingerprint(values, task)  # type: ignore[arg-type]
+    return row is None or row.value != destination_fingerprint(values, task)
 
 
 def classified_destination(db: Session, settings: Settings, task: TaskKey) -> str | None:
