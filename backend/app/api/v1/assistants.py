@@ -30,7 +30,7 @@ from app.api.v1.schemas.assistants import (
 from app.db.models import User
 from app.domain.chat import assistants
 from app.domain.chat import service as chat
-from app.domain.chat.assistants import AssistantView
+from app.domain.chat.assistant_specs import AssistantView
 from app.domain.projects import service as projects
 from app.domain.projects.service import ProjectAccess
 

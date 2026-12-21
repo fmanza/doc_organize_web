@@ -10,16 +10,8 @@ import pytest
 from pydantic import ValidationError
 
 from app.domain.chat import answer
-from app.domain.chat.assistants import (
-    BUILTINS,
-    IMPORT_MAX_BYTES,
-    AssistantImportError,
-    AssistantSpec,
-    AssistantVariableError,
-    fill_template,
-    parse_import,
-    render,
-)
+from app.domain.chat.assistant_specs import AssistantImportError, AssistantSpec, AssistantVariableError
+from app.domain.chat.assistants import BUILTINS, IMPORT_MAX_BYTES, fill_template, parse_import, render
 
 
 def _spec(**data: Any) -> AssistantSpec:

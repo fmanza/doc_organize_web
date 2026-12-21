@@ -8,7 +8,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.domain.chat.assistants import AssistantExport, AssistantSpec
+from app.domain.chat.assistant_specs import AssistantExport, AssistantSpec
 
 __all__ = [
     "AssistantCreate",

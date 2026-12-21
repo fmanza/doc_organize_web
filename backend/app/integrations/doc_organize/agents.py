@@ -227,7 +227,7 @@ class ReviewRequest:
 def _load_context(output_root: Path, name: str, created_at: Any) -> Any:
     from doc_organize import ContextError, ContextRegistry
 
-    from app.integrations.doc_organize.context import _project
+    from app.integrations.doc_organize.context.requests import _project
 
     try:
         return asyncio.run(ContextRegistry().load_context(_project(name, output_root, created_at)))

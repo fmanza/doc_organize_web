@@ -30,10 +30,10 @@ from app.integrations.doc_organize.context import (
     TEMPLATE_SOURCE,
     SourceFolder,
     TemplateInvalidError,
-    _project,
     converted_documents,
     scan_roots,
 )
+from app.integrations.doc_organize.context.requests import _project
 from app.integrations.doc_organize.projects import DocOrganizeOperationError
 
 GoldSource = Literal["xlsx", "decisions"]
