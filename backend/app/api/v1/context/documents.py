@@ -25,6 +25,7 @@ from app.api.v1.schemas import (
     PromptProvenanceOut,
     VersionGroupOut,
 )
+from app.db.json_shapes import AxisSummary
 from app.domain.context import service as context
 from app.domain.projects import service as projects
 
@@ -67,7 +68,7 @@ def get_context(project_id: int, user: CurrentUser, db: DbSession) -> ContextOut
     )
 
 
-def _axes_out(axes: list[dict[str, Any]], counts: dict[tuple[str, str], int]) -> list[ContextAxisOut]:
+def _axes_out(axes: list[AxisSummary], counts: dict[tuple[str, str], int]) -> list[ContextAxisOut]:
     """Ejes de ``project_contexts.taxonomy_axes`` con cuántos documentos tiene cada valor."""
     return [
         ContextAxisOut(

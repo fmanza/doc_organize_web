@@ -46,8 +46,15 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING, Any, Final, Literal, TypedDict
+from typing import TYPE_CHECKING, Any, Final
 
+from app.db.json_shapes import (
+    AxisSummary,
+    DecisionIssueSummary,
+    DomainSummary,
+    ProvenanceSummary,
+    VersionGroupSummary,
+)
 from app.integrations.doc_organize.projects import DocOrganizeOperationError
 
 if TYPE_CHECKING:
@@ -226,65 +233,6 @@ class ContextDoc:
     version: str | None = None
     version_group: str | None = None
     is_current: bool | None = None
-
-
-# --- Formas de lo que se guarda en ``project_contexts`` (columnas JSON); verificadas contra doc_organize 3.5.0 -------
-
-
-class DomainSummary(TypedDict):
-    """Un dominio del contexto (``Domain``) sin sus documentos: solo cuántos tiene."""
-
-    slug: str
-    name: str
-    description: str | None
-    status: str
-    documents: int
-
-
-class AxisValueSummary(TypedDict):
-    slug: str
-    name: str
-
-
-class AxisSummary(TypedDict):
-    """Un eje (``TaxonomyAxis``) sin palabras clave ni ejemplos."""
-
-    key: str
-    name: str
-    description: str | None
-    multiple: bool
-    organizes: Literal["folder", "subfolder"] | None
-    values: list[AxisValueSummary]
-
-
-class ProvenanceSummary(TypedDict):
-    """Con qué prompt y modelo se hizo una tarea de IA (``PromptProvenance``)."""
-
-    task: str
-    prompt_id: str
-    version: str
-    source: str
-    sha256: str
-    model: str
-
-
-class DecisionIssueSummary(TypedDict):
-    """Una decisión obsoleta o huérfana (``DecisionIssue``)."""
-
-    decision_id: str
-    document_key: str
-    reason: str
-    detail: str | None
-
-
-class VersionGroupSummary(TypedDict):
-    """Un grupo de versiones (``DocumentVersionGroup``)."""
-
-    key: str
-    members: list[str]
-    versions: list[str]
-    current: str
-    confirmed: bool
 
 
 @dataclass
