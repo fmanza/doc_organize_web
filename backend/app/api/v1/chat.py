@@ -42,7 +42,7 @@ from app.api.v1.schemas.chat import (
 )
 from app.core.config import Settings
 from app.db.models import ContextDocumentAxisValue, Project, ProjectContext, User
-from app.domain.chat import ai_turns, assistants, availability
+from app.domain.chat import ai_turns, assistant_specs, assistants, availability
 from app.domain.chat import service as chat
 from app.domain.chat.ai_turns import AiTurnRequest
 from app.domain.chat.answer import TurnOperation
@@ -274,16 +274,18 @@ def create_turn(
         )
         text, output, outputs = applied.text, applied.output or output, applied.outputs or outputs
         if body.operation == "search" and text and len(text) > SEARCH_TEXT_MAX:
-            raise assistants.AssistantVariableError(f"La búsqueda resultante pasa de {SEARCH_TEXT_MAX} caracteres.")
+            raise assistant_specs.AssistantVariableError(
+                f"La búsqueda resultante pasa de {SEARCH_TEXT_MAX} caracteres."
+            )
     assistant_data = applied.as_request() if applied else None
     assistant_version_id = applied.version_id if applied else None
     if is_ai:
         if body.operation == "answer" and not (text or "").strip():
             raise ChatTextRequiredError("Escribe tu pregunta.")
         if body.operation == "summarize" and not output:
-            raise assistants.AssistantVariableError("Falta el documento que resumir.")
+            raise assistant_specs.AssistantVariableError("Falta el documento que resumir.")
         if body.operation == "compare" and (not outputs or outputs[0] == outputs[1]):
-            raise assistants.AssistantVariableError("Para comparar hacen falta dos documentos distintos.")
+            raise assistant_specs.AssistantVariableError("Para comparar hacen falta dos documentos distintos.")
         ai_request = AiTurnRequest(
             client_turn_id=body.client_turn_id,
             operation=cast(TurnOperation, body.operation),

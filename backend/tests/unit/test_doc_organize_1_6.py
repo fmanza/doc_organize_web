@@ -44,7 +44,7 @@ def test_unclassified_carry_reason_rules_and_properties() -> None:
         _detail("/origen/b.pdf", "incomplete_artifacts"),
     ]
 
-    a, b = context._unclassified(_context(["/origen/a.pdf", "/origen/b.pdf"], details))
+    a, b = context.build._unclassified(_context(["/origen/a.pdf", "/origen/b.pdf"], details))
 
     assert (a.title, a.unclassified_reason, a.rules_domain, a.rules_confidence) == (
         "Política de copias",
@@ -58,7 +58,7 @@ def test_unclassified_carry_reason_rules_and_properties() -> None:
 
 
 def test_a_context_from_1_5_falls_back_to_the_paths() -> None:
-    (doc,) = context._unclassified(_context(["/origen/Informe.DOCX"], []))
+    (doc,) = context.build._unclassified(_context(["/origen/Informe.DOCX"], []))
 
     assert (doc.title, doc.document_type, doc.unclassified_reason) == ("Informe.DOCX", "docx", None)
 
@@ -67,7 +67,7 @@ def test_details_that_do_not_match_the_paths_are_not_used() -> None:
     # La librería ya los alinea al cargar; si aun así no cuadran, mejor sin metadatos que con los de otro documento.
     details = [_detail("/origen/otro.pdf", "below_threshold")]
 
-    (doc,) = context._unclassified(_context(["/origen/a.pdf"], details))
+    (doc,) = context.build._unclassified(_context(["/origen/a.pdf"], details))
 
     assert (doc.source_path, doc.unclassified_reason) == ("/origen/a.pdf", None)
 
