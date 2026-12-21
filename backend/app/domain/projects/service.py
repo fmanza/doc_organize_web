@@ -422,6 +422,8 @@ def create_project(
         )
         db.commit()
     except Exception:
+        # Compensación, no tratamiento: cualquier fallo (SQL, disco, auditoría) deshace la fila y la carpeta recién
+        # creada y se relanza. Acotarla dejaría la carpeta huérfana ante un error no previsto.
         db.rollback()
         if created:
             remove_empty_folder(output.absolute)
