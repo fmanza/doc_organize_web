@@ -270,7 +270,7 @@ def answer_one(
     """
     from app.jobs.operations import chat
 
-    state = chat._State(
+    state = chat.state._State(
         ctx=cast(Any, _Ctx(settings)),
         connection=connection,
         max_calls=settings.chat_ai_max_calls,
@@ -291,8 +291,8 @@ def answer_one(
     )
     state.phase("scope")
     try:
-        outcome = chat._answer(state, cast(Any, project), cast(Any, loaded))
-    except chat._TurnFailed as exc:
+        outcome = chat.respond._answer(state, cast(Any, project), cast(Any, loaded))
+    except chat.state._TurnFailed as exc:
         return exc.code, state
     state.phase("done")
     return outcome, state
@@ -365,13 +365,17 @@ def _skip_generation() -> Callable[[], None]:
 
     def _empty(state: Any, messages: Any, sources: Any, **_: Any) -> Any:
         empty = library.Answer(status="partial")
-        return chat._Checked([], library.Validation(status="partial", checks=(), answer=empty), 0, 0, False)
+        return chat.generate._Checked([], library.Validation(status="partial", checks=(), answer=empty), 0, 0, False)
 
-    original = chat._generate_and_validate
-    setattr(chat, "_generate_and_validate", _empty)  # noqa: B010 - sustitución temporal
+    # Se sustituye en cada módulo que la llama (``answer`` y las operaciones por documento).
+    callers = (chat.respond, chat.documents)
+    original = chat.generate._generate_and_validate
+    for module in callers:
+        setattr(module, "_generate_and_validate", _empty)  # noqa: B010 - sustitución temporal
 
     def _restore() -> None:
-        setattr(chat, "_generate_and_validate", original)  # noqa: B010
+        for module in callers:
+            setattr(module, "_generate_and_validate", original)  # noqa: B010
 
     return _restore
 
@@ -413,12 +417,12 @@ def measure(
         from app.jobs.operations import chat
 
         # El tiempo de los embeddings no se resta al de responder (comparable con la medición sin reordenar).
-        settings.chat_ai_turn_timeout_seconds += int(chat.RERANK_MAX_SECONDS)
+        settings.chat_ai_turn_timeout_seconds += int(chat.respond.RERANK_MAX_SECONDS)
     rows: list[_Row] = []
     candidates: list[str] = []
     similarity_seen: list[float] = []
     from app.domain.chat import rerank as rerank_module
-    from app.jobs.operations import chat as chat_operation
+    from app.jobs.operations.chat import respond as chat_operation
 
     current_fuse = rerank_module.fuse
 
@@ -743,8 +747,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         from app.jobs.operations import chat
 
         rerank_seconds = float(os.environ.get("DOW_MEASURE_RERANK_SECONDS", "120"))
-        chat.RERANK_MAX_SECONDS = rerank_seconds
-        chat.RERANK_TIME_SHARE = 0.75
+        chat.respond.RERANK_MAX_SECONDS = rerank_seconds
+        chat.respond.RERANK_TIME_SHARE = 0.75
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         if args.synthetic or args.conversion is None:

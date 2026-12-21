@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from collections.abc import Callable, Iterator
 from datetime import timedelta
 from typing import Any
@@ -890,17 +891,16 @@ def test_call_cut_by_the_turn_deadline_is_a_timeout(
     """La llamada se acota al tiempo del turno: si se corta por eso, la librería da un error de conexión, pero el turno
     debe decir que se agotó su tiempo (resumir con un modelo local lento), no que no hay conexión."""
     from app.integrations.doc_organize.ai import AiServiceError
-    from app.jobs.operations import chat as chat_op
 
     clock = {"late": 0.0}
-    real = chat_op.time.monotonic
+    real = time.monotonic
 
     def cut(*_args: Any, **_kwargs: Any) -> Any:
         clock["late"] = 10_000.0  # la llamada consumió todo el tiempo del turno
         raise AiServiceError("ai_connection")
 
-    monkeypatch.setattr(chat_op.time, "monotonic", lambda: real() + clock["late"])
-    monkeypatch.setattr(chat_op.library, "generate", cut)
+    monkeypatch.setattr(time, "monotonic", lambda: real() + clock["late"])
+    monkeypatch.setattr(library_answer, "generate", cut)
     turn = _ask(user_client, ready, "turno-ia-plazo", operation="answer", text="luz")
 
     run = _execute(db, turn["run_id"])
@@ -1078,9 +1078,9 @@ def test_accumulated_draft_keeps_the_last_claims() -> None:
 
     got: list[list[str]] = []
     written = [f"parte {i}" for i in range(library_answer.MAX_DRAFT_CLAIMS)]
-    write = chat_op._accumulating(got.append, written)
+    write = chat_op.load._accumulating(got.append, written)
 
-    assert chat_op._accumulating(None, written) is None
+    assert chat_op.load._accumulating(None, written) is None
     assert write is not None
     write(["nueva"])
     assert len(got[0]) == library_answer.MAX_DRAFT_CLAIMS and got[0][-1] == "nueva" and got[0][0] == "parte 1"
@@ -1109,13 +1109,13 @@ def test_copies_of_the_same_text_can_leave_their_slot(
     )
     db.commit()
     per_document: list[int] = []
-    original = chat_operation.retrieve_passages
+    original = chat_operation.respond.retrieve_passages
 
     def _spy(*args: Any, **kwargs: Any) -> Any:
         per_document.append(kwargs["per_document"])
         return original(*args, **kwargs)
 
-    monkeypatch.setattr(chat_operation, "retrieve_passages", _spy)
+    monkeypatch.setattr(chat_operation.respond, "retrieve_passages", _spy)
     litellm.answers["answer"] = grounded()
     turn = _ask(user_client, ready, "turno-ia-copias", operation="answer", text="luz", scope={"corpus": "all"})
 

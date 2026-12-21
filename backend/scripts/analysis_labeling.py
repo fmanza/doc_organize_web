@@ -13,7 +13,7 @@ Trabaja sobre un libro (``build/private/etiquetado_analisis.xlsx``) con dos hoja
     ``--context-documents`` si se da. Si se vuelve a ejecutar, conserva las marcas de las filas que siguen.
 
 ``measure``
-    Ejecuta el análisis de cada petición con el camino del job (``chat._analyze``) contra el LiteLLM de las variables
+    Ejecuta el análisis de cada petición con el camino del job (``chat.documents._analyze``) contra el LiteLLM de las variables
     de doc_organize, y compara lo citado con lo marcado:
 
     - **cobertura**: pasajes marcados ``sí`` citados por algún elemento (o una copia con el mismo texto) / marcados;
@@ -181,7 +181,7 @@ def analyze_one(
     from app.domain.chat import analysis
     from app.jobs.operations import chat
 
-    state = chat._State(
+    state = chat.state._State(
         ctx=cast(Any, _Ctx(settings)),
         connection=connection,
         max_calls=settings.chat_analysis_max_calls,
@@ -202,8 +202,8 @@ def analyze_one(
     )
     state.phase("scope")
     try:
-        outcome = chat._analyze(state, cast(Any, project), cast(Any, loaded))
-    except chat._TurnFailed as exc:
+        outcome = chat.documents._analyze(state, cast(Any, project), cast(Any, loaded))
+    except chat.state._TurnFailed as exc:
         return exc.code, state
     state.phase("done")
     return outcome, state
