@@ -5,6 +5,32 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.18.3] - 2026-12-21
+
+Deuda técnica, sin cambios de comportamiento ni de la API.
+
+### Changed
+
+- Tipado explícito en lugar de `type: ignore`: estado de los turnos de chat, operación del turno, estado agregado de
+  las ubicaciones (`/api/health`) y tareas de los ajustes de IA. `ColorSchemeSync` usa `useEffectEvent` en vez de
+  desactivar la regla de dependencias (#244).
+- Las columnas JSON de `project_contexts` (dominios, ejes, procedencia IA, decisiones y grupos de versiones) y los
+  resultados del contexto en la capa anticorrupción tienen tipos (`TypedDict`) comprobados contra doc_organize 3.5.0
+  (#244).
+- La operación `chat_answer` del worker se divide en el paquete `jobs/operations/chat/` (estado, carga, generación,
+  respuesta, documentos y guardado) (#245).
+- `integrations/doc_organize/context.py` pasa a ser un paquete (peticiones, plantillas, decisiones, rutas, frescura y
+  construcción) y las especificaciones de los asistentes salen a `domain/chat/assistant_specs.py` (#246).
+
+### Fixed
+
+- Ubicaciones: la documentación de despliegue y de carpetas de red monta las ubicaciones también en `worker-chat` y
+  `worker-analysis` (#221).
+
+### Tests
+
+- Crear un proyecto que falla a mitad deshace la fila y la carpeta nueva y no filtra el error (#244).
+
 ## [3.18.2] - 2026-12-21
 
 ### Fixed
