@@ -20,6 +20,10 @@ from app.api.v1.listing import LimitQuery, OffsetQuery
 from app.api.v1.schemas.chat import (
     SEARCH_TEXT_MAX,
     AiTurnOut,
+    AnalysisCreate,
+    AnalysisDocumentOut,
+    AnalysisEstimateOut,
+    AnalysisIn,
     ChatAiOut,
     ChatScopeOptions,
     ConversationCreate,
@@ -429,5 +433,122 @@ def scope_options(project_id: int, user: CurrentUser, db: DbSession, settings: S
             max_passages=settings.chat_ai_max_passages,
             stream=settings.chat_ai_stream,
             local_only_folders=len(project.ai_local_only_folders or []),
+            analysis_enabled=settings.chat_analysis_enabled,
         ),
     )
+
+
+# --- análisis exhaustivo (F3) ---------------------------------------------------------------------------------------
+
+#: Documentos que la estimación lista como mucho (el total va en ``documents``).
+ESTIMATE_ITEMS = 200
+
+_ANALYSIS_ERRORS: dict[int | str, dict[str, Any]] = {
+    **_ERRORS,
+    403: {
+        "description": "Chat desactivado (chat_disabled), análisis desactivado (chat_analysis_disabled) o modo IA no "
+        "disponible (chat_ai_disabled)"
+    },
+    409: {"description": "No hay índice de búsqueda publicado (chat_index_unavailable)"},
+    422: {
+        "description": "Ámbito sin documentos (chat_scope_empty), búsqueda demasiado amplia (search_too_broad) o "
+        "datos no válidos"
+    },
+}
+
+
+def _scope_of(body: AnalysisIn) -> ChatScope:
+    return ChatScope(
+        corpus=body.scope.corpus,
+        versions=body.scope.versions,
+        folders=tuple(body.scope.folders),
+        domains=tuple(body.scope.domains),
+        material_types=tuple(body.scope.material_types),
+        axes=tuple(body.scope.axes),
+    )
+
+
+@router.post(
+    "/{project_id}/conversations/{conversation_id}/analysis/estimate",
+    response_model=AnalysisEstimateOut,
+    summary="Estimar un análisis exhaustivo (sin IA)",
+    responses=_ANALYSIS_ERRORS,
+)
+def estimate_analysis(
+    project_id: int,
+    conversation_id: int,
+    body: AnalysisIn,
+    user: CurrentUser,
+    db: DbSession,
+    settings: SettingsDep,
+) -> AnalysisEstimateOut:
+    """Documentos, pasajes, llamadas, tokens y tiempo que costaría analizar ``text`` en el ámbito, adónde saldría el
+    texto y qué se queda fuera. No llama al modelo ni guarda nada."""
+    project = _project(db, settings, project_id, user)
+    chat.get_conversation(db, project, user, conversation_id)
+    found = ai_turns.require_available(db, settings, project)
+    estimated = ai_turns.analysis_estimate(
+        db, settings, project, _scope_of(body), body.text, whole_scope=body.whole_scope, found=found
+    )
+    return AnalysisEstimateOut(
+        can_run=estimated.can_run,
+        documents=len(estimated.documents),
+        passages=estimated.passages,
+        calls=estimated.calls,
+        prompt_tokens=estimated.prompt_tokens,
+        seconds=estimated.seconds,
+        destination=found.destination,
+        local_only_excluded=estimated.local_only_excluded,
+        truncated=estimated.truncated,
+        unknown_coverage=estimated.unknown_coverage,
+        over=estimated.over,
+        max_passages=settings.chat_analysis_max_passages,
+        max_calls=settings.chat_analysis_max_calls,
+        items=[
+            AnalysisDocumentOut(output=d.output, title=d.document.title, passages=d.passages)
+            for d in estimated.documents[:ESTIMATE_ITEMS]
+        ],
+    )
+
+
+@router.post(
+    "/{project_id}/conversations/{conversation_id}/analysis",
+    response_model=TurnOut,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Lanzar un análisis exhaustivo",
+    responses={
+        **_ANALYSIS_ERRORS,
+        409: {
+            "description": "Sin índice publicado (chat_index_unavailable), turno con IA en curso (chat_turn_active) o "
+            "client_turn_id de otro modo (chat_turn_conflict)"
+        },
+        422: {
+            "description": "Pasa de los topes o no tiene documentos (chat_analysis_too_large, con over), ámbito sin "
+            "documentos (chat_scope_empty) o búsqueda demasiado amplia (search_too_broad)"
+        },
+        429: {"description": "Demasiados turnos con IA en curso del usuario (chat_ai_busy)"},
+    },
+)
+def create_analysis(
+    project_id: int,
+    conversation_id: int,
+    body: AnalysisCreate,
+    user: CurrentUser,
+    db: DbSession,
+    settings: SettingsDep,
+    ctx: Context,
+) -> TurnOut:
+    """Encola el análisis como un turno con IA (``operation=analyze``, cola ``analysis``): el resultado se guarda en la
+    conversación, privado de su autor, con cada elemento citado. Repetir el ``client_turn_id`` devuelve el guardado."""
+    project = _project(db, settings, project_id, user)
+    conversation = chat.get_conversation(db, project, user, conversation_id)
+    ai_turns.check_client_turn(db, conversation, body.client_turn_id, ai=True)
+    request = AiTurnRequest(
+        client_turn_id=body.client_turn_id,
+        operation="analyze",
+        scope=_scope_of(body),
+        text=body.text.strip(),
+        whole_scope=body.whole_scope,
+    )
+    turn, _ = ai_turns.create(db, settings, project, conversation, request, actor=user, ctx=ctx)
+    return _turn_out(chat.revalidate(db, settings, project, [turn])[0])

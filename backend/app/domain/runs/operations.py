@@ -396,6 +396,14 @@ class ChatAnswerParams(_Params):
     turn_id: int = Field(ge=1)
 
 
+class UploadCheckParams(_Params):
+    """Revisión de una subida desde el navegador (web 3.17): tipo, antivirus y publicación. **No se encola por** ``POST
+    /runs``: lo crea ``POST …/uploads/{batch_id}/check``."""
+
+    operation: Literal["upload_check"] = "upload_check"
+    batch_id: str = Field(min_length=1, max_length=36)
+
+
 #: Lo que se puede encolar por ``POST /projects/{id}/runs``.
 RunParams = Annotated[
     NoopParams
@@ -444,7 +452,8 @@ JobParams = Annotated[
     | TaxonomyCheckParams
     | ContextReviewAgentParams
     | ContextAuditParams
-    | ChatAnswerParams,
+    | ChatAnswerParams
+    | UploadCheckParams,
     Field(discriminator="operation"),
 ]
 RUN_PARAMS: Final[TypeAdapter[JobParams]] = TypeAdapter(JobParams)
@@ -509,6 +518,8 @@ OPERATIONS: Final[dict[str, OperationSpec]] = {
     "context_audit": OperationSpec(min_role="viewer"),
     # Chat con IA (fase 13): cualquier miembro, en su propia cola (``worker-chat`` sin Docling); solo por el chat.
     "chat_answer": OperationSpec(min_role="viewer", queue="chat"),
+    # Subidas (web 3.17): solo por ``…/uploads/{batch_id}/check``; publica con un renombrado atómico, sin bloqueo.
+    "upload_check": OperationSpec(min_role="editor"),
 }
 
 

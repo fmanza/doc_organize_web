@@ -36,6 +36,13 @@ Cuando termina una ejecución que lanzaste tú, aparece un aviso abajo a la dere
 enlace a su detalle, estés en la pantalla que estés. Si además quieres que avise el navegador con la pestaña en segundo
 plano, elige «Avisarme en el navegador cuando termine una ejecución» en el menú de tu usuario y acepta el permiso.
 
+### Notificaciones
+
+La campana de la cabecera guarda los avisos de tus ejecuciones terminadas (bien o con error), aunque tuvieras la
+aplicación cerrada cuando acabaron; el número indica cuántas no has leído. Abrir una desde su enlace la marca leída, y
+«Marcar todas leídas» las marca todas. No se avisa de los turnos del chat (ya se ven en la conversación), de las vistas
+previas ni de las ejecuciones canceladas. Las leídas se borran a los 30 días (`DOW_NOTIFICATION_RETENTION_DAYS`).
+
 ## Detalle
 
 - **Progreso**: fase, elementos procesados (de un total, si se conoce) y elemento actual. Se actualiza solo; los

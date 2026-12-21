@@ -281,6 +281,10 @@
       "examples": "Wildcards * and ?, case-insensitive, no “/” or “\\”, up to 30 of 64 characters. Examples: ~$*, @eaDir, #recycle, $RECYCLE.BIN, System Volume Information.",
       "save": "Save patterns",
       "none": "None."
+    },
+    "uploads": {
+      "label": "Accepts uploads from the browser",
+      "help": "Editors of the projects that read from this location can upload documents to the «_subidas» folder of their source folders, after the antivirus."
     }
   },
   "settings": {
@@ -395,6 +399,50 @@
         "label": "Passages to rerank",
         "hint": "Search passages sent to the embeddings model to rerank them on each question."
       },
+      "chat_ai_rerank_k": {
+        "label": "Weight of the top positions when reranking",
+        "hint": "Constant of the search and embeddings combination (RRF). A lower value gives more weight to the top positions of each order."
+      },
+      "chat_ai_prompt_version": {
+        "label": "Prompt version for questions",
+        "hint": "3 (answer_v3) asks the model not to answer when the sources only touch the topic without answering, and to cite every source that contributes. 2 (answer_v2) is the previous version."
+      },
+      "chat_ai_per_document": {
+        "label": "Passages per document",
+        "hint": "For AI questions, the most passages of one document sent to the model. With fewer, more different documents fit."
+      },
+      "chat_ai_skip_copies": {
+        "label": "Do not send copies of the same text",
+        "hint": "For AI questions, if two passages have the same text (a document copied into another), only one is sent and its slot goes to another passage."
+      },
+      "chat_ai_agent": {
+        "label": "Search more before answering (agent mode)",
+        "hint": "For AI questions, the model can run its own searches in the conversation scope before answering. It uses more calls and takes longer; citations are checked the same way."
+      },
+      "chat_ai_agent_max_steps": {
+        "label": "Agent mode calls",
+        "hint": "Most model calls for one question in agent mode, within the maximum calls per turn."
+      },
+      "chat_ai_agent_passages": {
+        "label": "Passages per agent search",
+        "hint": "Most new passages each model search brings in agent mode."
+      },
+      "chat_analysis_enabled": {
+        "label": "Exhaustive analysis",
+        "hint": "In the chat, \"Analyze all\" goes through every document about the request (or the whole scope) and extracts each item with its citation. Its cost is shown before it starts."
+      },
+      "chat_analysis_max_passages": {
+        "label": "Passages per analysis",
+        "hint": "Most passages one analysis can go through. With more, the estimate asks to narrow the request or the scope."
+      },
+      "chat_analysis_max_calls": {
+        "label": "Calls per analysis",
+        "hint": "Most model calls of one analysis. If they run out, the result is partial."
+      },
+      "chat_analysis_timeout_seconds": {
+        "label": "Maximum analysis duration (s)",
+        "hint": "When this time is reached, the analysis stops and leaves a partial result with what it covered."
+      },
       "chat_ai_stream": {
         "label": "Show the answer while it is written",
         "hint": "For AI questions, summaries and comparisons, the text appears as the model writes it, marked \"Unverified\", and is replaced by the answer with its citations checked when it finishes. It does not change the answer or its cost."
@@ -402,6 +450,34 @@
       "chat_retention_days": {
         "label": "Conversation retention (days)",
         "hint": "Conversations with no activity for this long are deleted. 0 = never deleted."
+      },
+      "uploads_enabled": {
+        "label": "Document uploads",
+        "hint": "Allows uploading documents from the browser (the location must allow it and ClamAV must be running)."
+      },
+      "upload_max_file_mb": {
+        "label": "Maximum size per file (MB)",
+        "hint": "From 1 to 2048."
+      },
+      "upload_max_files": {
+        "label": "Files per upload",
+        "hint": "Maximum number of files in one upload."
+      },
+      "upload_user_daily_mb": {
+        "label": "Daily upload per user (MB)",
+        "hint": "In the last 24 h; 0 = no limit."
+      },
+      "upload_project_daily_mb": {
+        "label": "Daily upload per project (MB)",
+        "hint": "In the last 24 h; 0 = no limit."
+      },
+      "upload_scan_after": {
+        "label": "Scan after uploading",
+        "hint": "Default value; the uploader can change it for each upload."
+      },
+      "upload_quarantine_hours": {
+        "label": "Hours in quarantine",
+        "hint": "Files that could not be scanned (antivirus down) are deleted after this time."
       }
     },
     "aiMoved": "AI timeouts, retries and limits are now in",
@@ -652,6 +728,29 @@
       "toggle": "No external AI: {{name}}",
       "tag": "no external AI",
       "tooMany": "At most {{max}} folders."
+    },
+    "schedule": {
+      "title": "Scheduled scan",
+      "intro": "Rescans every folder of the project at the chosen time, without «force reconversion». If another write is running at that moment, that slot is skipped.",
+      "none": "Not scheduled.",
+      "create": "Schedule",
+      "paused": "paused",
+      "summaryDaily": "Every day at {{hour}}:00 ({{zone}}).",
+      "summaryWeekly": "Every {{day}} at {{hour}}:00 ({{zone}}).",
+      "next": "Next: {{when}}.",
+      "frequency": "Frequency",
+      "daily": "Daily",
+      "weekly": "Weekly",
+      "weekday": "Day",
+      "hour": "Time ({{zone}})",
+      "enabled": "Active",
+      "remove": "Remove schedule",
+      "onBehalf": "The scan runs on your behalf: if you can no longer edit the project, it will not start and you will be told.",
+      "last": {
+        "enqueued": "Last time ({{when}}): started.",
+        "skipped_busy": "Last time ({{when}}): skipped because another write was running.",
+        "failed": "Last time ({{when}}): could not start:"
+      }
     }
   },
   "runs": {
@@ -712,7 +811,8 @@
       "taxonomy_check": "Check manifest",
       "context_review_agent": "Reviewer proposals (AI)",
       "context_audit": "Auditor report",
-      "chat_answer": "AI chat answer"
+      "chat_answer": "AI chat answer",
+      "upload_check": "Check upload"
     },
     "phases": {
       "noop": "Test",
@@ -935,7 +1035,12 @@
       "content_not_compared": "Not compared by content (not converted or almost empty)",
       "semantic_threshold": "Similar content threshold",
       "reused": "Chunks taken from the index (no model call)",
-      "embedded": "Chunks sent to the model"
+      "embedded": "Chunks sent to the model",
+      "accepted": "Published",
+      "rejected": "Rejected",
+      "pending": "In quarantine",
+      "scan_run_id": "Scan started",
+      "scan_skipped": "Scan not started"
     },
     "errors": {
       "internal": "Internal error while running the operation.",
@@ -2287,7 +2392,8 @@
       "list": "List",
       "answer": "Ask",
       "summarize": "Summarise a document",
-      "compare": "Compare two versions"
+      "compare": "Compare two versions",
+      "analyze": "Exhaustive analysis"
     },
     "mode": {
       "auto": "Automatic",
@@ -2510,7 +2616,9 @@
         "downgraded_one": "{{count}} statement became an inference: its citation was not enough.",
         "downgraded_other": "{{count}} statements became inferences: their citations were not enough.",
         "other_version_removed_one": "{{count}} statement was removed because it relied only on the other version.",
-        "other_version_removed_other": "{{count}} statements were removed because they relied only on the other version."
+        "other_version_removed_other": "{{count}} statements were removed because they relied only on the other version.",
+        "analysis_budget": "The analysis ran out of calls or time before covering every document.",
+        "analysis_passages_budget": "The analysis had more passages than the maximum: only the first ones were covered."
       },
       "coverage": {
         "not_indexed": "some documents in the scope are not indexed",
@@ -2576,6 +2684,37 @@
       "used": "Assistant {{name}} (v{{version}})",
       "instructionsNote": "This assistant adds its instructions to the request; the citation and abstention rules still prevail.",
       "manage": "Assistants and templates"
+    },
+    "analysis": {
+      "open": "Analyze all…",
+      "title": "Exhaustive analysis",
+      "intro": "Goes through every document about the request (or the whole conversation scope) and extracts each item with its citation. Its cost is estimated first; the model is not called until you start it.",
+      "request": "Items to extract",
+      "requestHint": "Put what to search for in quotes and describe what to extract. For example: \"\\\"service level agreement\\\": each commitment and its value\". Without quotes, every word is searched.",
+      "wholeScope": "Whole scope",
+      "wholeScopeHint": "Goes through every document in the scope, not only those containing a word of the request. It costs more.",
+      "estimate": "Estimate",
+      "launch": "Start the analysis",
+      "cancel": "Cancel",
+      "documents": "Documents",
+      "passages": "Passages",
+      "calls": "Model calls (approx.)",
+      "tokens": "Tokens sent (approx.)",
+      "time": "Time (approx.)",
+      "minutes": "{{value}} min",
+      "destination": "Destination",
+      "unknown": "Not classified",
+      "localOnly_one": "{{count}} document in \"no external AI\" folders is left out.",
+      "localOnly_other": "{{count}} documents in \"no external AI\" folders are left out.",
+      "truncated_one": "{{count}} document is truncated in the index: its end is not covered.",
+      "truncated_other": "{{count}} documents are truncated in the index: their end is not covered.",
+      "unknownCoverage_one": "{{count}} document has unknown coverage.",
+      "unknownCoverage_other": "{{count}} documents have unknown coverage.",
+      "noDocuments": "No document in the scope is about the request: change the words or check \"Whole scope\".",
+      "overPassages": "That is {{passages}} passages and the maximum is {{max}}: narrow the request (quoted phrases) or the scope.",
+      "overCalls": "It would take about {{calls}} calls and the maximum is {{max}}: narrow the request or the scope.",
+      "coverage": "Covered {{done}} of {{total}} documents ({{sent}} of {{passages}} passages): {{elements}} items.",
+      "exportCsv": "Export CSV"
     }
   },
   "assistants": {
@@ -2680,5 +2819,93 @@
       "archivedInUse": "It had already been used in a turn: it was archived instead of deleted.",
       "imported": "Imported as a personal draft."
     }
+  },
+  "notifications": {
+    "label": "Notifications",
+    "labelUnread_one": "Notifications: {{count}} unread",
+    "labelUnread_other": "Notifications: {{count}} unread",
+    "readAll": "Mark all as read",
+    "empty": "No notifications.",
+    "openRun": "Open the run",
+    "openProject": "Open the project",
+    "finished": {
+      "succeeded": "{{operation}} finished successfully.",
+      "failed": "{{operation}} failed.",
+      "cancelled": "{{operation}} was cancelled."
+    },
+    "scheduled": {
+      "succeeded": "The scheduled scan found changes.",
+      "failed": "The scheduled scan failed.",
+      "cancelled": "The scheduled scan was cancelled."
+    },
+    "scheduleFailed": "The scheduled scan could not start: {{reason}}",
+    "reasons": {
+      "project_forbidden": "whoever scheduled it can no longer edit the project.",
+      "schedule_owner_missing": "whoever scheduled it is no longer active; the schedule was turned off.",
+      "quota_exceeded": "the workspace quota was reached.",
+      "too_many_runs": "too many runs are queued.",
+      "folder_not_saved": "a folder is no longer a source folder of the project.",
+      "option_unavailable": "no worker supports a scan option.",
+      "project_not_found": "the project is no longer available.",
+      "unknown": "unexpected error."
+    }
+  },
+  "uploads": {
+    "title": "Upload documents",
+    "intro": "Files go through a quarantine: their content is checked against their type and scanned by the antivirus. Only clean files reach the source folder.",
+    "folder": "Source folder",
+    "scanAfter": "Scan after publishing",
+    "choose": "Choose files…",
+    "limits": "Up to {{size}} per file and {{files}} files per upload. They are published in {{folder}}.",
+    "remaining": "You have {{size}} left today.",
+    "sentOk": "«{{name}}»: in quarantine.",
+    "sentFailed": "«{{name}}»: not uploaded ({{reason}})",
+    "checking": "Checking the files (type and antivirus).",
+    "recent": "Recent uploads",
+    "columns": {
+      "name": "File",
+      "status": "Status",
+      "when": "Uploaded"
+    },
+    "status": {
+      "quarantined": "In quarantine",
+      "accepted": "Published",
+      "rejected_type": "Rejected",
+      "rejected_virus": "Virus",
+      "expired": "Expired",
+      "error": "Error",
+      "receiving": "Receiving"
+    },
+    "unavailable": {
+      "location_not_allowed": "This project's source location does not accept uploads: an administrator enables it on the location.",
+      "location_unavailable": "The source location is not available right now.",
+      "forbidden": "Only an editor or the owner can upload documents.",
+      "unknown": "Uploads are not available right now."
+    },
+    "reasons": {
+      "unsupported_type": "file type not allowed",
+      "type_mismatch": "the content does not match the extension",
+      "macro": "contains macros",
+      "zip_bomb": "suspicious archive",
+      "empty": "is empty",
+      "invalid_name": "invalid name",
+      "folder_not_saved": "the folder is not part of the project",
+      "upload_too_large": "too large",
+      "upload_quota": "upload limit reached",
+      "uploads_disabled": "uploads disabled",
+      "antivirus_unavailable": "the antivirus is not responding; it will be retried",
+      "publish_failed": "could not write to the folder",
+      "unreadable": "could not be read",
+      "missing": "the file is missing",
+      "unknown": "unexpected error",
+      "too_many_files": "over the number of files per upload",
+      "invalid_path": "invalid subfolder",
+      "upload_length_required": "the browser did not send the size",
+      "upload_timeout": "the file stopped arriving halfway"
+    },
+    "subpath": "Subfolder (optional)",
+    "subpathHelp": "Inside «_subidas»; use «/» for several levels (up to 5).",
+    "subpathPlaceholder": "e.g. 2026-12 invoices",
+    "drop": "Drop files or folders here (their structure is kept), or choose them."
   }
 }

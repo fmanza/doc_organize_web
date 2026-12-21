@@ -60,7 +60,7 @@ SourceState = Literal["ok", "changed", "unavailable"]
 TurnState = Literal["queued", "running", "completed", "partial", "error", "cancelled", "interrupted", "restricted"]
 _STORED_STATES: Final = frozenset({"queued", "running", "completed", "partial", "error", "cancelled", "interrupted"})
 #: Operaciones con fuentes guardadas (búsqueda y turnos con IA).
-_WITH_SOURCES: Final = frozenset({"search", "answer", "summarize", "compare"})
+_WITH_SOURCES: Final = frozenset({"search", "answer", "summarize", "compare", "analyze"})
 
 
 def require_enabled(settings: Settings) -> None:

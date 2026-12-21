@@ -237,6 +237,8 @@ class Location(Base):
     latency_ms: Mapped[float | None] = mapped_column(Float, default=None)
     free_bytes: Mapped[int | None] = mapped_column(BigInteger, default=None)
     writable: Mapped[bool | None] = mapped_column(default=None)
+    #: Admite subidas desde el navegador (web 3.17): solo con ``access = rw`` y si lo activa un administrador.
+    uploads_allowed: Mapped[bool] = mapped_column(default=False, server_default=false())
     probed_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), default=None)
     #: Patrones ``fnmatch`` de nombres que no escanea ningún proyecto de esta ubicación de origen (1.4.0).
     ignore_patterns: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
@@ -373,7 +375,7 @@ class ProjectMember(Base):
 
 RunStatus = Literal["queued", "running", "succeeded", "failed", "cancelled"]
 #: ``chat`` (fase 13, migración ``3004``): turnos del chat con IA en un ``worker-chat`` sin Docling.
-RunQueue = Literal["cpu", "gpu", "chat"]
+RunQueue = Literal["cpu", "gpu", "chat", "analysis"]
 ACTIVE_RUN_STATUSES: tuple[RunStatus, ...] = ("queued", "running")
 FINISHED_RUN_STATUSES: tuple[RunStatus, ...] = ("succeeded", "failed", "cancelled")
 
@@ -388,7 +390,7 @@ class Run(Base):
     __tablename__ = "runs"
     __table_args__ = (
         CheckConstraint("status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled')", name="status"),
-        CheckConstraint("queue IN ('cpu', 'gpu', 'chat')", name="queue"),
+        CheckConstraint("queue IN ('cpu', 'gpu', 'chat', 'analysis')", name="queue"),
         Index("ix_runs_claim", "status", "queue", "created_at"),
         Index("ix_runs_project_created", "project_id", "created_at"),
         Index(
@@ -864,7 +866,7 @@ class Conversation(Base):
 
 
 #: Operaciones de un turno: sin IA (fase 12) y con IA (fase 13, cola ``chat``).
-CHAT_AI_OPERATIONS: tuple[str, ...] = ("answer", "summarize", "compare")
+CHAT_AI_OPERATIONS: tuple[str, ...] = ("answer", "summarize", "compare", "analyze")
 #: Estados de un turno con IA que aún no son finales (siguen a su run).
 CHAT_ACTIVE_TURN_STATUSES: tuple[str, ...] = ("queued", "running")
 #: Condición del índice único parcial de turnos con IA activos (migración ``3004``).
@@ -887,7 +889,9 @@ class ChatTurn(Base):
     __table_args__ = (
         UniqueConstraint("conversation_id", "client_turn_id", name="uq_chat_turns_conversation_client"),
         UniqueConstraint("conversation_id", "seq", name="uq_chat_turns_conversation_seq"),
-        CheckConstraint("operation IN ('search', 'count', 'list', 'answer', 'summarize', 'compare')", name="operation"),
+        CheckConstraint(
+            "operation IN ('search', 'count', 'list', 'answer', 'summarize', 'compare', 'analyze')", name="operation"
+        ),
         CheckConstraint(
             "status IN ('queued', 'running', 'completed', 'partial', 'error', 'cancelled', 'interrupted')",
             name="status",
@@ -1016,3 +1020,97 @@ class AssistantVersion(Base):
     examples: Mapped[list[str]] = mapped_column(JSON, default=list)
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), default=None)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+
+
+class Notification(Base):
+    """Aviso para un usuario de que terminó un run suyo (web 3.16). Solo códigos que traduce el frontend: nunca rutas,
+    textos de excepción ni contenido de documentos."""
+
+    __tablename__ = "notifications"
+    __table_args__ = (
+        CheckConstraint("kind IN ('run_finished', 'schedule_failed')", name="kind"),
+        Index("ix_notifications_user_unread", "user_id", "read_at", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    project_id: Mapped[int | None] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), default=None)
+    run_id: Mapped[str | None] = mapped_column(ForeignKey("runs.id", ondelete="SET NULL"), default=None)
+    kind: Mapped[str] = mapped_column(String(32))
+    operation: Mapped[str | None] = mapped_column(String(32), default=None)
+    status: Mapped[str | None] = mapped_column(String(16), default=None)
+    error_code: Mapped[str | None] = mapped_column(String(64), default=None)
+    #: Lanzado por la programación del proyecto (y no a mano).
+    scheduled: Mapped[bool] = mapped_column(default=False, server_default=false())
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    read_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), default=None)
+
+
+class ScanSchedule(Base):
+    """Re-escaneo programado de un proyecto (web 3.16): diario o semanal a una hora, en nombre de ``owner_id``."""
+
+    __tablename__ = "scan_schedules"
+    __table_args__ = (
+        CheckConstraint("frequency IN ('daily', 'weekly')", name="frequency"),
+        CheckConstraint("hour BETWEEN 0 AND 23", name="hour"),
+        CheckConstraint("weekday IS NULL OR weekday BETWEEN 0 AND 6", name="weekday"),
+        Index("ix_scan_schedules_due", "enabled", "next_run_at"),
+    )
+
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True)
+    owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), default=None)
+    #: Opciones del escaneo (carpetas y opciones de conversión); nunca ``force`` ni vista previa.
+    params: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    frequency: Mapped[str] = mapped_column(String(8))
+    weekday: Mapped[int | None] = mapped_column(Integer, default=None)
+    hour: Mapped[int] = mapped_column(Integer)
+    enabled: Mapped[bool] = mapped_column(default=True)
+    next_run_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), default=None)
+    last_fired_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), default=None)
+    last_run_id: Mapped[str | None] = mapped_column(ForeignKey("runs.id", ondelete="SET NULL"), default=None)
+    #: ``enqueued``, ``skipped_busy`` o ``failed`` (con ``last_error_code``).
+    last_status: Mapped[str | None] = mapped_column(String(16), default=None)
+    last_error_code: Mapped[str | None] = mapped_column(String(64), default=None)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+
+
+UploadStatus = Literal["receiving", "quarantined", "accepted", "rejected_type", "rejected_virus", "expired", "error"]
+
+
+class Upload(Base):
+    """Fichero subido desde el navegador (web 3.17): espera en la cuarentena de ``/data/uploads`` hasta que el run
+    ``upload_check`` valida su tipo, lo pasa por el antivirus y, si es correcto, lo publica en la carpeta de subidas
+    de una carpeta de origen del proyecto. Nunca guarda el contenido; los rechazados se borran."""
+
+    __tablename__ = "uploads"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('receiving', 'quarantined', 'accepted', 'rejected_type', 'rejected_virus', 'expired', 'error')",
+            name="status",
+        ),
+        Index("ix_uploads_project_created", "project_id", "created_at"),
+        Index("ix_uploads_user_created", "user_id", "created_at"),
+        Index("ix_uploads_batch", "batch_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    batch_id: Mapped[str] = mapped_column(String(36))
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), default=None)
+    #: Carpeta de origen del proyecto (relativa a su ubicación) en cuya carpeta de subidas se publica.
+    folder: Mapped[str] = mapped_column(String(4096))
+    #: Subcarpeta dentro de la carpeta de subidas (``a/b``; vacía = la propia carpeta de subidas), web 3.18.
+    subpath: Mapped[str] = mapped_column(String(512), default="", server_default="")
+    original_name: Mapped[str] = mapped_column(String(255))
+    #: Nombre con el que quedó publicado (relativo a la carpeta de origen), solo si se aceptó.
+    published_name: Mapped[str | None] = mapped_column(String(512), default=None)
+    size_bytes: Mapped[int] = mapped_column(BigInteger)
+    sha256: Mapped[str] = mapped_column(String(64))
+    detected_type: Mapped[str | None] = mapped_column(String(16), default=None)
+    status: Mapped[str] = mapped_column(String(16), default="quarantined")
+    #: Código del rechazo (``type_mismatch``, ``macro``, ``zip_bomb``…) o nombre de la firma del antivirus.
+    reason: Mapped[str | None] = mapped_column(String(128), default=None)
+    scan_after: Mapped[bool] = mapped_column(default=True)
+    run_id: Mapped[str | None] = mapped_column(ForeignKey("runs.id", ondelete="SET NULL"), default=None)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    checked_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), default=None)

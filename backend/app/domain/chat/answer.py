@@ -21,6 +21,8 @@ from app.domain.passages.query import RetrievedPassage
 from app.integrations.doc_organize.answer import Answer, SourceKind, SourceText, StatementCheck, Validation
 
 PROMPT_VERSION: Final = "answer_v2"
+#: Versiones del prompt que se pueden elegir con ``chat_ai_prompt_version`` (F1).
+PROMPT_VERSIONS: Final = ("answer_v2", "answer_v3")
 PROMPTS_DIR: Final = Path(__file__).parent / "prompts"
 #: Estimación conservadora de tokens por caracteres: reparte los pasajes en el presupuesto (sin una petición por pasaje)
 #: y sustituye al recuento del proxy (``count_tokens``, doc_organize 3.0.0, G70) cuando este no sabe contar.
@@ -42,7 +44,7 @@ HISTORY_QUESTIONS: Final = 3
 MIN_CONTEXT_TOKENS: Final = 600
 MAX_QUOTE: Final = 300
 
-TurnOperation = Literal["answer", "summarize", "compare"]
+TurnOperation = Literal["answer", "summarize", "compare", "analyze"]
 Version = Literal["A", "B", "AB"]
 
 _KIND_LABEL: Final[dict[str, str]] = {
@@ -146,6 +148,22 @@ class Selection:
     tokens: int = 0
 
 
+def without_copies(passages: Iterable[RetrievedPassage]) -> list[RetrievedPassage]:
+    """``passages`` sin los que repiten el texto (``content_hash``) de uno anterior, en el mismo orden (F1, mejora A).
+
+    Un pasaje sin huella no se compara con ninguno.
+    """
+    seen: set[str] = set()
+    kept: list[RetrievedPassage] = []
+    for passage in passages:
+        if passage.content_hash and passage.content_hash in seen:
+            continue
+        if passage.content_hash:
+            seen.add(passage.content_hash)
+        kept.append(passage)
+    return kept
+
+
 def select_sources(
     passages: Iterable[RetrievedPassage],
     *,
@@ -191,13 +209,14 @@ def messages_for(
     history: Sequence[str] = (),
     extra: str | None = None,
     instructions: str | None = None,
+    version: str = PROMPT_VERSION,
 ) -> list[dict[str, str]]:
     """Mensajes de sistema y de usuario: instrucciones del prompt versionado, la petición, el contexto de la
     conversación (no es fuente) y las fuentes como datos.
 
     ``instructions`` (fase 14): las del asistente elegido. Van en el mensaje del **usuario**, delimitadas y por debajo
     de las reglas del sistema (D5): no pueden cambiar las citas, las fuentes ni el formato JSON."""
-    sections = prompt_sections()
+    sections = prompt_sections(version)
     parts = [sections[operation]]
     if history:
         previous = "\n".join(f"- {q}" for q in history)
@@ -404,7 +423,9 @@ def merge_claims(groups: Iterable[Sequence[ClaimView]]) -> list[ClaimView]:
 
 #: Avisos que significan que algo del ámbito o del documento no llegó al modelo: con cualquiera, la respuesta nunca es
 #: ``complete`` (puerta 4). Además, todos los ``coverage:<motivo>``.
-COVERAGE_WARNINGS: Final = frozenset({"local_only_removed", "context_budget", "summary_budget"})
+COVERAGE_WARNINGS: Final = frozenset(
+    {"local_only_removed", "context_budget", "summary_budget", "analysis_budget", "analysis_passages_budget"}
+)
 
 
 def has_coverage_warning(warnings: Iterable[str]) -> bool:

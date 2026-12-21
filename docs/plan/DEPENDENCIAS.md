@@ -37,6 +37,12 @@ mismo Markdown con 3.0.3 y con 4.0.1. En la misma versión,
 herramientas de desarrollo del frontend, no llega a la imagen) se descarta como riesgo tolerable hasta que eslint y
 typescript-eslint la suban dentro de la regla.
 
+**Actualización completa (2026-12-10)**: `uv lock --upgrade` (91 cambios), frontend, uv 0.13.13 y Node 24.24.0, en tres
+PR. Saltos de major revisados: huggingface-hub 2 (descarga de modelos probada en la imagen), python-dateutil 4
+(transitivo), pymdown-extensions 13 (sitio Zensical) y websockets 17 (uvicorn; la app usa SSE). Decisiones: **torch GPU
+sigue en `pytorch-cu130` (2.14.1)**, porque torch 2.15 solo está en cu132 y exige otro driver; la imagen CPU pasa a 2.15.0.
+Node se queda en la major 24 (la 26 LTS, aparte). TypeScript 7 sigue bloqueado (ADR-001 §5).
+
 ## Backend (`backend/pyproject.toml`)
 
 | Paquete | Para qué | Fase |

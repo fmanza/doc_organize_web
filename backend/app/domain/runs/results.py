@@ -542,6 +542,18 @@ class ContextAuditResult(RunResult):
 # --- chat con IA (fase 13) --------------------------------------------------------------------------------------------
 
 
+class UploadCheckResult(RunResult):
+    """Revisión de una subida: cuántos ficheros se publicaron, se rechazaron, siguen en cuarentena (antivirus sin
+    respuesta) o fallaron, y el escaneo que se lanzó después (o por qué no)."""
+
+    accepted: int | None = None
+    rejected: int | None = None
+    pending: int | None = None
+    errors: int | None = None
+    scan_run_id: str | None = None
+    scan_skipped: str | None = None
+
+
 class ChatAnswerResult(RunResult):
     """Resultado de un turno del chat con IA **sin texto** (ni pregunta, ni respuesta, ni citas): el run lo ven todos
     los miembros del proyecto y la conversación es privada de su autor. Lo que se responde va al turno."""
@@ -564,6 +576,10 @@ class ChatAnswerResult(RunResult):
     embed_model: str | None = None
     embedded: int | None = None
     embed_reused: int | None = None
+    #: Modo agente (F2): por qué terminó el agente, sus llamadas al modelo y las búsquedas que hizo.
+    agent_stop: str | None = None
+    agent_steps: int | None = None
+    agent_searches: int | None = None
 
 
 #: Modelo del resultado de cada operación (las mismas claves que ``OPERATIONS``).
@@ -590,6 +606,7 @@ RESULT_MODELS: Final[dict[str, type[RunResult]]] = {
     "context_review_agent": ContextReviewAgentResult,
     "context_audit": ContextAuditResult,
     "chat_answer": ChatAnswerResult,
+    "upload_check": UploadCheckResult,
 }
 
 

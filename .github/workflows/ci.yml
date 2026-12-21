@@ -16,8 +16,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  UV_VERSION: "0.13.1"
-  NODE_VERSION: "24.21.0"
+  UV_VERSION: "0.13.13"
+  NODE_VERSION: "24.24.0"
 
 # timeout-minutes: un job colgado (compose, E2E) no consume las 6 h por defecto de GitHub Actions.
 jobs:

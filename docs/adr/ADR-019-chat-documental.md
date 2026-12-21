@@ -574,6 +574,40 @@ se citan (en el diagnóstico del §8, sobre todo copias o versiones de una fuent
 | Consulta visual de figuras | Viable: `gpt-4.1` (externo) y `qwen3.5:9b` (local) aceptan imágenes por el proxy (prueba del 2026-12-08); `qwen2.5` 7B las rechaza y `qwen3.8:27b` no respondió en la prueba. Falta decidir el destino de las imágenes (ADR-020) y medir |
 | Reordenación con embeddings | Hecha y desactivada (§11); repetir con un `held_out` mayor o un modelo de embeddings mejor |
 
+**Mejoras simples de F1** (2026-12-10; `dev` de 47 consultas y `held_out` de 21 escritas antes de buscar, `gpt-4.1`,
+3 pasadas por cifra por el ruido de unas 0,08 entre pasadas). Ninguna pasa su puerta; los ajustes quedan con el
+comportamiento anterior por omisión:
+
+| Ajuste | Por omisión | Resultado |
+|---|---|---|
+| `chat_ai_per_document` | 3 | 2 o 4 pasajes por documento no mejora las fuentes que llegan en `dev` |
+| `chat_ai_skip_copies` | desactivado | Saltar copias casi idénticas no mejora en `dev` |
+| `chat_ai_rerank_k` | 60 | k=10 sube las fuentes que llegan en `dev` (0,73 → 0,77) pero no en `held_out` (0,69) |
+| `chat_ai_max_passages` = 20 (ya existía) | 12 | Llegan más fuentes en `held_out` (0,69 → 0,76), pero en `dev` cita menos (0,52 → 0,49), retira más (0,22) y gasta un 63 % más de tokens |
+| `chat_ai_prompt_version` = 3 | 2 | Se abstiene más en `dev` (0,40 → 0,60) pero deja sin responder 2 preguntas con respuesta y retira más (0,24) |
+
+Un umbral de similitud para abstenerse no separa las preguntas con respuesta de las que no la tienen. Con 120
+candidatos están todas las fuentes esperadas: lo que se pierde es el orden y el corte a 12 pasajes, y lo que más
+falla es citar lo que sí llega. La siguiente candidata sigue siendo la búsqueda iterativa con agentes; queda pendiente
+medir Sonnet cuando haya cuota.
+
+**Modo agente de las preguntas (F2)** (2026-12-10, mismo `dev` y modelo, 3 pasadas). Ajuste `chat_ai_agent`
+(desactivado), con `chat_ai_agent_max_steps` (4) y `chat_ai_agent_passages` (6): el modelo parte de las fuentes de
+siempre y puede llamar a `buscar_pasajes(consulta, documento?)`, de solo lectura y dentro del ámbito del turno. Las
+fuentes nuevas las numera el servidor, la respuesta llega por `finish` y pasa la misma validación de citas, y si el
+agente no termina se responde como siempre. En `dev` llegan algo más de fuentes esperadas (0,73 → 0,76) y se abstiene
+mejor (0,40 → 0,60), pero cita menos (0,52 → 0,46) y retira más (0,24), con +55 % de tokens y p95 de 12,4 s. **No pasa
+su puerta**: queda desactivado, sin comprobar en `held_out`, para medirlo con un modelo mejor.
+
+**Análisis exhaustivo (F3)** (2026-12-11, `gpt-4.1`, 2 pasadas). Ajuste `chat_analysis_enabled` (desactivado): «Analizar
+todo…» estima antes (documentos, pasajes, llamadas, tokens) y recorre en la cola `analysis` (servicio `worker-analysis`)
+todos los pasajes que casan con la petición, documento a documento, hasta 300 pasajes y 150 llamadas; une los elementos
+de igual texto conservando sus citas y exporta CSV. Medido con 428 pasajes marcados por una persona en 4 peticiones y 2
+de control. Con el prompt `analysis_v2` (extracción estricta) la cobertura media es 0,74–0,76 y la precisión 0,32
+(puerta: ≥ 0,90 y ≥ 0,80), 0 citas inválidas publicadas, y la petición de control con pasajes candidatos devuelve 10–11
+elementos que no existen. El modelo extrae menciones en vez de los elementos pedidos y el prompt no lo corrige. **No pasa
+su puerta**: queda desactivado, para medirlo con un modelo mejor.
+
 ## Alternativas descartadas
 
 - **Producto externo de chat o RAG** (servidor aparte con su propia autenticación): duplica permisos, tenants,

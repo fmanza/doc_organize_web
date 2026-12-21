@@ -19,6 +19,7 @@ from app.core.config import Settings
 from app.db.models import (
     ACTIVE_RUN_STATUSES,
     DEFAULT_TENANT_ID,
+    Notification,
     Project,
     ProjectMember,
     Run,
@@ -342,6 +343,8 @@ def _move(db: Session, user: User, tenant_id: int, role: TenantRole, *, actor: U
     old = user.tenant_id
     result = db.execute(delete(ProjectMember).where(ProjectMember.user_id == user.id))
     removed = affected_rows(result)
+    # 3.17.1: los avisos de proyectos del tenant anterior se van con las membresías.
+    db.execute(delete(Notification).where(Notification.user_id == user.id, Notification.project_id.is_not(None)))
     user.tenant_id = tenant_id
     user.role_id = role.id
     revoke_user_sessions(db, user.id)

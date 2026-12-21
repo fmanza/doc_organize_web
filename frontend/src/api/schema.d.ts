@@ -556,6 +556,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar notificaciones
+         * @description Las más recientes primero; con ``unread``, solo las sin leer.
+         */
+        get: operations["list_notifications_api_v1_notifications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Marcar todas leídas
+         * @description Marca leídas todas las del usuario.
+         */
+        post: operations["mark_all_read_api_v1_notifications_read_all_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/unread-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Notificaciones sin leer
+         * @description Cuántas hay sin leer (el cliente lo consulta cada poco).
+         */
+        get: operations["unread_count_api_v1_notifications_unread_count_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/{notification_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Marcar leída
+         * @description Marca leída una notificación del usuario; idempotente (una ya leída o ajena no cambia nada).
+         */
+        post: operations["mark_read_api_v1_notifications__notification_id__read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/permissions": {
         parameters: {
             query?: never;
@@ -1360,6 +1440,48 @@ export interface paths {
         patch: operations["rename_conversation_api_v1_projects__project_id__conversations__conversation_id__patch"];
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/conversations/{conversation_id}/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lanzar un análisis exhaustivo
+         * @description Encola el análisis como un turno con IA (``operation=analyze``, cola ``analysis``): el resultado se guarda en la
+         *     conversación, privado de su autor, con cada elemento citado. Repetir el ``client_turn_id`` devuelve el guardado.
+         */
+        post: operations["create_analysis_api_v1_projects__project_id__conversations__conversation_id__analysis_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/conversations/{conversation_id}/analysis/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Estimar un análisis exhaustivo (sin IA)
+         * @description Documentos, pasajes, llamadas, tokens y tiempo que costaría analizar ``text`` en el ámbito, adónde saldría el
+         *     texto y qué se queda fuera. No llama al modelo ni guarda nada.
+         */
+        post: operations["estimate_analysis_api_v1_projects__project_id__conversations__conversation_id__analysis_estimate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/conversations/{conversation_id}/turns": {
         parameters: {
             query?: never;
@@ -1688,6 +1810,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/scan-schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ver programación del escaneo
+         * @description Programación del re-escaneo del proyecto, o ``null`` si no tiene.
+         */
+        get: operations["get_scan_schedule_api_v1_projects__project_id__scan_schedule_get"];
+        /**
+         * Programar el escaneo
+         * @description Crea o cambia el re-escaneo programado (editor o superior). Se lanzará en nombre de quien lo guarda.
+         */
+        put: operations["put_scan_schedule_api_v1_projects__project_id__scan_schedule_put"];
+        post?: never;
+        /**
+         * Quitar programación del escaneo
+         * @description Borra el re-escaneo programado (editor o superior); sin programación no hace nada.
+         */
+        delete: operations["delete_scan_schedule_api_v1_projects__project_id__scan_schedule_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/scanned-folders": {
         parameters: {
             query?: never;
@@ -1755,6 +1905,87 @@ export interface paths {
         get: operations["search_content_api_v1_projects__project_id__search_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Subidas del proyecto
+         * @description Últimas subidas del proyecto y su estado (cualquier miembro).
+         */
+        get: operations["list_uploads_api_v1_projects__project_id__uploads_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/uploads/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Subir un fichero a la cuarentena
+         * @description Guarda el fichero en cuarentena (editor o superior). No llega a la carpeta hasta que lo revise
+         *     ``…/{batch_id}/check``.
+         */
+        put: operations["put_file_api_v1_projects__project_id__uploads_files_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/uploads/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Opciones de subida
+         * @description Si el usuario puede subir a este proyecto, a qué carpetas y con qué límites.
+         */
+        get: operations["get_options_api_v1_projects__project_id__uploads_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/uploads/{batch_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revisar y publicar una subida
+         * @description Encola la revisión (tipo, antivirus y publicación) de lo que el usuario dejó en cuarentena en esa subida.
+         */
+        post: operations["check_batch_api_v1_projects__project_id__uploads__batch_id__check_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2231,6 +2462,27 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AiAnalysisOut
+         * @description Cobertura de un análisis exhaustivo (F3): documentos y pasajes recorridos frente al total, elementos extraídos y
+         *     documentos fuera por «sin IA externa».
+         */
+        AiAnalysisOut: {
+            documents: components["schemas"]["AiDocumentsDoneOut"];
+            /** Elements */
+            elements: number;
+            /**
+             * Local Only Excluded
+             * @default 0
+             */
+            local_only_excluded: number;
+            passages: components["schemas"]["AiPassagesOut"];
+            /**
+             * Whole Scope
+             * @default false
+             */
+            whole_scope: boolean;
+        };
         /** AiCitationOut */
         AiCitationOut: {
             /** Quote */
@@ -2273,6 +2525,13 @@ export interface components {
             removed: string[];
             /** Unchanged */
             unchanged: number;
+        };
+        /** AiDocumentsDoneOut */
+        AiDocumentsDoneOut: {
+            /** Done */
+            done: number;
+            /** Total */
+            total: number;
         };
         /** AiFamilyOut */
         AiFamilyOut: {
@@ -2527,6 +2786,8 @@ export interface components {
              * @default true
              */
             ai_generated: boolean;
+            /** @description analyze: cobertura del análisis exhaustivo */
+            analysis?: components["schemas"]["AiAnalysisOut"] | null;
             /**
              * Budget Dropped
              * @description Pasajes que no cupieron en el contexto del modelo
@@ -2858,6 +3119,84 @@ export interface components {
              * @description Hubo un reintento por citas no válidas
              */
             retried: boolean;
+        };
+        /**
+         * AnalysisCreate
+         * @description Lanzar un análisis ya estimado; ``client_turn_id`` lo hace idempotente, como un turno.
+         */
+        AnalysisCreate: {
+            /** Client Turn Id */
+            client_turn_id: string;
+            scope?: components["schemas"]["ChatScopeIn"];
+            /** Text */
+            text: string;
+            /**
+             * Whole Scope
+             * @default false
+             */
+            whole_scope: boolean;
+        };
+        /** AnalysisDocumentOut */
+        AnalysisDocumentOut: {
+            /** Output */
+            output: string;
+            /** Passages */
+            passages: number;
+            /** Title */
+            title: string;
+        };
+        /**
+         * AnalysisEstimateOut
+         * @description Coste de un análisis, sin IA. ``over``: topes que pasa (``passages``, ``calls``); con alguno, o sin documentos,
+         *     ``can_run`` es falso. ``destination``: adónde sale el texto.
+         */
+        AnalysisEstimateOut: {
+            /** Calls */
+            calls: number;
+            /** Can Run */
+            can_run: boolean;
+            /** Destination */
+            destination: ("local" | "external") | null;
+            /** Documents */
+            documents: number;
+            /**
+             * Items
+             * @description Documentos que se recorrerán (los primeros 200)
+             */
+            items: components["schemas"]["AnalysisDocumentOut"][];
+            /** Local Only Excluded */
+            local_only_excluded: number;
+            /** Max Calls */
+            max_calls: number;
+            /** Max Passages */
+            max_passages: number;
+            /** Over */
+            over: string[];
+            /** Passages */
+            passages: number;
+            /** Prompt Tokens */
+            prompt_tokens: number;
+            /** Seconds */
+            seconds: number;
+            /** Truncated */
+            truncated: number;
+            /** Unknown Coverage */
+            unknown_coverage: number;
+        };
+        /**
+         * AnalysisIn
+         * @description Análisis exhaustivo (F3): la petición (qué elementos extraer) y el ámbito. ``whole_scope`` recorre todo el ámbito;
+         *     sin él, los documentos con algún término de ``text``.
+         */
+        AnalysisIn: {
+            scope?: components["schemas"]["ChatScopeIn"];
+            /** Text */
+            text: string;
+            /**
+             * Whole Scope
+             * @default false
+             */
+            whole_scope: boolean;
         };
         /**
          * ArtifactOut
@@ -3487,6 +3826,12 @@ export interface components {
          *     ``not_classified`` o ``external_not_allowed``.
          */
         ChatAiOut: {
+            /**
+             * Analysis Enabled
+             * @description Análisis exhaustivo activado (F3, ``chat_analysis_enabled``)
+             * @default false
+             */
+            analysis_enabled: boolean;
             /** Available */
             available: boolean;
             /** Destination */
@@ -3536,6 +3881,12 @@ export interface components {
          *     los miembros del proyecto y la conversación es privada de su autor. Lo que se responde va al turno.
          */
         ChatAnswerResult: {
+            /** Agent Searches */
+            agent_searches?: number | null;
+            /** Agent Steps */
+            agent_steps?: number | null;
+            /** Agent Stop */
+            agent_stop?: string | null;
             /** Answer Status */
             answer_status?: string | null;
             /** Calls */
@@ -6419,6 +6770,12 @@ export interface components {
              */
             path: string;
             /**
+             * Uploads Allowed
+             * @description Admite subidas desde el navegador (solo origen de lectura y escritura)
+             * @default false
+             */
+            uploads_allowed: boolean;
+            /**
              * Usage
              * @enum {string}
              */
@@ -6475,6 +6832,12 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Uploads Allowed
+             * @description Admite subidas desde el navegador (web 3.17)
+             * @default false
+             */
+            uploads_allowed: boolean;
             /**
              * Usage
              * @enum {string}
@@ -6539,6 +6902,12 @@ export interface components {
             /** Status Reasons */
             status_reasons: string[] | null;
             /**
+             * Uploads Allowed
+             * @description Admite subidas desde el navegador (web 3.17)
+             * @default false
+             */
+            uploads_allowed: boolean;
+            /**
              * Usage
              * @enum {string}
              */
@@ -6592,6 +6961,11 @@ export interface components {
              * @description Pasarla a otro tenant (si ningún proyecto la usa)
              */
             tenant_id?: number | null;
+            /**
+             * Uploads Allowed
+             * @description Admite subidas desde el navegador (solo origen de lectura y escritura)
+             */
+            uploads_allowed?: boolean | null;
             /** Usage */
             usage?: ("source" | "destination" | "both") | null;
         };
@@ -6916,6 +7290,46 @@ export interface components {
             status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
             /** Workspace Purged */
             workspace_purged: boolean;
+        };
+        /**
+         * NotificationOut
+         * @description Aviso de un run terminado o de un escaneo programado que no se pudo encolar; solo códigos, que traduce el
+         *     cliente.
+         */
+        NotificationOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error Code */
+            error_code: string | null;
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "run_finished" | "schedule_failed";
+            /** Operation */
+            operation: string | null;
+            /** Project Id */
+            project_id: number | null;
+            /** Read At */
+            read_at: string | null;
+            /** Run Id */
+            run_id: string | null;
+            /** Scheduled */
+            scheduled: boolean;
+            /** Status */
+            status: string | null;
+        };
+        /** NotificationPage */
+        NotificationPage: {
+            /** Items */
+            items: components["schemas"]["NotificationOut"][];
+            /** Total */
+            total: number;
         };
         /**
          * OutputAnnotations
@@ -7788,7 +8202,7 @@ export interface components {
              * Operation
              * @enum {string}
              */
-            operation: "noop" | "history_clear" | "project_move" | "project_delete" | "scan" | "export_zip" | "export_xlsx" | "export_site" | "export_ai_bundle" | "search_index" | "dedup_preview" | "dedup_apply" | "context_build" | "context_delete" | "taxonomy_draft" | "context_evaluate" | "context_dry_run" | "taxonomy_agent" | "taxonomy_check" | "context_review_agent" | "context_audit" | "chat_answer";
+            operation: "noop" | "history_clear" | "project_move" | "project_delete" | "scan" | "export_zip" | "export_xlsx" | "export_site" | "export_ai_bundle" | "search_index" | "dedup_preview" | "dedup_apply" | "context_build" | "context_delete" | "taxonomy_draft" | "context_evaluate" | "context_dry_run" | "taxonomy_agent" | "taxonomy_check" | "context_review_agent" | "context_audit" | "chat_answer" | "upload_check";
             /**
              * Status
              * @enum {string}
@@ -7799,7 +8213,7 @@ export interface components {
          * RunOut
          * @description Ejecución con su estado, progreso, resultado y artefactos; ``params`` y ``result`` según ``operation`` (3.0).
          */
-        RunOut: components["schemas"]["NoopRunOut"] | components["schemas"]["HistoryClearRunOut"] | components["schemas"]["ProjectMoveRunOut"] | components["schemas"]["ProjectDeleteRunOut"] | components["schemas"]["ScanRunOut"] | components["schemas"]["ExportZipRunOut"] | components["schemas"]["ExportXlsxRunOut"] | components["schemas"]["ExportSiteRunOut"] | components["schemas"]["ExportAiBundleRunOut"] | components["schemas"]["SearchIndexRunOut"] | components["schemas"]["DedupPreviewRunOut"] | components["schemas"]["DedupApplyRunOut"] | components["schemas"]["ContextBuildRunOut"] | components["schemas"]["ContextDeleteRunOut"] | components["schemas"]["TaxonomyDraftRunOut"] | components["schemas"]["ContextEvaluateRunOut"] | components["schemas"]["ContextDryRunRunOut"] | components["schemas"]["TaxonomyAgentRunOut"] | components["schemas"]["TaxonomyCheckRunOut"] | components["schemas"]["ContextReviewAgentRunOut"] | components["schemas"]["ContextAuditRunOut"] | components["schemas"]["ChatAnswerRunOut"];
+        RunOut: components["schemas"]["NoopRunOut"] | components["schemas"]["HistoryClearRunOut"] | components["schemas"]["ProjectMoveRunOut"] | components["schemas"]["ProjectDeleteRunOut"] | components["schemas"]["ScanRunOut"] | components["schemas"]["ExportZipRunOut"] | components["schemas"]["ExportXlsxRunOut"] | components["schemas"]["ExportSiteRunOut"] | components["schemas"]["ExportAiBundleRunOut"] | components["schemas"]["SearchIndexRunOut"] | components["schemas"]["DedupPreviewRunOut"] | components["schemas"]["DedupApplyRunOut"] | components["schemas"]["ContextBuildRunOut"] | components["schemas"]["ContextDeleteRunOut"] | components["schemas"]["TaxonomyDraftRunOut"] | components["schemas"]["ContextEvaluateRunOut"] | components["schemas"]["ContextDryRunRunOut"] | components["schemas"]["TaxonomyAgentRunOut"] | components["schemas"]["TaxonomyCheckRunOut"] | components["schemas"]["ContextReviewAgentRunOut"] | components["schemas"]["ContextAuditRunOut"] | components["schemas"]["ChatAnswerRunOut"] | components["schemas"]["UploadCheckRunOut"];
         /**
          * RunPage
          * @description Página del historial de ejecuciones.
@@ -8153,6 +8567,38 @@ export interface components {
             workspace_purged: boolean;
         };
         /**
+         * ScanScheduleOut
+         * @description Programación del re-escaneo del proyecto, con la siguiente franja y el resultado del último disparo.
+         */
+        ScanScheduleOut: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Frequency
+             * @enum {string}
+             */
+            frequency: "daily" | "weekly";
+            /** Hour */
+            hour: number;
+            /** Last Error Code */
+            last_error_code: string | null;
+            /** Last Fired At */
+            last_fired_at: string | null;
+            /** Last Run Id */
+            last_run_id: string | null;
+            /** Last Status */
+            last_status: ("enqueued" | "skipped_busy" | "failed") | null;
+            /** Next Run At */
+            next_run_at: string | null;
+            /** Owner Id */
+            owner_id: number | null;
+            scan: components["schemas"]["ScheduleScan"];
+            /** Timezone */
+            timezone: string;
+            /** Weekday */
+            weekday: number | null;
+        };
+        /**
          * ScannedFolderCreate
          * @description Carpeta de origen nueva, relativa a la ubicación de origen del proyecto.
          */
@@ -8201,6 +8647,61 @@ export interface components {
             subpath: string;
             /** Used */
             used: boolean;
+        };
+        /**
+         * ScheduleIn
+         * @description Programación pedida: frecuencia, día (solo semanal, 0 = lunes), hora (en ``schedule_timezone``) y escaneo.
+         */
+        ScheduleIn: {
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /**
+             * Frequency
+             * @enum {string}
+             */
+            frequency: "daily" | "weekly";
+            /** Hour */
+            hour: number;
+            scan?: components["schemas"]["ScheduleScan"];
+            /** Weekday */
+            weekday?: number | null;
+        };
+        /**
+         * ScheduleScan
+         * @description Opciones del escaneo programado: las de un escaneo a mano salvo ``force`` y la vista previa, que piden
+         *     confirmación de una persona.
+         */
+        ScheduleScan: {
+            /**
+             * Extract Images
+             * @default false
+             */
+            extract_images: boolean;
+            /** Folders */
+            folders?: string[];
+            /**
+             * Include Audio Video
+             * @default false
+             */
+            include_audio_video: boolean;
+            /**
+             * Use Gpu
+             * @default false
+             */
+            use_gpu: boolean;
+            /**
+             * Use Ocr
+             * @default true
+             */
+            use_ocr: boolean;
+            /**
+             * Use Picture Description
+             * @default false
+             */
+            use_picture_description: boolean;
         };
         /** ScopeAxisOut */
         ScopeAxisOut: {
@@ -9285,7 +9786,7 @@ export interface components {
              * Operation
              * @enum {string}
              */
-            operation: "search" | "count" | "list" | "answer" | "summarize" | "compare";
+            operation: "search" | "count" | "list" | "answer" | "summarize" | "compare" | "analyze";
             /** Request */
             request: {
                 [key: string]: unknown;
@@ -9315,6 +9816,177 @@ export interface components {
         TurnPage: {
             /** Items */
             items: components["schemas"]["TurnOut"][];
+            /** Total */
+            total: number;
+        };
+        /** UnreadCountOut */
+        UnreadCountOut: {
+            /** Unread */
+            unread: number;
+        };
+        /**
+         * UploadCheckParamsOut
+         * @description Parámetros de la revisión de una subida (web 3.17).
+         */
+        UploadCheckParamsOut: {
+            /** Batch Id */
+            batch_id: string;
+            /**
+             * Operation
+             * @default upload_check
+             * @constant
+             */
+            operation: "upload_check";
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * UploadCheckResult
+         * @description Revisión de una subida: cuántos ficheros se publicaron, se rechazaron, siguen en cuarentena (antivirus sin
+         *     respuesta) o fallaron, y el escaneo que se lanzó después (o por qué no).
+         */
+        UploadCheckResult: {
+            /** Accepted */
+            accepted?: number | null;
+            /** Errors */
+            errors?: number | null;
+            /** Pending */
+            pending?: number | null;
+            /** Rejected */
+            rejected?: number | null;
+            /** Scan Run Id */
+            scan_run_id?: string | null;
+            /** Scan Skipped */
+            scan_skipped?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** UploadCheckRunOut */
+        UploadCheckRunOut: {
+            /**
+             * Ai Usage
+             * @description Consumo de IA por tarea (solo en el detalle de una ejecución; 2.1)
+             */
+            ai_usage?: components["schemas"]["AiUsageRowOut"][];
+            /** Artifacts */
+            artifacts: components["schemas"]["ArtifactOut"][];
+            /** Can Cancel */
+            can_cancel: boolean;
+            /** Cancel Requested */
+            cancel_requested: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By Username */
+            created_by_username: string | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Error Message */
+            error_message: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Id */
+            id: string;
+            /** Is Write */
+            is_write: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            operation: "upload_check";
+            params: components["schemas"]["UploadCheckParamsOut"];
+            progress: components["schemas"]["RunProgress"] | null;
+            /** Project Id */
+            project_id: number | null;
+            /** Project Name */
+            project_name: string | null;
+            /**
+             * Queue
+             * @enum {string}
+             */
+            queue: "cpu" | "gpu" | "chat";
+            result: components["schemas"]["UploadCheckResult"] | null;
+            /** Started At */
+            started_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+            /** Workspace Purged */
+            workspace_purged: boolean;
+        };
+        /** UploadOptionsOut */
+        UploadOptionsOut: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Extensions
+             * @description Extensiones admitidas (sin punto), para no enviar lo que se rechazaría
+             */
+            extensions: string[];
+            /** Folders */
+            folders: string[];
+            /** Max File Bytes */
+            max_file_bytes: number;
+            /** Max Files */
+            max_files: number;
+            /**
+             * Reason
+             * @description Por qué no se puede subir (uploads_disabled, location_not_allowed…)
+             */
+            reason: string | null;
+            /**
+             * Remaining Bytes
+             * @description Lo que queda de la cuota de hoy; null sin límite
+             */
+            remaining_bytes: number | null;
+            /**
+             * Scan After
+             * @description Valor por omisión de «escanear después» (ajuste upload_scan_after)
+             */
+            scan_after: boolean;
+        };
+        /** UploadOut */
+        UploadOut: {
+            /** Batch Id */
+            batch_id: string;
+            /** Checked At */
+            checked_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Detected Type */
+            detected_type: string | null;
+            /** Folder */
+            folder: string;
+            /** Id */
+            id: number;
+            /** Original Name */
+            original_name: string;
+            /** Published Name */
+            published_name: string | null;
+            /** Reason */
+            reason: string | null;
+            /** Run Id */
+            run_id: string | null;
+            /** Scan After */
+            scan_after: boolean;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Status */
+            status: string;
+            /** User Id */
+            user_id: number | null;
+        };
+        /** UploadPage */
+        UploadPage: {
+            /** Items */
+            items: components["schemas"]["UploadOut"][];
             /** Total */
             total: number;
         };
@@ -11016,6 +11688,134 @@ export interface operations {
             };
             /** @description No existe */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_notifications_api_v1_notifications_get: {
+        parameters: {
+            query?: {
+                unread?: boolean;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPage"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_all_read_api_v1_notifications_read_all_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    unread_count_api_v1_notifications_unread_count_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadCountOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    mark_read_api_v1_notifications__notification_id__read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notification_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -14008,6 +14808,137 @@ export interface operations {
             };
         };
     };
+    create_analysis_api_v1_projects__project_id__conversations__conversation_id__analysis_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+                conversation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnalysisCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TurnOut"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Chat desactivado (chat_disabled), análisis desactivado (chat_analysis_disabled) o modo IA no disponible (chat_ai_disabled) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o conversación no encontrados (o sin acceso: las conversaciones son privadas) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sin índice publicado (chat_index_unavailable), turno con IA en curso (chat_turn_active) o client_turn_id de otro modo (chat_turn_conflict) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Pasa de los topes o no tiene documentos (chat_analysis_too_large, con over), ámbito sin documentos (chat_scope_empty) o búsqueda demasiado amplia (search_too_broad) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Demasiados turnos con IA en curso del usuario (chat_ai_busy) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    estimate_analysis_api_v1_projects__project_id__conversations__conversation_id__analysis_estimate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+                conversation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnalysisIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalysisEstimateOut"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Chat desactivado (chat_disabled), análisis desactivado (chat_analysis_disabled) o modo IA no disponible (chat_ai_disabled) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o conversación no encontrados (o sin acceso: las conversaciones son privadas) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No hay índice de búsqueda publicado (chat_index_unavailable) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ámbito sin documentos (chat_scope_empty), búsqueda demasiado amplia (search_too_broad) o datos no válidos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_turns_api_v1_projects__project_id__conversations__conversation_id__turns_get: {
         parameters: {
             query?: {
@@ -15169,6 +16100,162 @@ export interface operations {
             };
         };
     };
+    get_scan_schedule_api_v1_projects__project_id__scan_schedule_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanScheduleOut"] | null;
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rol insuficiente en el proyecto o token CSRF no válido */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto no encontrado (o sin acceso) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_scan_schedule_api_v1_projects__project_id__scan_schedule_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanScheduleOut"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rol insuficiente en el proyecto o token CSRF no válido */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto no encontrado (o sin acceso) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Carpeta que no es de origen (folder_not_saved) o datos no válidos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_scan_schedule_api_v1_projects__project_id__scan_schedule_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rol insuficiente en el proyecto o token CSRF no válido */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto no encontrado (o sin acceso) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_scanned_folders_api_v1_projects__project_id__scanned_folders_get: {
         parameters: {
             query?: never;
@@ -15481,6 +16568,256 @@ export interface operations {
             };
         };
     };
+    list_uploads_api_v1_projects__project_id__uploads_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadPage"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rol insuficiente o subidas no disponibles (uploads_disabled) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o subida no encontrados */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_file_api_v1_projects__project_id__uploads_files_put: {
+        parameters: {
+            query: {
+                /** @description Identificador de la subida, generado por el cliente */
+                batch_id: string;
+                name: string;
+                folder?: string;
+                /** @description Subcarpeta dentro de la carpeta de subidas (a/b), web 3.18 */
+                subpath?: string;
+                scan_after?: boolean | null;
+            };
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadOut"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rol insuficiente o subidas no disponibles (uploads_disabled) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o subida no encontrados */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description El fichero dejó de llegar a medias (upload_timeout) */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Falta Content-Length (upload_length_required) */
+            411: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Pasa del tamaño por fichero o de la cuota (upload_too_large) */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nombre, tipo o carpeta no válidos (upload_rejected, con reason) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Demasiados ficheros en la subida o cuota del día agotada (upload_quota) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_options_api_v1_projects__project_id__uploads_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadOptionsOut"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rol insuficiente o subidas no disponibles (uploads_disabled) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o subida no encontrados */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_batch_api_v1_projects__project_id__uploads__batch_id__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunOut"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rol insuficiente o subidas no disponibles (uploads_disabled) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto o subida no encontrados */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_roles_api_v1_roles_get: {
         parameters: {
             query?: never;
@@ -15744,7 +17081,7 @@ export interface operations {
             query?: {
                 project_id?: number | null;
                 status?: ("queued" | "running" | "succeeded" | "failed" | "cancelled") | null;
-                operation?: ("noop" | "history_clear" | "project_move" | "project_delete" | "scan" | "export_zip" | "export_xlsx" | "export_site" | "export_ai_bundle" | "search_index" | "dedup_preview" | "dedup_apply" | "context_build" | "context_delete" | "taxonomy_draft" | "context_evaluate" | "context_dry_run" | "taxonomy_agent" | "taxonomy_check" | "context_review_agent" | "context_audit" | "chat_answer") | null;
+                operation?: ("noop" | "history_clear" | "project_move" | "project_delete" | "scan" | "export_zip" | "export_xlsx" | "export_site" | "export_ai_bundle" | "search_index" | "dedup_preview" | "dedup_apply" | "context_build" | "context_delete" | "taxonomy_draft" | "context_evaluate" | "context_dry_run" | "taxonomy_agent" | "taxonomy_check" | "context_review_agent" | "context_audit" | "chat_answer" | "upload_check") | null;
                 limit?: number;
                 offset?: number;
                 /** @description Texto a buscar: contiene, sin distinguir mayúsculas */

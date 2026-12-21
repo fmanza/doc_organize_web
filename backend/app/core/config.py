@@ -6,7 +6,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal, Self
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DOCKER_SECRETS_DIR = Path("/run/secrets")
@@ -40,7 +40,7 @@ class Settings(BaseSettings):
         location_min_free_gb: Espacio libre por debajo del que una ubicación está ``degraded`` (0 = no se comprueba).
         location_probe_interval_minutes: Cada cuánto sondea el worker las ubicaciones (0 = nunca; Fase 3).
         worker_queues: Colas que atiende el worker, separadas por comas (``cpu``, ``gpu``; ADR-002; ``chat`` para los
-            turnos del chat con IA, fase 13).
+            turnos del chat con IA, fase 13; ``analysis`` para el análisis exhaustivo, F3).
         worker_concurrency: Jobs simultáneos por worker (Docling consume mucha memoria).
         worker_heartbeat_seconds: Intervalo del latido del worker y de sus runs.
         job_timeout_seconds: Duración máxima de un run; después se termina su subproceso.
@@ -48,6 +48,19 @@ class Settings(BaseSettings):
         timeout_grace_seconds: Plazo para la parada ordenada al vencer el timeout: doc_organize solo para entre
             documentos y un PDF grande con OCR tarda minutos (si no para, se pierde la caché en curso, G16).
         run_retention_days: Días que se conservan las carpetas del workspace de los runs terminados.
+        uploads_enabled: Subida de documentos desde el navegador (web 3.17; desactivada: exige además una ubicación
+            con subidas permitidas y ClamAV).
+        upload_max_file_mb: Tamaño máximo de un fichero subido.
+        upload_max_files: Ficheros como mucho en una subida.
+        upload_user_daily_mb: MB que puede subir un usuario en 24 h (0 = sin límite).
+        upload_project_daily_mb: MB que se pueden subir a un proyecto en 24 h (0 = sin límite).
+        upload_scan_after: Escanear la carpeta de subidas al publicar lo subido (cada subida puede cambiarlo).
+        upload_quarantine_hours: Horas que espera en cuarentena lo que no se pudo analizar antes de borrarse.
+        clamav_host: Servidor ``clamd`` (servicio ``clamav`` del perfil ``uploads``).
+        clamav_port: Puerto TCP de ``clamd``.
+        clamav_timeout_seconds: Tiempo máximo del análisis de un fichero.
+        schedule_timezone: Zona horaria (IANA, p. ej. ``Europe/Madrid``) de la hora de los escaneos programados.
+        notification_retention_days: Días que se conservan las notificaciones ya leídas.
         chat_enabled: Chat documental disponible para los miembros de los proyectos (fase 12; sin IA no envía
             nada fuera).
         chat_retention_days: Días sin actividad tras los que se borra una conversación del chat (0 = nunca).
@@ -60,6 +73,22 @@ class Settings(BaseSettings):
         chat_ai_rerank: Reordenar con embeddings (tarea ``embed``) los pasajes de BM25 de las preguntas con IA (fase 15;
             desactivado por defecto hasta pasar la medición).
         chat_ai_rerank_candidates: Pasajes de BM25 que se reordenan (fase 15).
+        chat_ai_rerank_k: Constante de RRF al combinar BM25 y embeddings: cuanto menor, más pesan los primeros puestos
+            de cada orden (F1; 60 hasta pasar la medición).
+        chat_ai_prompt_version: Versión del prompt de las preguntas con IA: 2 (``answer_v2``) o 3 (``answer_v3``: F1,
+            abstenerse si las fuentes solo tratan el tema y citar todas las que aportan; 2 hasta pasar la medición).
+        chat_ai_agent: Modo agente de las preguntas con IA (F2): el modelo puede buscar más pasajes antes de responder
+            (desactivado hasta pasar la medición).
+        chat_ai_agent_max_steps: Llamadas al modelo como mucho en el modo agente (dentro de ``chat_ai_max_calls``).
+        chat_ai_agent_passages: Pasajes nuevos como mucho por cada búsqueda del modo agente.
+        chat_analysis_enabled: Análisis exhaustivo en el chat (F3): recorre todos los documentos candidatos y extrae
+            cada elemento con su cita (desactivado hasta pasar la medición).
+        chat_analysis_max_passages: Pasajes como mucho de un análisis (la estimación no deja lanzar más).
+        chat_analysis_max_calls: Llamadas al modelo como mucho de un análisis.
+        chat_analysis_timeout_seconds: Duración máxima de un análisis; al llegar, resultado parcial.
+        chat_ai_per_document: Pasajes como mucho de un mismo documento en las preguntas con IA (F1, mejora A).
+        chat_ai_skip_copies: En las preguntas con IA, no enviar dos pasajes con el mismo texto (copias de un documento
+            en otro) y dar su hueco a otro pasaje (F1, mejora A; desactivado hasta pasar la medición).
         chat_ai_stream: Mostrar la respuesta de las preguntas, resúmenes y comparaciones con IA mientras el modelo la
             escribe, sin verificar hasta validar las citas (fase 15, iteraciones 2 y 3; doc_organize 3.4.0,
             ``stream_json``).
@@ -114,13 +143,25 @@ class Settings(BaseSettings):
     location_latency_degraded_ms: int = Field(default=500, ge=10, le=60_000)
     location_min_free_gb: int = Field(default=5, ge=0, le=100_000)
     location_probe_interval_minutes: int = Field(default=5, ge=0, le=24 * 60)
-    worker_queues: str = Field(default="cpu", pattern=r"^(cpu|gpu|chat)(,(cpu|gpu|chat))*$")
+    worker_queues: str = Field(default="cpu", pattern=r"^(cpu|gpu|chat|analysis)(,(cpu|gpu|chat|analysis))*$")
     worker_concurrency: int = Field(default=1, ge=1, le=8)
     worker_heartbeat_seconds: int = Field(default=10, ge=2, le=60)
     job_timeout_seconds: int = Field(default=21_600, ge=60, le=7 * 24 * 3600)
     cancel_grace_seconds: int = Field(default=30, ge=5, le=600)
     timeout_grace_seconds: int = Field(default=600, ge=5, le=3600)
     run_retention_days: int = Field(default=30, ge=1, le=3650)
+    schedule_timezone: str = Field(default="UTC", max_length=64)
+    uploads_enabled: bool = False
+    upload_max_file_mb: int = Field(default=100, ge=1, le=2048)
+    upload_max_files: int = Field(default=50, ge=1, le=500)
+    upload_user_daily_mb: int = Field(default=1024, ge=0, le=10_000_000)
+    upload_project_daily_mb: int = Field(default=5120, ge=0, le=10_000_000)
+    upload_scan_after: bool = True
+    upload_quarantine_hours: int = Field(default=24, ge=1, le=720)
+    clamav_host: str = Field(default="clamav", max_length=255)
+    clamav_port: int = Field(default=3310, ge=1, le=65535)
+    clamav_timeout_seconds: int = Field(default=300, ge=5, le=3600)
+    notification_retention_days: int = Field(default=30, ge=1, le=3650)
     chat_enabled: bool = True
     chat_retention_days: int = Field(default=0, ge=0, le=3650)
     chat_ai_max_passages: int = Field(default=12, ge=1, le=50)
@@ -130,6 +171,17 @@ class Settings(BaseSettings):
     chat_ai_user_concurrency: int = Field(default=2, ge=1, le=10)
     chat_ai_rerank: bool = False
     chat_ai_rerank_candidates: int = Field(default=60, ge=12, le=200)
+    chat_ai_rerank_k: int = Field(default=60, ge=1, le=200)
+    chat_ai_prompt_version: int = Field(default=2, ge=2, le=3)
+    chat_ai_per_document: int = Field(default=3, ge=1, le=5)
+    chat_ai_agent: bool = False
+    chat_analysis_enabled: bool = False
+    chat_analysis_max_passages: int = Field(default=300, ge=1, le=5000)
+    chat_analysis_max_calls: int = Field(default=150, ge=10, le=1000)
+    chat_analysis_timeout_seconds: int = Field(default=1800, ge=60, le=7200)
+    chat_ai_agent_max_steps: int = Field(default=4, ge=2, le=8)
+    chat_ai_agent_passages: int = Field(default=6, ge=1, le=12)
+    chat_ai_skip_copies: bool = False
     chat_ai_stream: bool = True
     user_quota_mb: int = Field(default=0, ge=0, le=10_000_000)
     context_site_timeout_seconds: int = Field(default=600, ge=10, le=24 * 3600)
@@ -146,6 +198,17 @@ class Settings(BaseSettings):
     rate_limit_write: int = Field(default=120, ge=1, le=100_000)
     max_request_mb: int = Field(default=16, ge=1, le=1024)
     metrics_token: SecretStr | None = None
+
+    @field_validator("schedule_timezone")
+    @classmethod
+    def _known_timezone(cls, value: str) -> str:
+        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+        try:
+            ZoneInfo(value)
+        except ZoneInfoNotFoundError, ValueError:
+            raise ValueError(f"Zona horaria desconocida: {value}") from None
+        return value
 
     @model_validator(mode="after")
     def _require_secrets_in_production(self) -> Self:

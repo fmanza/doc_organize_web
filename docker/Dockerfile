@@ -7,8 +7,8 @@
 #   --build-arg WITH_AV=true            audio y vídeo: ffmpeg y Whisper (grupo `av` de backend/pyproject.toml)
 
 ARG PYTHON_IMAGE=python:3.14.11-slim-bookworm
-ARG NODE_IMAGE=node:24.21.0-alpine
-ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.13.1
+ARG NODE_IMAGE=node:24.24.0-alpine
+ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.13.13
 ARG WITH_LIBREOFFICE=false
 ARG WITH_AV=false
 

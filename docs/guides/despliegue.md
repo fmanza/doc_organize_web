@@ -29,7 +29,9 @@ con `status: degraded`. El `HEALTHCHECK` de la imagen usa el mismo endpoint.
 |---|---|---|
 | `web` | API + SPA en el puerto 8080, publicado solo en `127.0.0.1` | siempre |
 | `worker` | `python -m app.jobs.worker`: ejecuta las operaciones en cola (`cpu`), un subproceso por operación | siempre (desde la Fase 3); arranca cuando `web` está sano |
+| `worker-analysis` | El mismo worker, cola `analysis` y concurrencia 1 (análisis exhaustivo del chat, desactivado por omisión) | siempre |
 | `worker-gpu` | El mismo worker con la imagen `runtime-gpu`, cola `gpu` (escaneos con «Usar GPU») | perfil `gpu` |
+| `clamav` | Antivirus de las subidas (`clamav/clamav:1.5.5`, puerto 3310 solo en la red interna) | perfil `uploads` |
 | `models-init` | Descarga los modelos de Docling al volumen `models` y termina | perfil `setup`, a mano |
 
 `web` y `worker` usan la misma imagen (`worker-gpu`, la `runtime-gpu`); todos con usuario no root (uid 10001),
@@ -40,6 +42,22 @@ Sin `worker` la aplicación funciona, pero las ejecuciones se quedan **en cola**
 **Administración → Información** lista los workers con su último latido. El worker publica también la ficha de
 capacidades (GPU, audio/vídeo, LibreOffice, modelos) y sondea las ubicaciones cada
 `location_probe_interval_minutes`.
+
+### Antivirus de las subidas (3.17)
+
+[Subir documentos](subidas.md) necesita ClamAV. Se levanta con el perfil `uploads`:
+
+```bash
+docker compose --profile uploads up -d
+```
+
+La primera vez descarga las firmas (unos minutos) y luego las actualiza solo; las guarda en el volumen `clamav`.
+Usa unos 2–3 GB de memoria (`DOW_CLAMAV_MEM_LIMIT`, 3g por omisión). Su configuración es
+`docker/clamav/clamd.conf` (límites de tamaño por encima del máximo de subida y aviso de macros OLE). Mientras no
+responde, lo subido se queda en cuarentena: nunca se publica sin analizar. Desde la 3.18 la cuota de subida se reserva en la base
+de datos, así que la web puede correr con varios procesos (`uvicorn --workers N`) sin que se pueda superar; un proxy
+delante debe conservar `Content-Length` en las subidas. Después hay que activar las subidas en
+**Ajustes** y en la ubicación de origen.
 
 ### Ayuda en `/docs/` (3.5)
 
@@ -201,6 +219,10 @@ sin reiniciar; lo guardado allí tiene prioridad ([ADR-012](../adr/ADR-012-ajust
 | `DOW_LOCATION_LATENCY_DEGRADED_MS` | `500` | Latencia a partir de la que una ubicación está degradada |
 | `DOW_LOCATION_MIN_FREE_GB` | `5` | Espacio libre mínimo de una ubicación (0 = no se comprueba) |
 | `DOW_LOCATION_PROBE_INTERVAL_MINUTES` | `5` | Cada cuánto sondea el worker las ubicaciones (0 = nunca) |
+| `DOW_SCHEDULE_TIMEZONE` | `UTC` | Zona horaria IANA (p. ej. `Europe/Madrid`) de la hora de los escaneos programados |
+| `DOW_NOTIFICATION_RETENTION_DAYS` | `30` | Días que se guardan las notificaciones ya leídas |
+| `DOW_CLAMAV_HOST` / `DOW_CLAMAV_PORT` | `clamav` / `3310` | Dónde está ClamAV (subidas) |
+| `DOW_CLAMAV_TIMEOUT_SECONDS` | `300` | Tiempo máximo del análisis de un fichero |
 | `DOW_RUN_RETENTION_DAYS` | `30` | Días que se guardan los ficheros de las ejecuciones terminadas (el historial se conserva) |
 | `DOW_USER_QUOTA_MB` | `0` | Espacio de ficheros de ejecuciones por usuario (0 = sin límite) |
 | `DOW_AI_TIMEOUT_SECONDS` | `120` | Tiempo máximo de cada petición de IA |

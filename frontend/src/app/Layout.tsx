@@ -15,13 +15,14 @@ import {
   useMantineTheme,
 } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink as RouterNavLink, Outlet, useLocation, useMatch } from 'react-router';
 
 import { UserMenu } from '../features/auth/UserMenu';
 import { ColorSchemeSync } from './ColorSchemeSync';
 import { LanguageSync } from './LanguageSync';
+import { NotificationsBell } from '../features/notifications/NotificationsBell';
 import { RunNotifier } from '../features/runs/RunNotifier';
 import { Icon } from '../components/Icon';
 import { HelpIcon, NAV_ICON_SIZE, NAV_ICONS, NAV_RAIL_ICONS, type NavIconKey } from '../components/icons';
@@ -31,6 +32,7 @@ import { useProject } from '../features/projects/useProjects';
 import { type AdminPage, visibleAdminMenu } from './adminMenu';
 import { TenantSwitcher } from './TenantSwitcher';
 import { useNavRail } from './navRail';
+import { loadFeatureMessages } from '../i18n';
 
 /**
  * Secciones de un proyecto: solo se muestran con un proyecto abierto, porque sus rutas cuelgan de su id. Duplicados la
@@ -198,6 +200,11 @@ function AdminGroup({ group, pages }: { group: NavIconKey; pages: AdminPage[] })
 export function Layout() {
   const { t } = useTranslation();
   const { data: me } = useMe();
+  // La campana y los avisos de ejecución terminada están en todas las pantallas, también en la portada, que no es lazy y
+  // no descarga `features.json`: sin esto mostraban las claves en lugar de los textos.
+  useEffect(() => {
+    void loadFeatureMessages();
+  }, []);
   const projectId = useMatch('/projects/:projectId/*')?.params.projectId;
   const adminMenu = visibleAdminMenu(me);
   const { pathname } = useLocation();
@@ -271,6 +278,7 @@ export function Layout() {
           </Group>
           <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
             <TenantSwitcher />
+            <NotificationsBell />
             {/* Documentación servida por la API en /docs/ (fuera de la SPA): enlace normal en una pestaña nueva. */}
             <Tooltip label={t('nav.help')}>
               <ActionIcon

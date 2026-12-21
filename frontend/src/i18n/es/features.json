@@ -281,6 +281,10 @@
       "examples": "Comodines * y ?, sin distinguir mayúsculas, sin «/» ni «\\», hasta 30 de 64 caracteres. Ejemplos: ~$*, @eaDir, #recycle, $RECYCLE.BIN, System Volume Information.",
       "save": "Guardar patrones",
       "none": "Ninguno."
+    },
+    "uploads": {
+      "label": "Admite subidas desde el navegador",
+      "help": "Los editores de los proyectos que leen de esta ubicación podrán subir documentos a la carpeta «_subidas» de sus carpetas de origen, tras pasar el antivirus."
     }
   },
   "settings": {
@@ -395,6 +399,50 @@
         "label": "Pasajes que se reordenan",
         "hint": "Pasajes de la búsqueda que se envían al modelo de embeddings para reordenarlos en cada pregunta."
       },
+      "chat_ai_rerank_k": {
+        "label": "Peso de los primeros puestos al reordenar",
+        "hint": "Constante de la combinación de la búsqueda y los embeddings (RRF). Con un valor menor pesan más los primeros puestos de cada orden."
+      },
+      "chat_ai_prompt_version": {
+        "label": "Versión del prompt de las preguntas",
+        "hint": "3 (answer_v3) pide al modelo que no responda si las fuentes solo tratan el tema sin responder y que cite todas las fuentes que aportan. 2 (answer_v2) es la versión anterior."
+      },
+      "chat_ai_per_document": {
+        "label": "Pasajes por documento",
+        "hint": "En las preguntas con IA, cuántos pasajes de un mismo documento se envían al modelo como mucho. Con menos, caben más documentos distintos."
+      },
+      "chat_ai_skip_copies": {
+        "label": "No enviar copias del mismo texto",
+        "hint": "En las preguntas con IA, si dos pasajes tienen el mismo texto (un documento copiado en otro), se envía solo uno y su hueco lo ocupa otro pasaje."
+      },
+      "chat_ai_agent": {
+        "label": "Buscar más antes de responder (modo agente)",
+        "hint": "En las preguntas con IA, el modelo puede hacer sus propias búsquedas en el ámbito de la conversación antes de responder. Usa más llamadas y tarda más; las citas se comprueban igual."
+      },
+      "chat_ai_agent_max_steps": {
+        "label": "Llamadas del modo agente",
+        "hint": "Llamadas al modelo como mucho en una pregunta en modo agente, dentro del máximo de llamadas por turno."
+      },
+      "chat_ai_agent_passages": {
+        "label": "Pasajes por búsqueda del modo agente",
+        "hint": "Pasajes nuevos como mucho que trae cada búsqueda del modelo en modo agente."
+      },
+      "chat_analysis_enabled": {
+        "label": "Análisis exhaustivo",
+        "hint": "En el chat, «Analizar todo» recorre todos los documentos que tratan la petición (o todo el ámbito) y extrae cada elemento con su cita. Antes de lanzarlo se muestra cuánto costará."
+      },
+      "chat_analysis_max_passages": {
+        "label": "Pasajes por análisis",
+        "hint": "Pasajes como mucho que puede recorrer un análisis. Con más, la estimación pide concretar la petición o el ámbito."
+      },
+      "chat_analysis_max_calls": {
+        "label": "Llamadas por análisis",
+        "hint": "Llamadas al modelo como mucho de un análisis. Si se acaban, el resultado queda parcial."
+      },
+      "chat_analysis_timeout_seconds": {
+        "label": "Duración máxima de un análisis (s)",
+        "hint": "Al llegar a este tiempo, el análisis se detiene y deja un resultado parcial con lo recorrido."
+      },
       "chat_ai_stream": {
         "label": "Mostrar la respuesta mientras se escribe",
         "hint": "En las preguntas, resúmenes y comparaciones con IA, el texto aparece según lo escribe el modelo, marcado «Sin verificar», y se sustituye por la respuesta con las citas comprobadas al terminar. No cambia la respuesta ni su coste."
@@ -402,6 +450,34 @@
       "chat_retention_days": {
         "label": "Retención de conversaciones (días)",
         "hint": "Las conversaciones sin actividad durante este plazo se borran. 0 = no se borran nunca."
+      },
+      "uploads_enabled": {
+        "label": "Subida de documentos",
+        "hint": "Permite subir documentos desde el navegador (además, la ubicación debe admitirlo y ClamAV estar en marcha)."
+      },
+      "upload_max_file_mb": {
+        "label": "Tamaño máximo por fichero (MB)",
+        "hint": "De 1 a 2048."
+      },
+      "upload_max_files": {
+        "label": "Ficheros por subida",
+        "hint": "Cuántos ficheros como mucho en una subida."
+      },
+      "upload_user_daily_mb": {
+        "label": "Subida diaria por usuario (MB)",
+        "hint": "En las últimas 24 h; 0 = sin límite."
+      },
+      "upload_project_daily_mb": {
+        "label": "Subida diaria por proyecto (MB)",
+        "hint": "En las últimas 24 h; 0 = sin límite."
+      },
+      "upload_scan_after": {
+        "label": "Escanear después de subir",
+        "hint": "Valor por omisión; quien sube puede cambiarlo en cada subida."
+      },
+      "upload_quarantine_hours": {
+        "label": "Horas en cuarentena",
+        "hint": "Lo que no se pudo analizar (antivirus caído) se borra pasado este tiempo."
       }
     },
     "aiMoved": "Los tiempos, reintentos y límites de la IA están ahora en",
@@ -652,6 +728,29 @@
       "toggle": "Sin IA externa: {{name}}",
       "tag": "sin IA externa",
       "tooMany": "Como mucho {{max}} carpetas."
+    },
+    "schedule": {
+      "title": "Escaneo programado",
+      "intro": "Vuelve a escanear todas las carpetas del proyecto a la hora indicada, sin «forzar reconversión». Si en ese momento hay otra escritura en marcha, esa vez se salta.",
+      "none": "Sin programación.",
+      "create": "Programar",
+      "paused": "en pausa",
+      "summaryDaily": "Cada día a las {{hour}}:00 ({{zone}}).",
+      "summaryWeekly": "Cada {{day}} a las {{hour}}:00 ({{zone}}).",
+      "next": "Siguiente: {{when}}.",
+      "frequency": "Frecuencia",
+      "daily": "Diaria",
+      "weekly": "Semanal",
+      "weekday": "Día",
+      "hour": "Hora ({{zone}})",
+      "enabled": "Activa",
+      "remove": "Quitar programación",
+      "onBehalf": "El escaneo se lanzará en tu nombre: si dejas de poder editar el proyecto, no se lanzará y se avisará.",
+      "last": {
+        "enqueued": "Última vez ({{when}}): lanzado.",
+        "skipped_busy": "Última vez ({{when}}): se saltó porque había otra escritura en marcha.",
+        "failed": "Última vez ({{when}}): no se pudo lanzar:"
+      }
     }
   },
   "runs": {
@@ -712,7 +811,8 @@
       "taxonomy_check": "Comprobar manifiesto",
       "context_review_agent": "Propuestas del revisor (IA)",
       "context_audit": "Informe del auditor",
-      "chat_answer": "Respuesta del chat con IA"
+      "chat_answer": "Respuesta del chat con IA",
+      "upload_check": "Revisar subida"
     },
     "phases": {
       "noop": "Prueba",
@@ -935,7 +1035,12 @@
       "content_not_compared": "Sin comparar por contenido (sin conversión o casi vacíos)",
       "semantic_threshold": "Umbral de contenido parecido",
       "reused": "Bloques sacados del índice (sin llamar al modelo)",
-      "embedded": "Bloques enviados al modelo"
+      "embedded": "Bloques enviados al modelo",
+      "accepted": "Publicados",
+      "rejected": "Rechazados",
+      "pending": "En cuarentena",
+      "scan_run_id": "Escaneo lanzado",
+      "scan_skipped": "Escaneo no lanzado"
     },
     "errors": {
       "internal": "Error interno al ejecutar la operación.",
@@ -2287,7 +2392,8 @@
       "list": "Listar",
       "answer": "Preguntar",
       "summarize": "Resumir un documento",
-      "compare": "Comparar dos versiones"
+      "compare": "Comparar dos versiones",
+      "analyze": "Análisis exhaustivo"
     },
     "mode": {
       "auto": "Automática",
@@ -2510,7 +2616,9 @@
         "downgraded_one": "{{count}} afirmación pasó a inferencia: su cita no bastaba.",
         "downgraded_other": "{{count}} afirmaciones pasaron a inferencia: sus citas no bastaban.",
         "other_version_removed_one": "{{count}} afirmación se retiró por apoyarse solo en la otra versión.",
-        "other_version_removed_other": "{{count}} afirmaciones se retiraron por apoyarse solo en la otra versión."
+        "other_version_removed_other": "{{count}} afirmaciones se retiraron por apoyarse solo en la otra versión.",
+        "analysis_budget": "Se acabaron las llamadas o el tiempo del análisis antes de recorrer todos los documentos.",
+        "analysis_passages_budget": "El análisis tenía más pasajes que el máximo: solo se recorrieron los primeros."
       },
       "coverage": {
         "not_indexed": "hay documentos del ámbito sin indexar",
@@ -2576,6 +2684,37 @@
       "used": "Asistente {{name}} (v{{version}})",
       "instructionsNote": "Este asistente añade sus indicaciones a la petición; las reglas de citas y de abstención siguen mandando.",
       "manage": "Asistentes y plantillas"
+    },
+    "analysis": {
+      "open": "Analizar todo…",
+      "title": "Análisis exhaustivo",
+      "intro": "Recorre todos los documentos que tratan la petición (o todo el ámbito de la conversación) y extrae cada elemento con su cita. Antes de lanzarlo se estima cuánto costará; no se llama al modelo hasta que lo lances.",
+      "request": "Qué elementos extraer",
+      "requestHint": "Pon entre comillas lo que hay que buscar y describe qué extraer. Por ejemplo: «\"acuerdo de nivel de servicio\": cada compromiso y su valor». Sin comillas, se buscan todas las palabras.",
+      "wholeScope": "Todo el ámbito",
+      "wholeScopeHint": "Recorre todos los documentos del ámbito, no solo los que contienen alguna palabra de la petición. Cuesta más.",
+      "estimate": "Estimar",
+      "launch": "Lanzar el análisis",
+      "cancel": "Cancelar",
+      "documents": "Documentos",
+      "passages": "Pasajes",
+      "calls": "Llamadas al modelo (aprox.)",
+      "tokens": "Tokens enviados (aprox.)",
+      "time": "Tiempo (aprox.)",
+      "minutes": "{{value}} min",
+      "destination": "Destino",
+      "unknown": "Sin clasificar",
+      "localOnly_one": "{{count}} documento de carpetas «sin IA externa» queda fuera.",
+      "localOnly_other": "{{count}} documentos de carpetas «sin IA externa» quedan fuera.",
+      "truncated_one": "{{count}} documento está truncado en el índice: su final no se recorre.",
+      "truncated_other": "{{count}} documentos están truncados en el índice: su final no se recorre.",
+      "unknownCoverage_one": "{{count}} documento tiene cobertura desconocida.",
+      "unknownCoverage_other": "{{count}} documentos tienen cobertura desconocida.",
+      "noDocuments": "Ningún documento del ámbito trata la petición: cambia las palabras o marca «Todo el ámbito».",
+      "overPassages": "Son {{passages}} pasajes y el máximo es {{max}}: concreta la petición (frases entre comillas) o el ámbito.",
+      "overCalls": "Harían falta unas {{calls}} llamadas y el máximo es {{max}}: concreta la petición o el ámbito.",
+      "coverage": "Recorridos {{done}} de {{total}} documentos ({{sent}} de {{passages}} pasajes): {{elements}} elementos.",
+      "exportCsv": "Exportar CSV"
     }
   },
   "assistants": {
@@ -2680,5 +2819,93 @@
       "archivedInUse": "Ya se había usado en algún turno: se ha archivado en lugar de borrarse.",
       "imported": "Importado como borrador personal."
     }
+  },
+  "notifications": {
+    "label": "Notificaciones",
+    "labelUnread_one": "Notificaciones: {{count}} sin leer",
+    "labelUnread_other": "Notificaciones: {{count}} sin leer",
+    "readAll": "Marcar todas leídas",
+    "empty": "No hay notificaciones.",
+    "openRun": "Ver la ejecución",
+    "openProject": "Ver el proyecto",
+    "finished": {
+      "succeeded": "{{operation}} terminó bien.",
+      "failed": "{{operation}} falló.",
+      "cancelled": "{{operation}} se canceló."
+    },
+    "scheduled": {
+      "succeeded": "El escaneo programado encontró cambios.",
+      "failed": "El escaneo programado falló.",
+      "cancelled": "El escaneo programado se canceló."
+    },
+    "scheduleFailed": "No se pudo lanzar el escaneo programado: {{reason}}",
+    "reasons": {
+      "project_forbidden": "quien lo programó ya no puede editar el proyecto.",
+      "schedule_owner_missing": "quien lo programó ya no está activo; la programación se ha desactivado.",
+      "quota_exceeded": "se llegó a la cuota del workspace.",
+      "too_many_runs": "hay demasiadas ejecuciones en cola.",
+      "folder_not_saved": "alguna carpeta ya no es de origen del proyecto.",
+      "option_unavailable": "ningún worker admite alguna opción del escaneo.",
+      "project_not_found": "el proyecto ya no está disponible.",
+      "unknown": "error inesperado."
+    }
+  },
+  "uploads": {
+    "title": "Subir documentos",
+    "intro": "Los ficheros pasan por una cuarentena: se comprueba que su contenido es del tipo que dicen y se analizan con el antivirus. Solo lo correcto llega a la carpeta de origen.",
+    "folder": "Carpeta de origen",
+    "scanAfter": "Escanear después de publicar",
+    "choose": "Elegir ficheros…",
+    "limits": "Hasta {{size}} por fichero y {{files}} ficheros por subida. Se publican en {{folder}}.",
+    "remaining": "Te quedan {{size}} hoy.",
+    "sentOk": "«{{name}}»: en cuarentena.",
+    "sentFailed": "«{{name}}»: no se ha subido ({{reason}})",
+    "checking": "Revisando los ficheros (tipo y antivirus).",
+    "recent": "Últimas subidas",
+    "columns": {
+      "name": "Fichero",
+      "status": "Estado",
+      "when": "Subido"
+    },
+    "status": {
+      "quarantined": "En cuarentena",
+      "accepted": "Publicado",
+      "rejected_type": "Rechazado",
+      "rejected_virus": "Virus",
+      "expired": "Caducado",
+      "error": "Error",
+      "receiving": "Recibiendo"
+    },
+    "unavailable": {
+      "location_not_allowed": "La ubicación de origen de este proyecto no admite subidas: lo activa un administrador en la ubicación.",
+      "location_unavailable": "La ubicación de origen no está disponible ahora.",
+      "forbidden": "Solo un editor o el propietario puede subir documentos.",
+      "unknown": "No se puede subir ahora."
+    },
+    "reasons": {
+      "unsupported_type": "tipo de fichero no admitido",
+      "type_mismatch": "el contenido no es del tipo que indica la extensión",
+      "macro": "contiene macros",
+      "zip_bomb": "comprimido sospechoso",
+      "empty": "está vacío",
+      "invalid_name": "nombre no válido",
+      "folder_not_saved": "la carpeta no es del proyecto",
+      "upload_too_large": "demasiado grande",
+      "upload_quota": "límite de subida alcanzado",
+      "uploads_disabled": "subidas desactivadas",
+      "antivirus_unavailable": "el antivirus no responde; se volverá a intentar",
+      "publish_failed": "no se pudo escribir en la carpeta",
+      "unreadable": "no se pudo leer",
+      "missing": "falta el fichero",
+      "unknown": "error inesperado",
+      "too_many_files": "pasa del número de ficheros por subida",
+      "invalid_path": "subcarpeta no válida",
+      "upload_length_required": "el navegador no indicó el tamaño",
+      "upload_timeout": "el fichero dejó de llegar a medias"
+    },
+    "subpath": "Subcarpeta (opcional)",
+    "subpathHelp": "Dentro de «_subidas»; usa «/» para varios niveles (hasta 5).",
+    "subpathPlaceholder": "p. ej. 2026-12 facturas",
+    "drop": "Arrastra aquí ficheros o carpetas (se conserva su estructura), o elígelos."
   }
 }

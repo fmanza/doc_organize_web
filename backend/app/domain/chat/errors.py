@@ -101,6 +101,29 @@ class ChatDocumentNotFoundError(AppError):
     code = "chat_document_not_found"
 
 
+class ChatAnalysisDisabledError(AppError):
+    """El análisis exhaustivo (F3) está desactivado en la instancia (``chat_analysis_enabled``)."""
+
+    status = 403
+    title = "El análisis exhaustivo no está activado"
+    code = "chat_analysis_disabled"
+
+
+class ChatAnalysisTooLargeError(AppError):
+    """El análisis pasa de los topes de documentos o llamadas (``over``), o no tiene documentos que recorrer."""
+
+    status = 422
+    title = "El análisis no cabe en el presupuesto"
+    code = "chat_analysis_too_large"
+
+    def __init__(self, detail: str | None = None, *, over: list[str]) -> None:
+        super().__init__(detail)
+        self.over = over
+
+    def extensions(self) -> dict[str, object]:
+        return {"over": self.over}
+
+
 #: Código del turno que termina por incompatibilidad del modelo (truncado silencioso, ventana insuficiente): va en el
 #: resultado del turno (``result.error_code``), no como respuesta HTTP.
 CHAT_MODEL_INCOMPATIBLE = "chat_model_incompatible"

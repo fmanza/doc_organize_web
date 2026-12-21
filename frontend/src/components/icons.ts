@@ -11,6 +11,7 @@ import {
   IconAlertTriangle,
   IconArrowLeft,
   IconArrowsSort,
+  IconBell,
   IconArrowUp,
   IconBuilding,
   IconChartBar,
@@ -128,6 +129,8 @@ export const ParentFolderIcon = IconArrowUp;
 export const BackIcon = IconArrowLeft;
 /** Enlace «Ayuda» a la documentación servida en /docs/. */
 export const HelpIcon = IconHelpCircle;
+/** Campana de las notificaciones de la cabecera. */
+export const NotificationsIcon = IconBell;
 /** Botón que contrae el menú lateral a una barra de iconos o lo despliega. */
 export const NAV_RAIL_ICONS = {
   collapse: IconLayoutSidebarLeftCollapse,

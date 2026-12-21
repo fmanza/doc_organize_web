@@ -21,6 +21,7 @@ contenido (mismo texto o, con IA, contenido parecido), y la IA se configura y se
   y capacidades.
 - [Proyectos](guides/proyectos.md), [Ejecuciones](guides/ejecuciones.md) y
   [Escaneo y conversión](guides/escaneo.md): carpetas, opciones, incremental, errores y forzar reconversión.
+- [Subir documentos](guides/subidas.md): cuarentena, antivirus, tipos admitidos y límites (3.17).
 - [Documentos, búsqueda y exportaciones](guides/documentos.md): caché, visor, búsqueda de texto completo, ZIP y Excel.
 - [Duplicados](guides/duplicados.md): exactos, versiones, nombres parecidos y por contenido; revisar, ver diferencias
   y aplicar (copiar, mover o solo informe) en dos pasos.

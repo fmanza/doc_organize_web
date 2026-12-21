@@ -113,6 +113,14 @@ from app.api.v1.schemas.locations import (
     LocationUsageOut,
     RelativePath,
 )
+from app.api.v1.schemas.notifications import (
+    NotificationOut,
+    NotificationPage,
+    ScanScheduleIn,
+    ScanScheduleOut,
+    ScanScheduleScan,
+    UnreadCountOut,
+)
 from app.api.v1.schemas.projects import (
     LocationRef,
     MemberCreate,
@@ -205,6 +213,12 @@ from app.api.v1.schemas.users import (
 )
 
 __all__ = [
+    "NotificationOut",
+    "NotificationPage",
+    "ScanScheduleIn",
+    "ScanScheduleOut",
+    "ScanScheduleScan",
+    "UnreadCountOut",
     "PARAMS_OUT_MODELS",
     "RUN_OUT_MODELS",
     "AiFamilyKey",

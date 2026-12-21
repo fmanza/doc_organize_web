@@ -4,6 +4,8 @@ embeddings fallan, el turno sigue con BM25 y lo avisa; el uso de ``embed`` queda
 
 from __future__ import annotations
 
+from typing import Any
+
 import httpx
 import pytest
 from fastapi.testclient import TestClient
@@ -130,3 +132,31 @@ def test_fuse_keeps_bm25_rank_for_items_without_vector() -> None:
     assert rerank.fuse(["a", "b", "c", "d"], {0: 0.1, 2: 0.2, 3: 0.9}) == ["a", "d", "c", "b"]
     assert rerank.fuse([], {}) == []
     assert rerank.cosine([1.0, 1.0], [1.0, 1.0]) == pytest.approx(1.0)
+
+
+def test_rerank_k_setting_reaches_the_fusion(
+    user_client: TestClient,
+    admin_of: TestClient,
+    ready: str,
+    db: Session,
+    litellm: FakeLiteLLM,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """F1: ``chat_ai_rerank_k`` es la constante de RRF de la reordenación."""
+    from app.domain.chat import rerank
+
+    _enable(db)
+    db.add(AppSetting(key="chat_ai_rerank_k", value=10))
+    db.commit()
+    _embed_destination(admin_of, "local")
+    used: list[int] = []
+    original = rerank.fuse
+
+    def _spy(items: Any, similarity: Any, *, k: int = rerank.RRF_K) -> Any:
+        used.append(k)
+        return original(items, similarity, k=k)
+
+    monkeypatch.setattr(rerank, "fuse", _spy)
+    litellm.answers["answer"] = grounded()
+    _answer(user_client, ready, db)
+    assert used == [10]

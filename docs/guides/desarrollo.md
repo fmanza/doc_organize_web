@@ -2,8 +2,8 @@
 
 ## Requisitos
 
-- [uv](https://docs.astral.sh/uv/) 0.13.1 o superior (descarga Python 3.14 si hace falta).
-- Node.js 24 o superior (la imagen y el CI usan 24.21.0) con npm 11.
+- [uv](https://docs.astral.sh/uv/) 0.13.13 o superior (descarga Python 3.14 si hace falta).
+- Node.js 24 o superior (la imagen y el CI usan 24.24.0) con npm 11.
 - Docker (Docker Desktop en Windows) para la imagen y los E2E.
 
 Sin uv local, la imagen `backend-dev` contiene las mismas herramientas que el CI:

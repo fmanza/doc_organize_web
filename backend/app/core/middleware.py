@@ -5,6 +5,7 @@ seguridad y línea de acceso JSON.
 from __future__ import annotations
 
 import logging
+import re
 import time
 from typing import Final
 
@@ -122,9 +123,14 @@ class BodyLimitMiddleware:
     ``dedup_apply`` de 10 000 grupos.
     """
 
-    def __init__(self, app: ASGIApp, *, max_bytes: int) -> None:
+    def __init__(self, app: ASGIApp, *, max_bytes: int, large: tuple[tuple[re.Pattern[str], int], ...] = ()) -> None:
         self.app = app
         self.max_bytes = max_bytes
+        #: Rutas con un límite propio (la subida de documentos, web 3.17): ``(patrón de la ruta, bytes)``.
+        self.large = large
+
+    def _limit(self, path: str) -> int:
+        return next((limit for pattern, limit in self.large if pattern.fullmatch(path)), self.max_bytes)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http" or scope.get("method") not in {"POST", "PUT", "PATCH"}:
@@ -136,11 +142,11 @@ class BodyLimitMiddleware:
             response = problem(
                 411, "Falta Content-Length", "La petición debe indicar su tamaño.", code="length_required"
             )
-        elif length is not None and (not length.isdigit() or int(length) > self.max_bytes):
+        elif length is not None and (not length.isdigit() or int(length) > (limit := self._limit(scope["path"]))):
             response = problem(
                 413,
                 "Petición demasiado grande",
-                f"El cuerpo de la petición pasa de {self.max_bytes // (1024 * 1024)} MiB.",
+                f"El cuerpo de la petición pasa de {limit // (1024 * 1024)} MiB.",
                 code="body_too_large",
             )
         else:

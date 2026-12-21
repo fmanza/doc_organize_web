@@ -25,6 +25,7 @@ from app.domain.locations.errors import (
     InvalidIgnorePatternsError,
     InvalidLocationPathError,
     InvalidRelativePathError,
+    InvalidUploadLocationError,
     LocationConflictError,
     LocationInUseError,
     LocationNotFoundError,
@@ -109,6 +110,7 @@ class LocationChanges:
     access: LocationAccess | None = None
     tenant_id: int | None = None
     ignore_patterns: list[str] | None = None
+    uploads_allowed: bool | None = None
 
 
 #: Patrones de nombre por ubicación de origen (1.4.0, G41): cuántos y de qué longitud como mucho.
@@ -293,6 +295,7 @@ def create_location(
     ctx: RequestContext,
     tenant_id: int,
     ignore_patterns: list[str] | None = None,
+    uploads_allowed: bool = False,
 ) -> Location:
     """Registra una ubicación del tenant con la carpeta ``path`` (relativa a ``DOW_LOCATIONS_ROOT``) y la sondea.
 
@@ -303,7 +306,12 @@ def create_location(
         LocationConflictError: Nombre o carpeta ya registrados.
         InvalidLocationPathError: Carpeta no válida.
         InvalidIgnorePatternsError: Patrones no válidos, o en una ubicación de destino.
+        InvalidUploadLocationError: Subidas en una ubicación que no es de origen de lectura y escritura.
     """
+    if uploads_allowed and (access != "rw" or usage == "destination"):
+        raise InvalidUploadLocationError(
+            "Solo una ubicación de origen de lectura y escritura admite subidas desde el navegador."
+        )
     patterns = check_ignore_patterns(ignore_patterns or [])
     if patterns and usage == "destination":
         raise InvalidIgnorePatternsError("Los patrones solo se aplican a ubicaciones de origen.")
@@ -319,11 +327,14 @@ def create_location(
         usage=usage,
         access=access,
         ignore_patterns=patterns,
+        uploads_allowed=uploads_allowed,
     )
     _apply_probe(location, settings)
     db.add(location)
     db.flush()
     details: dict[str, object] = {"name": location.name, "usage": usage, "access": access, "status": location.status}
+    if uploads_allowed:
+        details["uploads_allowed"] = True
     if patterns:
         details["ignore_patterns"] = patterns
     audit.record(
@@ -383,6 +394,13 @@ def update_location(
             location.ignore_patterns = patterns
             changed.append("ignore_patterns")
             details["ignore_patterns"] = {"before": before, "after": patterns}
+    if changes.uploads_allowed is not None and changes.uploads_allowed != location.uploads_allowed:
+        location.uploads_allowed = changes.uploads_allowed
+        changed.append("uploads_allowed")
+    if location.uploads_allowed and (location.access != "rw" or location.usage == "destination"):
+        raise InvalidUploadLocationError(
+            "Solo una ubicación de origen de lectura y escritura admite subidas desde el navegador."
+        )
     if "access" in changed:
         _apply_probe(location, settings)
     if changed:

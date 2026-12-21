@@ -5,6 +5,108 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.18.2] - 2026-12-21
+
+### Fixed
+
+- La campana de notificaciones y los avisos de ejecución terminada mostraban las claves (`notifications.…`,
+  `runs.notify.…`) en lugar de los textos en la portada: es la única pantalla que no descarga `features.json`. Ahora
+  la cabecera la descarga al montarse y se repinta al llegar.
+- El aviso de «… ha terminado» se pinta debajo de los diálogos: abajo a la derecha tapaba su botón principal («Crear
+  proyecto», «Guardar») hasta que se cerraba (también el origen de un fallo intermitente de `projects.spec.ts`).
+
+## [3.18.1] - 2026-12-20
+
+### Security
+
+- Subidas: un envío que pasa 60 s sin mandar datos se corta con 408 (`upload_timeout`) y libera su reserva de cuota al
+  momento, en lugar de retenerla hasta la limpieza de una hora.
+- Subidas: en Linux la publicación recorre `_subidas/<subcarpeta>` por descriptores (`O_NOFOLLOW`, `dir_fd`): cambiar
+  una carpeta por un enlace entre la comprobación y la escritura ya no la saca de la ubicación. El nombre final se
+  fija con `link`, que no pisa un fichero aparecido mientras tanto.
+
+## [3.18.0] - 2026-12-11
+
+### Added
+
+- **Subida de documentos**: arrastrar y soltar ficheros y **carpetas** (se conserva su estructura), **subcarpeta**
+  elegida dentro de `_subidas` (hasta 5 niveles, nombres saneados, sin enlaces) y tres envíos a la vez. Lo que no es de
+  un tipo admitido se omite sin enviarse. Las opciones de subida incluyen las extensiones admitidas.
+
+### Changed
+
+- **Cuota de subida reservada en la base de datos**: cada fichero reserva su tamaño (`Content-Length`, obligatorio)
+  antes de recibirse, en una transacción de escritura (`BEGIN IMMEDIATE`), en vez del candado en memoria de la 3.17. La
+  web puede correr con varios procesos sin que se pueda superar la cuota. Estado nuevo `receiving`; las reservas
+  huérfanas se borran pasada una hora. Migración `3010` (`uploads.subpath`).
+
+### Fixed
+
+- **Ubicaciones**: «Admite subidas desde el navegador» solo aparecía al editar; ahora también al registrar una
+  ubicación de origen de lectura y escritura (`uploads_allowed` en el alta, con la misma regla).
+- **Notificaciones**: quien sale de un proyecto (o pasa a otro tenant) deja de ver los avisos de ese proyecto.
+- **Escaneos programados**: un disparo fallido queda en la auditoría (`project.scan_schedule_fail`).
+
+### Docs
+
+- ROADMAP: la subida de documentos (3.17) pasa a hecha.
+
+## [3.17.0] - 2026-12-11
+
+### Added
+
+- **Subir documentos desde el navegador**: un editor sube ficheros a la carpeta `_subidas` de una carpeta de origen.
+  Pasan por una cuarentena: comprobación del tipo por contenido (rechaza macros y *zip bombs*) y análisis con ClamAV
+  (servicio `clamav`, perfil `uploads`); sin respuesta del antivirus no se publica nada y caduca a las 24 h. Límites
+  por fichero, por subida y diarios por usuario y proyecto; «escanear después» con valor por omisión administrable.
+  Desactivado por omisión: ajuste `uploads_enabled` y «Admite subidas» en la ubicación (rw, de origen). Migración
+  `3009`. Guía: [Subir documentos](docs/guides/subidas.md).
+
+## [3.16.1] - 2026-12-11
+
+### Fixed
+
+- **Despliegue**: `docker-compose.yml` no pasaba a los contenedores `DOW_SCHEDULE_TIMEZONE` ni
+  `DOW_NOTIFICATION_RETENTION_DAYS` (3.16.0): ponerlas en `.env` no tenía efecto y los escaneos programados usaban UTC.
+  Ahora llegan a `web` y a todos los workers.
+
+## [3.16.0] - 2026-12-11
+
+### Added
+
+- **Notificaciones**: campana en la cabecera con los avisos guardados de las ejecuciones propias terminadas (bien o con
+  error), aunque la aplicación estuviera cerrada; `GET /api/v1/notifications`, `…/unread-count`, `…/{id}/read` y
+  `…/read-all`. Las leídas se purgan a los `DOW_NOTIFICATION_RETENTION_DAYS` (30). Migración `3008`.
+- **Escaneo programado**: por proyecto, diario o semanal a una hora (`DOW_SCHEDULE_TIMEZONE`, UTC por omisión), sin
+  «forzar reconversión», en nombre de quien lo guarda y con las mismas comprobaciones que uno a mano; lo dispara el
+  worker y, con varios workers, una sola vez por franja. `GET|PUT|DELETE /api/v1/projects/{id}/scan-schedule`.
+
+- **Chat**: análisis exhaustivo (`chat_analysis_enabled`, desactivado): «Analizar todo…» estima el coste y recorre todos
+  los pasajes que casan con la petición en la cola `analysis` (servicio `worker-analysis`), con cobertura y exportación
+  CSV. No pasó su puerta con `gpt-4.1` (ADR-019). `scripts/analysis_labeling.py` prepara el marcado y lo mide.
+
+## [3.15.0] - 2026-12-10
+
+### Added
+
+- **Chat**: modo agente de las preguntas (`chat_ai_agent`, desactivado): el modelo puede buscar más pasajes con
+  `buscar_pasajes` antes de responder, con las mismas citas validadas. No mejoró las mediciones con `gpt-4.1`
+  (ADR-019). `measure_chat_answers.py --agent` lo mide.
+- **Chat**: ajustes de instancia `chat_ai_per_document`, `chat_ai_skip_copies`, `chat_ai_rerank_k` y
+  `chat_ai_prompt_version` (prompt `answer_v3`), con el comportamiento anterior por omisión: ninguno mejoró las
+  mediciones (ADR-019). `measure_chat_answers.py` mide solo la recuperación (`--retrieval-only`) y prueba cada ajuste.
+
+## [3.14.5] - 2026-12-10
+
+### Changed
+
+- **Frontend**: react-router 8.5.4 y dependencias indirectas al día (`npm update`); `npm audit` sin vulnerabilidades.
+  TypeScript sigue en 5.9 (7 bloqueado por openapi-typescript y typescript-eslint).
+- **Herramientas**: uv 0.13.13 (antes 0.13.1) y Node 24.24.0 (antes 24.21.0) en la imagen y el CI. Las Actions ya
+  estaban en su última versión.
+- **Backend**: todas las dependencias a su última versión (`uv lock --upgrade`): docling 2.157.0, huggingface-hub 2.6.0,
+  pandas 3.1.2, fastapi 0.166.0, httpx 0.29.0, torch 2.15.0 en la imagen CPU (la GPU sigue en 2.14.1+cu130), etc.
+
 ## [3.14.4] - 2026-12-09
 
 ### Changed

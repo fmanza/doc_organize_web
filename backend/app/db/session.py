@@ -56,6 +56,18 @@ def get_session() -> Iterator[Session]:
         yield session
 
 
+def begin_immediate(db: Session) -> None:
+    """Abre en ``db`` una transacción de escritura **ya** (SQLite ``BEGIN IMMEDIATE``): hasta el ``commit``, ningún
+    otro proceso escribe, así que lo leído no cambia antes de escribir (comprobar y reservar a la vez). Confirma antes
+    lo pendiente de ``db``. En otros motores no hace nada (D8: habría que usar ``SELECT … FOR UPDATE``).
+
+    Debe durar poco: con ella abierta, los demás escritores esperan (``busy_timeout``).
+    """
+    db.commit()
+    if db.get_bind().dialect.name == "sqlite":
+        db.connection().exec_driver_sql("BEGIN IMMEDIATE")
+
+
 def ping(engine: Engine) -> bool:
     """True si la base de datos responde a ``SELECT 1``."""
     try:

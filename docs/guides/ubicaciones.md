@@ -29,6 +29,8 @@ Solo el administrador de la instancia, en el tenant activo ([Tenants y roles](te
 - **Comprobar** vuelve a medir el estado. Con «lectura y escritura» también prueba a escribir y borrar un fichero
   temporal.
 - **Editar** cambia nombre, ruta para mostrar, uso, acceso, tipo y, si es de origen, los nombres que no se escanean.
+  Una de origen con «lectura y escritura» puede además **admitir subidas desde el navegador** (3.17,
+  [Subir documentos](subidas.md)): van a la carpeta `_subidas` de cada carpeta de origen, tras pasar el antivirus.
 - **Borrar** quita la ubicación de la aplicación; **la carpeta y sus documentos no se tocan**. Pide escribir el nombre
   para confirmar. No se puede borrar una ubicación que use algún proyecto activo: al abrir el borrado se ven, con
   enlace a cada uno, y mientras haya alguno «Borrar» queda desactivado. Los proyectos borrados no cuentan: al borrarse

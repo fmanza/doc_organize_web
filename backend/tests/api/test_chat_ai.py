@@ -42,7 +42,7 @@ from tests.api.test_chat import _conversation, _seed, _turn
 from tests.api.test_documents import _index, _write_output, conversion
 from tests.api.test_documents import project as project  # noqa: F401 - fixture con carpetas 2024 y 2025
 from tests.conftest import ADMIN_PASSWORD, add_member, login_as
-from tests.fake_litellm import FakeLiteLLM, chat_response
+from tests.fake_litellm import FakeLiteLLM, chat_response, tool_call
 
 KEY = "sk-chat-ai-secret-5m3x"
 BASE_URL = "https://litellm.example.internal"
@@ -146,6 +146,7 @@ def test_ai_is_unavailable_until_the_destination_is_classified(
         "max_passages": 12,
         "stream": True,
         "local_only_folders": 0,
+        "analysis_enabled": False,
     }
     assert refused.status_code == 403 and refused.json()["code"] == "chat_ai_disabled"
     assert refused.json()["reason"] == "not_classified"
@@ -1083,3 +1084,139 @@ def test_accumulated_draft_keeps_the_last_claims() -> None:
     assert write is not None
     write(["nueva"])
     assert len(got[0]) == library_answer.MAX_DRAFT_CLAIMS and got[0][-1] == "nueva" and got[0][0] == "parte 1"
+
+
+@pytest.mark.parametrize(("skip_copies", "sent"), [(False, 4), (True, 3)])
+def test_copies_of_the_same_text_can_leave_their_slot(
+    user_client: TestClient,
+    ready: str,
+    db: Session,
+    migrated: Settings,
+    project: dict[str, object],
+    litellm: FakeLiteLLM,
+    monkeypatch: pytest.MonkeyPatch,
+    skip_copies: bool,
+    sent: int,
+) -> None:
+    """F1, mejora A: con ``chat_ai_skip_copies`` una copia exacta de otro pasaje no se envía; ``chat_ai_per_document``
+    llega a la recuperación."""
+    from app.jobs.operations import chat as chat_operation
+
+    _write_output(conversion(migrated), "2025/copia.md", "# Acta\n\nReunión sobre la luz del portal.", "copia.docx")
+    _index(migrated, project)
+    db.add_all(
+        [AppSetting(key="chat_ai_skip_copies", value=skip_copies), AppSetting(key="chat_ai_per_document", value=1)]
+    )
+    db.commit()
+    per_document: list[int] = []
+    original = chat_operation.retrieve_passages
+
+    def _spy(*args: Any, **kwargs: Any) -> Any:
+        per_document.append(kwargs["per_document"])
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(chat_operation, "retrieve_passages", _spy)
+    litellm.answers["answer"] = grounded()
+    turn = _ask(user_client, ready, "turno-ia-copias", operation="answer", text="luz", scope={"corpus": "all"})
+
+    run = _execute(db, turn["run_id"])
+    stored = _get_turn(user_client, ready, turn["id"])
+
+    assert run.status == "succeeded", run.error_message
+    assert per_document == [1]
+    assert stored["state"] in ("completed", "partial")
+    assert litellm.sent("answer")[0].body["messages"][-1]["content"].count("</fuente>") == sent
+
+
+def test_prompt_version_setting_is_used_and_recorded(
+    user_client: TestClient, ready: str, db: Session, litellm: FakeLiteLLM
+) -> None:
+    """F1: ``chat_ai_prompt_version`` elige el prompt de las preguntas y el turno guarda cuál se usó."""
+    db.add(AppSetting(key="chat_ai_prompt_version", value=3))
+    db.commit()
+    litellm.answers["answer"] = grounded()
+    turn = _ask(user_client, ready, "turno-ia-prompt", operation="answer", text="luz", scope={"corpus": "all"})
+
+    run = _execute(db, turn["run_id"])
+    stored = _get_turn(user_client, ready, turn["id"])
+
+    assert run.status == "succeeded", run.error_message
+    assert stored["ai"]["prompt_version"] == "answer_v3"
+    assert "NO es responder" in litellm.sent("answer")[0].body["messages"][0]["content"]
+
+
+# --- modo agente (F2) -----------------------------------------------------------------------------------------------
+
+
+def _finish_citing_last(body: dict[str, Any]) -> list[dict[str, Any]]:
+    """``finish`` con una afirmación que cita literalmente la última fuente numerada (la de la búsqueda, si trajo)."""
+    sid, text = list(_sources(body).items())[-1]
+    answer = {
+        "status": "complete",
+        "claims": [
+            {"text": f"Dato de {sid}", "kind": "documented", "citations": [{"source_id": sid, "quote": text[:40]}]}
+        ],
+        "gaps": [],
+        "clarification": None,
+    }
+    return [tool_call("finish", answer, 1)]
+
+
+def test_agent_mode_searches_and_validates_against_all_sources(
+    user_client: TestClient, ready: str, db: Session, litellm: FakeLiteLLM
+) -> None:
+    """F2: con ``chat_ai_agent`` el modelo busca con ``buscar_pasajes`` y responde con ``finish``; la respuesta se
+    valida contra la semilla y lo que trajo la búsqueda, y el run guarda solo recuentos."""
+    db.add(AppSetting(key="chat_ai_agent", value=True))
+    db.commit()
+    litellm.tool_calls = [[tool_call("buscar_pasajes", {"consulta": "luz informe"})], _finish_citing_last]
+    turn = _ask(user_client, ready, "turno-ia-agente", operation="answer", text="luz", scope={"corpus": "all"})
+
+    run = _execute(db, turn["run_id"])
+    stored = _get_turn(user_client, ready, turn["id"])
+
+    assert run.status == "succeeded", run.error_message
+    ai = stored["ai"]
+    assert ai["prompt_version"] == "answer_agent_v1" and ai["claims"]
+    result = run.result or {}
+    assert result["agent_stop"] == "finished" and result["agent_steps"] == 2 and result["agent_searches"] == 1
+    assert "informe" not in json.dumps(result)
+    sent = litellm.sent("answer")
+    assert len(sent) == 2 and all("tools" in r.body for r in sent)
+    tool_reply = sent[1].body["messages"][-1]
+    assert tool_reply["role"] == "tool"
+    assert "Fuentes nuevas" in tool_reply["content"] or "Ya tenías" in tool_reply["content"]
+
+
+def test_agent_mode_without_finish_answers_as_usual(
+    user_client: TestClient, ready: str, db: Session, litellm: FakeLiteLLM
+) -> None:
+    """F2: si el agente agota sus llamadas sin ``finish``, se responde como siempre (nunca peor que sin agente)."""
+    db.add(AppSetting(key="chat_ai_agent", value=True))
+    db.add(AppSetting(key="chat_ai_agent_max_steps", value=2))
+    db.commit()
+    litellm.tool_calls = [
+        [tool_call("buscar_pasajes", {"consulta": "sombra"})],
+        [tool_call("buscar_pasajes", {"consulta": "luz", "documento": "inexistente"})],
+    ]
+    litellm.answers["answer"] = grounded()
+    turn = _ask(user_client, ready, "turno-ia-agente-2", operation="answer", text="luz", scope={"corpus": "all"})
+
+    run = _execute(db, turn["run_id"])
+    stored = _get_turn(user_client, ready, turn["id"])
+
+    assert run.status == "succeeded", run.error_message
+    assert (run.result or {})["agent_stop"] == "max_steps"
+    assert stored["ai"]["prompt_version"] == "answer_v2" and stored["ai"]["claims"]
+    assert "tools" not in litellm.sent("answer")[-1].body
+
+
+def test_agent_mode_is_off_by_default(user_client: TestClient, ready: str, db: Session, litellm: FakeLiteLLM) -> None:
+    litellm.answers["answer"] = grounded()
+    turn = _ask(user_client, ready, "turno-ia-agente-3", operation="answer", text="luz", scope={"corpus": "all"})
+
+    run = _execute(db, turn["run_id"])
+
+    assert run.status == "succeeded", run.error_message
+    assert (run.result or {}).get("agent_stop") is None
+    assert all("tools" not in r.body for r in litellm.sent("answer"))

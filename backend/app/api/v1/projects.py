@@ -41,7 +41,9 @@ from app.api.v1.schemas import (
     ScannedFolderOut,
     ScannedFolderRemoved,
 )
-from app.db.models import Project, ProjectMember, Run
+from app.api.v1.schemas.notifications import ScanScheduleIn, ScanScheduleOut, ScanScheduleScan
+from app.core.config import Settings
+from app.db.models import Project, ProjectMember, Run, ScanSchedule
 from app.domain.projects import chat_ai, service
 from app.domain.projects import exclusions as project_exclusions
 from app.domain.projects.service import ProjectAccess, ProjectChanges
@@ -50,6 +52,7 @@ from app.domain.runs.operations import RunParams
 from app.domain.scan import folders as scan_folders
 from app.domain.scan import scan_errors
 from app.domain.scan.folders import FolderStatus
+from app.domain.schedules import service as schedules
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
@@ -492,3 +495,64 @@ def enqueue_run(
     access = service.get_access(db, project_id, user)
     run = runs.enqueue(db, access, body, settings=settings, actor=user, ctx=ctx)
     return run_out(db, run, user, access.role)
+
+
+# --- re-escaneo programado (web 3.16) ----------------------------------------------------------------------------
+
+
+def _schedule_out(schedule: ScanSchedule, settings: Settings) -> ScanScheduleOut:
+    return ScanScheduleOut(
+        frequency=schedule.frequency,
+        weekday=schedule.weekday,
+        hour=schedule.hour,
+        timezone=settings.schedule_timezone,
+        enabled=schedule.enabled,
+        scan=ScanScheduleScan.model_validate(schedule.params),
+        owner_id=schedule.owner_id,
+        next_run_at=schedule.next_run_at,
+        last_fired_at=schedule.last_fired_at,
+        last_run_id=schedule.last_run_id,
+        last_status=schedule.last_status,
+        last_error_code=schedule.last_error_code,
+    )
+
+
+@router.get(
+    "/{project_id}/scan-schedule",
+    response_model=ScanScheduleOut | None,
+    summary="Ver programación del escaneo",
+    responses=_ERRORS,
+)
+def get_scan_schedule(
+    project_id: int, user: CurrentUser, db: DbSession, settings: SettingsDep
+) -> ScanScheduleOut | None:
+    """Programación del re-escaneo del proyecto, o ``null`` si no tiene."""
+    access = service.get_access(db, project_id, user)
+    schedule = schedules.get_schedule(db, access)
+    return _schedule_out(schedule, settings) if schedule else None
+
+
+@router.put(
+    "/{project_id}/scan-schedule",
+    response_model=ScanScheduleOut,
+    summary="Programar el escaneo",
+    responses={**_ERRORS, 422: {"description": "Carpeta que no es de origen (folder_not_saved) o datos no válidos"}},
+)
+def put_scan_schedule(
+    project_id: int, body: ScanScheduleIn, user: CurrentUser, db: DbSession, settings: SettingsDep, ctx: Context
+) -> ScanScheduleOut:
+    """Crea o cambia el re-escaneo programado (editor o superior). Se lanzará en nombre de quien lo guarda."""
+    access = service.get_access(db, project_id, user, min_role="editor")
+    return _schedule_out(schedules.save(db, access, body, settings=settings, actor=user, ctx=ctx), settings)
+
+
+@router.delete(
+    "/{project_id}/scan-schedule",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Quitar programación del escaneo",
+    responses=_ERRORS,
+)
+def delete_scan_schedule(project_id: int, user: CurrentUser, db: DbSession, ctx: Context) -> None:
+    """Borra el re-escaneo programado (editor o superior); sin programación no hace nada."""
+    access = service.get_access(db, project_id, user, min_role="editor")
+    schedules.remove(db, access, actor=user, ctx=ctx)
