@@ -63,9 +63,13 @@ services:
     volumes:
       - /srv/dow/expedientes:/mnt/expedientes:ro
       - /srv/dow/salidas:/mnt/salidas
+  worker-analysis:
+    volumes:
+      - /srv/dow/expedientes:/mnt/expedientes:ro
+      - /srv/dow/salidas:/mnt/salidas
 ```
 
-`web`, `worker`, `worker-chat` (y `worker-gpu`, si usas el perfil `gpu`) deben ver **las mismas** rutas bajo `/mnt`.
+`web`, `worker`, `worker-chat`, `worker-analysis` (y `worker-gpu`, si usas el perfil `gpu`) deben ver **las mismas** rutas bajo `/mnt`.
 El sondeo periódico de las ubicaciones (`DOW_LOCATION_PROBE_INTERVAL_MINUTES`) lo hace el worker que lo reclama
 primero, de cualquier cola: si a uno le falta un montaje, la ubicación sale «No disponible» (`missing`) cada vez que le
 toca a él. Aplica con `docker compose up -d`.
