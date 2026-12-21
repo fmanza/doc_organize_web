@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.db.models import AuditEntry, Location, User
+from app.db.models import AuditEntry, Location, Project, User
 from tests.conftest import ADMIN_PASSWORD, login_as, project_payload
 
 
@@ -92,6 +92,29 @@ def test_new_folder_that_exists_conflicts_and_is_not_touched(
 
     assert response.status_code == 409
     assert (existing / "ajeno.txt").is_file()
+
+
+def test_failed_create_rolls_back_row_and_new_folder(
+    user_client: TestClient,
+    project_locations: dict[str, Location],
+    migrated: Settings,
+    db: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Un fallo no previsto tras crear la carpeta (aquí, la auditoría) deshace la fila y borra la carpeta nueva."""
+
+    def broken_audit(*_args: object, **_kwargs: object) -> None:
+        raise RuntimeError("fallo simulado")
+
+    monkeypatch.setattr("app.domain.projects.service.audit.record", broken_audit)
+
+    response = user_client.post("/api/v1/projects", json=project_payload(project_locations))
+
+    assert response.status_code == 500
+    assert "fallo simulado" not in response.text
+
+    assert not (migrated.locations_root / "salidas" / "Proyecto A").exists()
+    assert db.scalar(select(Project).where(Project.name == "Proyecto A")) is None
 
 
 @pytest.mark.parametrize("bad", ["../fuera", "/etc", "a\\b", "C:/x", "no-existe"])

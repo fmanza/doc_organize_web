@@ -44,7 +44,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.db.models import ChatTurn, ChatTurnSource, Conversation, Project, User, utcnow
 from app.domain.chat import agent, analysis, availability, rerank
 from app.domain.chat import answer as compose
-from app.domain.chat.answer import ClaimView, ContextSource, TurnOperation
+from app.domain.chat.answer import ClaimView, ContextSource, TurnOperation, is_turn_operation
 from app.domain.chat.errors import CHAT_MODEL_INCOMPATIBLE
 from app.domain.chat.scope import ChatScope, ResolvedScope, resolve
 from app.domain.passages.query import DocumentPassages, RetrievedPassage, passage_text, retrieve_passages
@@ -400,12 +400,19 @@ def _load(ctx: JobContext, params: ChatAnswerParams, project: Project) -> _Loade
         db.commit()
         return _Loaded(
             turn_id=turn.id,
-            operation=turn.operation,  # type: ignore[arg-type]
+            operation=_operation(turn.operation),
             request=request,
             scope=scope,
             history=history,
             availability=found,
         )
+
+
+def _operation(value: str) -> TurnOperation:
+    """Operación guardada del turno; una desconocida es un fallo interno (el runner cierra el run con error)."""
+    if not is_turn_operation(value):
+        raise ValueError(f"Operación de turno desconocida: {value!r}")
+    return value
 
 
 def _rechecker(ctx: JobContext, project_id: int, conversation_id: int, destination: str | None) -> Callable[[], None]:

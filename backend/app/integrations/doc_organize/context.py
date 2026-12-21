@@ -48,6 +48,13 @@ from datetime import datetime
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any, Final
 
+from app.db.json_shapes import (
+    AxisSummary,
+    DecisionIssueSummary,
+    DomainSummary,
+    ProvenanceSummary,
+    VersionGroupSummary,
+)
 from app.integrations.doc_organize.projects import DocOrganizeOperationError
 
 if TYPE_CHECKING:
@@ -248,7 +255,7 @@ class ContextOutcome:
     """
 
     output_folder_name: str = ""
-    domains: list[dict[str, Any]] = field(default_factory=list)
+    domains: list[DomainSummary] = field(default_factory=list)
     documents: list[ContextDoc] = field(default_factory=list)
     failed: list[tuple[str, str]] = field(default_factory=list)
     missing: int = 0
@@ -261,22 +268,22 @@ class ContextOutcome:
     ai_classification_model: str | None = None
     ai_enrichment_model: str | None = None
     #: Ejes del contexto (``Context.taxonomy_axes``) sin palabras clave ni ejemplos (doc_organize 2.0).
-    taxonomy_axes: list[dict[str, Any]] = field(default_factory=list)
+    taxonomy_axes: list[AxisSummary] = field(default_factory=list)
     #: Con qué prompt y modelo se hizo cada tarea de IA (``Context.ai_provenance``, 2.0): ``task``, ``prompt_id``,
     #: ``version``, ``source``, ``sha256`` y ``model``.
-    ai_provenance: list[dict[str, Any]] = field(default_factory=list)
+    ai_provenance: list[ProvenanceSummary] = field(default_factory=list)
     #: W5: cola de revisión (``review_queue``) y decisiones aplicadas y no aplicadas de la construcción.
     review: list[dict[str, Any]] = field(default_factory=list)
     decisions_applied: int = 0
-    stale_decisions: list[dict[str, Any]] = field(default_factory=list)
-    orphan_decisions: list[dict[str, Any]] = field(default_factory=list)
+    stale_decisions: list[DecisionIssueSummary] = field(default_factory=list)
+    orphan_decisions: list[DecisionIssueSummary] = field(default_factory=list)
     #: W6 (G4): recuento de la sub-fase semántica (``ai_stats.semantic_classification``), o ``None`` sin ella.
     semantic: dict[str, Any] | None = None
     #: W6 (F5): modo de versiones, grupos (rutas del contenedor: el job las hace relativas) y versiones antiguas fuera
     #: del contexto (``current_only``).
     versions_mode: str | None = None
     versions_across_extensions: bool | None = None
-    version_groups: list[dict[str, Any]] = field(default_factory=list)
+    version_groups: list[VersionGroupSummary] = field(default_factory=list)
     superseded: list[str] = field(default_factory=list)
 
 
@@ -861,7 +868,7 @@ def _axes(classification: Any) -> list[AxisValueDoc]:
     ]
 
 
-def _taxonomy_axes(context: Any) -> list[dict[str, Any]]:
+def _taxonomy_axes(context: Any) -> list[AxisSummary]:
     """``Context.taxonomy_axes`` para ``project_contexts.taxonomy_axes`` (sin palabras clave ni ejemplos)."""
     return [
         {
@@ -924,7 +931,7 @@ def _unclassified(context: Any, keys: dict[str, str] | None = None) -> list[Cont
     ]
 
 
-def _issue(issue: Any) -> dict[str, Any]:
+def _issue(issue: Any) -> DecisionIssueSummary:
     return {
         "decision_id": str(issue.decision_id),
         "document_key": str(issue.document_key),
@@ -941,7 +948,7 @@ def _outcome(context: Any, failed: list[tuple[str, str]], missing: int, roots: l
     sources += [detail.source_path for detail in context.unclassified_details] + list(context.unclassified_documents)
     keys = document_keys(sources, roots or None)
     docs: list[ContextDoc] = []
-    domains: list[dict[str, Any]] = []
+    domains: list[DomainSummary] = []
     for domain in context.domains:
         domains.append(
             {

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -507,12 +508,16 @@ def browse_mounts(path: str | None, *, settings: Settings, limit: int, offset: i
     return _page(resolved, settings, limit=limit, offset=offset)
 
 
-def aggregate_status(db: Session) -> str:
+AggregateStatus = Literal["none", "ok", "degraded", "unavailable"]
+
+
+def aggregate_status(db: Session) -> AggregateStatus:
     """Estado agregado para ``/api/health``: ``none``, ``ok``, ``degraded`` o ``unavailable`` (el peor)."""
     statuses = set(db.scalars(select(Location.status)))  # /api/health: estado de la instancia
     if not statuses:
         return "none"
-    for worst in ("unavailable", "degraded"):
-        if worst in statuses:
-            return worst
+    if "unavailable" in statuses:
+        return "unavailable"
+    if "degraded" in statuses:
+        return "degraded"
     return "ok"

@@ -15,7 +15,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
-from typing import Final, Literal
+from typing import Final, Literal, TypeGuard, get_args
 
 from app.domain.passages.query import RetrievedPassage
 from app.integrations.doc_organize.answer import Answer, SourceKind, SourceText, StatementCheck, Validation
@@ -45,6 +45,13 @@ MIN_CONTEXT_TOKENS: Final = 600
 MAX_QUOTE: Final = 300
 
 TurnOperation = Literal["answer", "summarize", "compare", "analyze"]
+
+
+def is_turn_operation(value: str) -> TypeGuard[TurnOperation]:
+    """Si ``value`` (texto guardado en la base de datos) es una operación de turno conocida."""
+    return value in get_args(TurnOperation)
+
+
 Version = Literal["A", "B", "AB"]
 
 _KIND_LABEL: Final[dict[str, str]] = {
@@ -56,6 +63,12 @@ _KIND_LABEL: Final[dict[str, str]] = {
     "aggregate": "agregado",
 }
 _SOURCE_KINDS: Final = frozenset({"text", "table", "generated", "index", "repeated", "aggregate"})
+
+
+def _is_source_kind(value: str) -> TypeGuard[SourceKind]:
+    return value in _SOURCE_KINDS
+
+
 _SECTION: Final = re.compile(r"^## (\w+)\s*$", re.MULTILINE)
 _VERSION_TAG: Final = re.compile(r"^\s*\[(A|B|AB|A→B|A->B|A/B)\]\s*", re.IGNORECASE)
 _SPACES: Final = re.compile(r"\s+")
@@ -181,7 +194,7 @@ def select_sources(
         if len(selection.sources) >= max_passages:
             selection.dropped_budget += 1
             continue
-        kind: SourceKind = passage.kind if passage.kind in _SOURCE_KINDS else "text"  # type: ignore[assignment]
+        kind: SourceKind = passage.kind if _is_source_kind(passage.kind) else "text"
         text = neutralize(redact(passage.text))
         source_id = f"{prefix}{number}"
         cost = estimate_tokens(render_source(source_id, passage, text, kind)) + 1

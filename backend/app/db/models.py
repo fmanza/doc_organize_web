@@ -34,6 +34,7 @@ from sqlalchemy.engine import Dialect
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+from app.db.json_shapes import AxisSummary, DecisionIssueSummary, DomainSummary, ProvenanceSummary, VersionGroupSummary
 
 #: Tenant inicial (ADR-003, ADR-013): lo crea la migración ``0002``. Desde la Fase 9 puede haber más.
 DEFAULT_TENANT_ID: Final = 1
@@ -606,13 +607,13 @@ class ProjectContext(Base):
     built_with_version: Mapped[str | None] = mapped_column(String(128), default=None)
     ai_classification_model: Mapped[str | None] = mapped_column(String(128), default=None)
     ai_enrichment_model: Mapped[str | None] = mapped_column(String(128), default=None)
-    domains: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
+    domains: Mapped[list[DomainSummary]] = mapped_column(JSON)
     #: Ejes del contexto (doc_organize 2.0, ``Context.taxonomy_axes``): ``key``, ``name``, ``description``,
     #: ``multiple``, ``organizes`` y ``values`` (``slug``, ``name``), sin palabras clave ni ejemplos.
-    taxonomy_axes: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, server_default="[]")
+    taxonomy_axes: Mapped[list[AxisSummary]] = mapped_column(JSON, default=list, server_default="[]")
     #: Prompt (``prompt_id``, ``version``, ``source``, ``sha256``) y modelo de cada tarea de IA de la construcción
     #: (``Context.ai_provenance``, migración ``0018``); vacío sin IA o en contextos anteriores.
-    ai_provenance: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, server_default="[]")
+    ai_provenance: Mapped[list[ProvenanceSummary]] = mapped_column(JSON, default=list, server_default="[]")
     #: Frescura respecto a la caché del último escaneo (``check_context_freshness``, migración ``0019``): ``checked_at``,
     #: ``up_to_date``, recuentos de ``changed``/``added``/``removed``/``unknown``, ``stale_site`` y unos pocos
     #: ejemplos con rutas relativas. Nula si aún no se ha comprobado.
@@ -620,14 +621,14 @@ class ProjectContext(Base):
     #: Decisiones de personas de la construcción (W5, ``0020``): cuántas se aplicaron y las que no, con su motivo
     #: (``decision_id``, ``document_key``, ``reason``, ``detail``).
     decisions_applied: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
-    stale_decisions: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, server_default="[]")
-    orphan_decisions: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, server_default="[]")
+    stale_decisions: Mapped[list[DecisionIssueSummary]] = mapped_column(JSON, default=list, server_default="[]")
+    orphan_decisions: Mapped[list[DecisionIssueSummary]] = mapped_column(JSON, default=list, server_default="[]")
     #: Versiones de un documento (W6, F5; ``0021``): modo de la construcción, grupos (``key``, ``members`` con ruta
     #: relativa, ``versions``, ``current``, ``confirmed``) y versiones antiguas fuera del contexto con ``current_only``.
     versions_mode: Mapped[str | None] = mapped_column(String(16), default=None)
     #: Si esa construcción agrupó versiones entre formatos (``0030``); nulo en las anteriores a la 2.5.0.
     versions_across_extensions: Mapped[bool | None] = mapped_column(default=None)
-    version_groups: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, server_default="[]")
+    version_groups: Mapped[list[VersionGroupSummary]] = mapped_column(JSON, default=list, server_default="[]")
     superseded: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
     superseded_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     built_by_run_id: Mapped[str | None] = mapped_column(ForeignKey("runs.id", ondelete="SET NULL"), default=None)

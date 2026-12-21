@@ -17,7 +17,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Any, Final, Literal
+from typing import Any, Final, Literal, TypeGuard
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
@@ -59,6 +59,12 @@ SourceState = Literal["ok", "changed", "unavailable"]
 #: ``cancelled`` e ``interrupted`` (el worker se cortó: nunca se presenta como final); ``restricted`` al revalidar.
 TurnState = Literal["queued", "running", "completed", "partial", "error", "cancelled", "interrupted", "restricted"]
 _STORED_STATES: Final = frozenset({"queued", "running", "completed", "partial", "error", "cancelled", "interrupted"})
+
+
+def _is_stored_state(value: str) -> TypeGuard[TurnState]:
+    return value in _STORED_STATES
+
+
 #: Operaciones con fuentes guardadas (búsqueda y turnos con IA).
 _WITH_SOURCES: Final = frozenset({"search", "answer", "summarize", "compare", "analyze"})
 
@@ -543,10 +549,10 @@ def revalidate(db: Session, settings: Settings, project: Project, turns: list[Ch
 
 def _stored_state(turn: ChatTurn) -> TurnState:
     """Estado guardado del turno; uno con IA aún activo cuyo run ya no existe (purgado) cuenta como interrumpido."""
-    status = turn.status if turn.status in _STORED_STATES else "error"
+    status: TurnState = turn.status if _is_stored_state(turn.status) else "error"
     if status in ("queued", "running") and turn.run_id is None:
         return "interrupted"
-    return status  # type: ignore[return-value]
+    return status
 
 
 def _source_view(source: ChatTurnSource, hashes: dict[str, dict[str, str]] | None) -> SourceView:
