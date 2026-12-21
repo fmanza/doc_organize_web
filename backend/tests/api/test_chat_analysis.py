@@ -113,20 +113,20 @@ def test_analysis_out_of_calls_is_partial(
     # Solo queda una llamada: el primer documento se recorre y el resto no.
     from app.jobs.operations import chat as chat_op
 
-    original = chat_op._State.call
+    original = chat_op.state._State.call
     calls = {"n": 0}
 
     def limited(self: Any, *args: Any, **kwargs: Any) -> Any:
         if calls["n"] >= 1:
-            raise chat_op._OutOfCalls()
+            raise chat_op.state._OutOfCalls()
         calls["n"] += 1
         return original(self, *args, **kwargs)
 
-    chat_op._State.call = limited  # type: ignore[method-assign]
+    chat_op.state._State.call = limited  # type: ignore[method-assign]
     try:
         run = _run(db, created.json()["run_id"])
     finally:
-        chat_op._State.call = original  # type: ignore[method-assign]
+        chat_op.state._State.call = original  # type: ignore[method-assign]
     ai = _get_turn(user_client, ready, created.json()["id"])["ai"]
 
     assert run.status == "succeeded", run.error_message

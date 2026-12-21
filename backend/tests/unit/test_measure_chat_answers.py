@@ -141,7 +141,7 @@ def test_context_scope_hides_superseded_and_matches_nfd() -> None:
 def test_retrieval_only_never_calls_the_answer_model(litellm: FakeLiteLLM, tmp_path: Path) -> None:
     from app.jobs.operations import chat
 
-    original = chat._generate_and_validate
+    original = chat.respond._generate_and_validate
     out = tmp_path / "answers.json"
     assert script.main(["--synthetic", "--retrieval-only", "--per-document", "1", "--out", str(out)]) == 0
     report = json.loads(out.read_text(encoding="utf-8"))
@@ -151,7 +151,7 @@ def test_retrieval_only_never_calls_the_answer_model(litellm: FakeLiteLLM, tmp_p
     assert overall["expected_candidate_recall"] >= overall["expected_supplied_recall"]
     assert overall["expected_supplied_or_copy_recall"] >= overall["expected_supplied_recall"]
     assert not litellm.sent("answer")
-    assert chat._generate_and_validate is original
+    assert chat.respond._generate_and_validate is original
 
 
 def test_round_robin_takes_one_passage_per_document_in_turn() -> None:
