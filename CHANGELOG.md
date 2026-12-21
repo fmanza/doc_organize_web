@@ -5,6 +5,8 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.18.4] - 2026-12-21
+
 ### Changed
 
 - **doc_organize 3.5.1** (antes 3.5.0): refactor interno de la librería (`core/models` como paquete, `ScanCommand`
