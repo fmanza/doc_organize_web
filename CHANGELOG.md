@@ -5,6 +5,8 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.18.5] - 2026-12-22
+
 ### Security
 
 - **doc_organize 3.5.2** (antes 3.5.1): `Reorganizer` ya no copia ni borra fuera de la carpeta reorganizada y
