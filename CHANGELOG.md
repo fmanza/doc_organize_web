@@ -5,6 +5,13 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+### Security
+
+- **doc_organize 3.5.2** (antes 3.5.1): `Reorganizer` ya no copia ni borra fuera de la carpeta reorganizada y
+  `ContextRegistry` rechaza un slug de dominio inválido antes de leer `domains/<slug>/index.json`. La web no era
+  vulnerable por su API (solo reorganiza el contexto recién construido por `ContextBuilder`); sin cambios en la API
+  pública ni en las dependencias de la librería.
+
 ## [3.18.4] - 2026-12-21
 
 ### Changed
