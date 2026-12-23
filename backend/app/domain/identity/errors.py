@@ -22,9 +22,13 @@ class PasswordPolicyError(AppError):
 
 
 class WrongCurrentPasswordError(AppError):
-    """La contraseña actual indicada al cambiarla no es correcta."""
+    """La contraseña actual indicada al cambiarla no es correcta o la cuenta está bloqueada: mismo mensaje, para no dar
+    pistas a quien prueba contraseñas con una sesión ajena."""
 
     title = "Contraseña actual incorrecta"
+
+    def __init__(self) -> None:
+        super().__init__("La contraseña actual no es correcta, o la cuenta está bloqueada temporalmente.")
 
 
 class UserNotFoundError(AppError):

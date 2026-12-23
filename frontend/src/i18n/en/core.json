@@ -109,7 +109,7 @@
       "en": "English",
       "saveFailed": "The language could not be saved. The previous one is kept."
     },
-    "changePasswordIntro": "Changing it signs you out of your sessions in other browsers.",
+    "changePasswordIntro": "Changing it signs you out of your sessions in other browsers. After several failed attempts in a row, the account is locked for a while and you go back to the sign-in page.",
     "currentPassword": "Current password",
     "newPassword": "New password",
     "confirmPassword": "Repeat the new password",

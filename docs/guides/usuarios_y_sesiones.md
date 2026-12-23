@@ -49,6 +49,10 @@ Menú de usuario → **Cambiar contraseña**. La nueva debe tener al menos 12 ca
 usuario y no ser una de las contraseñas más habituales (tampoco con números o símbolos añadidos: `Password1234!` se
 rechaza). Mejor una frase larga que una palabra rebuscada. Al cambiarla se cierran tus sesiones en otros navegadores.
 
+Equivocarse en la contraseña actual cuenta como un intento fallido de entrar: al quinto seguido la cuenta se bloquea 15
+minutos, tu sesión se cierra y vuelves al inicio de sesión. Mientras dura el bloqueo, otra sesión que tengas abierta
+sigue funcionando, pero no puede cambiar la contraseña.
+
 ## Mis sesiones
 
 Menú de usuario → **Mis sesiones** muestra dónde tienes la sesión abierta (IP, navegador, inicio y última actividad).

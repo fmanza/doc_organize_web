@@ -43,6 +43,10 @@ Fase 9.
   ser una contraseña tecleada en el campo equivocado).
 - **Bloqueo**: `DOW_LOGIN_MAX_ATTEMPTS` (5) fallos seguidos bloquean `DOW_LOGIN_LOCKOUT_MINUTES` (15); el admin lo
   quita con `PATCH /users/{id}` `{"unlock": true}`, al reactivar o al restablecer la contraseña.
+- **Cambio de contraseña** (3.18.7): un fallo en la contraseña actual suma al mismo contador que el inicio de sesión, y
+  el que bloquea la cuenta cierra además la sesión que probaba (`401`). Con la cuenta ya bloqueada se rechaza cualquier
+  contraseña con la misma respuesta que una errónea (`400`). Al acertar se cierran todas las sesiones y se emite una
+  nueva con cookies nuevas, como al iniciar sesión.
 - **Sesión**: cookie `__Host-dow_session` y CSRF `__Host-dow_csrf` (`dow_session`/`dow_csrf` en `development`);
   inactividad `DOW_SESSION_IDLE_MINUTES` (60) y absoluta `DOW_SESSION_ABSOLUTE_HOURS` (12); `last_seen_at` se escribe
   como mucho una vez por minuto. El token CSRF con sesión es `HMAC(dow_app_secret_key, token_de_sesión)`.

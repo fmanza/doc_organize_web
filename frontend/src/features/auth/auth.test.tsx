@@ -163,6 +163,52 @@ describe('ChangePasswordPage', () => {
     expect(await screen.findByText('Contraseña cambiada')).toBeInTheDocument();
     await waitFor(() => expect(callsTo(fetchMock, 'POST', '/api/v1/auth/password')).toHaveLength(1));
   });
+
+  async function submitWith(current: string) {
+    const user = userEvent.setup();
+    renderRoute('/account/password');
+    await user.type(await screen.findByLabelText(/Contraseña actual/), current);
+    await user.type(screen.getByLabelText(/^Contraseña nueva/), 'una-frase-larga');
+    await user.type(screen.getByLabelText(/Repite/), 'una-frase-larga');
+    await user.click(screen.getByRole('button', { name: 'Cambiar contraseña' }));
+  }
+
+  it('con la contraseña actual errónea muestra el error y sigue en el formulario', async () => {
+    stubApi({
+      ...session(USER),
+      'POST /api/v1/auth/password': {
+        status: 400,
+        body: {
+          title: 'Contraseña actual incorrecta',
+          status: 400,
+          detail: 'La contraseña actual no es correcta.',
+        },
+      },
+    });
+
+    await submitWith('mala');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Contraseña actual incorrecta');
+    expect(screen.getByRole('button', { name: 'Cambiar contraseña' })).toBeInTheDocument();
+  });
+
+  it('tras demasiados fallos (401, sesión cerrada) lleva al inicio de sesión', async () => {
+    let closed = false;
+    stubApi({
+      ...session(USER),
+      'GET /api/v1/auth/me': () =>
+        closed ? { status: 401, body: { title: 'No autenticado', status: 401 } } : { body: USER },
+      'POST /api/v1/auth/password': () => {
+        closed = true;
+        return { status: 401, body: { title: 'Credenciales no válidas', status: 401 } };
+      },
+    });
+
+    await submitWith('mala');
+
+    expect(await screen.findByRole('button', { name: 'Iniciar sesión' })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Contraseña actual/)).not.toBeInTheDocument();
+  });
 });
 
 describe('safeNext', () => {

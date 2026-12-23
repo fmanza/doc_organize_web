@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 
 import pytest
 from fastapi.testclient import TestClient
+from httpx2 import Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.db.models import AuditEntry, User, UserSession
+from app.core.config import Settings
+from app.db.models import AuditEntry, Tenant, User, UserSession
 from tests.conftest import ADMIN_PASSWORD, USER_PASSWORD, do_login, login_as
 
 
@@ -173,6 +176,79 @@ def test_change_password_rejects_wrong_current_and_weak_new(user_client: TestCli
     assert wrong.status_code == 400
     assert weak.status_code == 400
     assert "al menos" in weak.json()["detail"]
+
+
+def _change(client: TestClient, current: str, new: str = "nueva-frase-de-paso") -> Response:
+    return client.post("/api/v1/auth/password", json={"current_password": current, "new_password": new})
+
+
+def test_change_password_renews_the_session_and_its_cookies(user_client: TestClient, db: Session, user: User) -> None:
+    old_session = user_client.cookies["__Host-dow_session"]
+    old_csrf = user_client.headers["X-CSRF-Token"]
+    user.failed_attempts = 2
+    db.commit()
+
+    changed = _change(user_client, USER_PASSWORD)
+
+    assert changed.status_code == 204
+    cookies = [c.lower() for c in changed.headers.get_list("set-cookie")]
+    session_cookie = next(c for c in cookies if c.startswith("__host-dow_session="))
+    assert all(flag in session_cookie for flag in ("httponly", "secure", "samesite=lax"))
+    assert user_client.cookies["__Host-dow_session"] != old_session
+    assert user_client.get("/api/v1/auth/me").status_code == 200
+    # El token CSRF va ligado a la sesión: el de antes ya no vale y el de la cookie nueva, sí.
+    assert user_client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": old_csrf}).status_code == 403
+    stolen = TestClient(user_client.app, base_url="https://testserver", cookies={"__Host-dow_session": old_session})
+    assert stolen.get("/api/v1/auth/me").status_code == 401
+    db.refresh(user)
+    assert user.failed_attempts == 0
+    assert db.scalar(select(func.count()).select_from(UserSession)) == 1
+    new_csrf = user_client.cookies["__Host-dow_csrf"]
+    assert user_client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": new_csrf}).status_code == 204
+
+
+def test_guessing_the_password_with_a_session_locks_the_account_and_closes_it(
+    user_client: TestClient, migrated: Settings, db: Session, user: User
+) -> None:
+    other = login_as(user_client, "ana")
+    for _ in range(migrated.login_max_attempts - 1):
+        assert _change(user_client, "no-es").status_code == 400
+
+    last = _change(user_client, "no-es")
+
+    assert last.status_code == 401 and "bloqueada" in last.json()["detail"]
+    assert user_client.get("/api/v1/auth/me").status_code == 401  # la sesión que probaba se cierra
+    assert _login(TestClient(user_client.app, base_url="https://testserver"), "ana", USER_PASSWORD) == 401
+    # Otra sesión de la cuenta sigue abierta, pero bloqueada no puede probar: ni la contraseña buena vale, y la
+    # respuesta es la misma que con una errónea.
+    good, bad = _change(other, USER_PASSWORD), _change(other, "no-es")
+    assert good.status_code == bad.status_code == 400
+    assert {**good.json(), "request_id": ""} == {**bad.json(), "request_id": ""}
+    assert other.get("/api/v1/auth/me").status_code == 200
+    lockouts = db.scalars(select(AuditEntry).where(AuditEntry.action == "auth.lockout")).all()
+    assert [e.target_id for e in lockouts] == [str(user.id)]
+
+
+def test_login_and_password_change_share_the_failure_count(
+    user_client: TestClient, migrated: Settings, user: User
+) -> None:
+    outside = TestClient(user_client.app, base_url="https://testserver")
+    for _ in range(migrated.login_max_attempts - 1):
+        assert _login(outside, "ana", "no-es-la-buena") == 401
+
+    assert _change(user_client, "no-es").status_code == 401
+    assert user_client.get("/api/v1/auth/me").status_code == 401
+
+
+def test_change_password_keeps_the_tenant_chosen_by_an_instance_admin(
+    admin_client: TestClient, make_tenant: Callable[..., Tenant]
+) -> None:
+    tenant = make_tenant("otro")
+    assert admin_client.put("/api/v1/auth/tenant", json={"tenant_id": tenant.id}).status_code == 200
+
+    assert _change(admin_client, ADMIN_PASSWORD).status_code == 204
+
+    assert admin_client.get("/api/v1/auth/me").json()["acting_tenant"]["id"] == tenant.id
 
 
 def test_password_change_requires_session(client: TestClient) -> None:
