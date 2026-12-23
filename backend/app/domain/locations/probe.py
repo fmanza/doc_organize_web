@@ -80,7 +80,9 @@ def probe(root: Path, *, access: str, settings: Settings) -> ProbeResult:
     """Sondea ``root``; con ``access == "rw"`` comprueba también la escritura."""
     try:
         reasons, latency_ms, free_bytes, writable = run_with_timeout(
-            lambda: _measure(root, check_write=access == "rw"), settings.location_probe_timeout_seconds
+            lambda: _measure(root, check_write=access == "rw"),
+            settings.location_probe_timeout_seconds,
+            root=root,
         )
     except LocationUnavailableError:
         return ProbeResult(status="unavailable", reasons=["timeout"])

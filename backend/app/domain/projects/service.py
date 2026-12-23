@@ -266,7 +266,7 @@ def prepare_output_folder(
     if new_folder is None:
         if not base.relative:
             raise InvalidProjectError("Elige una carpeta dentro de la ubicación, no su raíz.")
-        if not run_with_timeout(lambda: _is_empty_dir(base.absolute), timeout):
+        if not run_with_timeout(lambda: _is_empty_dir(base.absolute), timeout, root=root):
             raise FolderNotEmptyError("La carpeta de salidas debe estar vacía o ser nueva.")
         return base, False
     problem = folder_name_problem(new_folder)
@@ -282,7 +282,7 @@ def prepare_output_folder(
         return True
 
     try:
-        created = run_with_timeout(_create, timeout)
+        created = run_with_timeout(_create, timeout, root=root)
     except OSError as exc:
         raise LocationUnavailableError("No se puede crear la carpeta en la ubicación de destino.") from exc
     if not created:

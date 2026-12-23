@@ -493,9 +493,8 @@ def browse(location: Location, path: str | None, *, settings: Settings, limit: i
     """
     if location.status == "unavailable":
         # Un montaje caído puede colgar el primer acceso: se comprueba antes con el timeout del sondeo.
-        reachable = run_with_timeout(
-            lambda: Path(location.container_path).is_dir(), settings.location_probe_timeout_seconds
-        )
+        root = Path(location.container_path)
+        reachable = run_with_timeout(root.is_dir, settings.location_probe_timeout_seconds, root=root)
         if not reachable:
             raise LocationUnavailableError("La ubicación no está disponible ahora mismo.")
     resolved = resolve_within(Path(location.container_path), path, timeout=settings.location_probe_timeout_seconds)

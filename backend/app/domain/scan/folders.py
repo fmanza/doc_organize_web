@@ -55,8 +55,8 @@ class FolderStatus:
     exclusions: list[Exclusion] = field(default_factory=list)
 
 
-def _exclusions(folder: ScannedFolder, absolute: Path | None, settings: Settings) -> list[Exclusion]:
-    """Exclusiones de ``folder`` relativas a la ubicación; con ``absolute`` (la carpeta resuelta), si existen."""
+def _exclusions(folder: ScannedFolder, root: Path, absolute: Path | None, settings: Settings) -> list[Exclusion]:
+    """Exclusiones de ``folder`` relativas a la ubicación (``root``); con ``absolute`` (la carpeta resuelta), si existen."""
     stored = list(folder.excluded_subpaths or [])
     if not stored:
         return []
@@ -66,7 +66,9 @@ def _exclusions(folder: ScannedFolder, absolute: Path | None, settings: Settings
         try:
             found = list(
                 run_with_timeout(
-                    lambda: [os.path.isdir(base / rel) for rel in stored], settings.location_probe_timeout_seconds
+                    lambda: [os.path.isdir(base / rel) for rel in stored],
+                    settings.location_probe_timeout_seconds,
+                    root=root,
                 )
             )
         except LocationUnavailableError:
@@ -100,7 +102,7 @@ def list_folders(db: Session, project: Project, settings: Settings) -> list[Fold
             except FolderNotFoundError, InvalidRelativePathError, LocationUnavailableError, OSError:
                 available = False
         row = rows[subpath]
-        result.append(FolderStatus(row, available, _exclusions(row, absolute, settings)))
+        result.append(FolderStatus(row, available, _exclusions(row, root, absolute, settings)))
     return result
 
 
@@ -203,7 +205,7 @@ def _check_exclusion(root: Path, folder: Path, target: str, raw: str, settings: 
     if not _inside(clean, target):
         raise InvalidExclusionError(f"«{clean or '(raíz)'}» no es una subcarpeta de «{label}».")
     timeout = settings.location_probe_timeout_seconds
-    if not run_with_timeout(lambda: os.path.lexists(root / clean), timeout):
+    if not run_with_timeout(lambda: os.path.lexists(root / clean), timeout, root=root):
         return clean[len(target) + 1 :] if target else clean
     try:
         resolved = resolve_within(root, clean, timeout=timeout)
@@ -280,4 +282,4 @@ def set_exclusions(
             details={"subpath": target, "before": before, "after": after},
         )
     db.commit()
-    return FolderStatus(row, True, _exclusions(row, folder, settings))
+    return FolderStatus(row, True, _exclusions(row, root, folder, settings))

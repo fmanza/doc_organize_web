@@ -108,6 +108,7 @@ def leftover_folder(db: Session, settings: Settings, project: Project) -> str | 
         return run_with_timeout(
             lambda: library.existing_folder_name(output, name=project.name, created_at=project.created_at),
             settings.location_probe_timeout_seconds,
+            root=_destination(project),
         )
     except ContextNotFoundError, LocationUnavailableError:
         return None
@@ -305,6 +306,11 @@ def filtered_axis_counts(db: Session, project: Project, filters: DocumentFilters
 # --- manifiesto de taxonomía -----------------------------------------------------------------------------------------
 
 
+def _destination(project: Project) -> Path:
+    """Carpeta de la ubicación de destino: la ``root`` de ``run_with_timeout`` para las salidas del proyecto."""
+    return Path(project.destination_location.container_path)
+
+
 def _output_root(settings: Settings, project: Project) -> Path:
     """Carpeta real del proyecto en el destino.
 
@@ -312,10 +318,9 @@ def _output_root(settings: Settings, project: Project) -> Path:
         ContextNotFoundError: La carpeta ya no existe.
         LocationUnavailableError: El destino no responde.
     """
-    destination = project.destination_location
     try:
         resolved = resolve_within(
-            Path(destination.container_path),
+            _destination(project),
             project.destination_subpath,
             timeout=settings.location_probe_timeout_seconds,
         )
@@ -354,14 +359,16 @@ def _read_text(path: Path, root: Path, max_bytes: int) -> str | None:
         return None
 
 
-def _current_for_version(settings: Settings, path: Path, root: Path) -> tuple[str | None, str]:
+def _current_for_version(settings: Settings, project: Project, path: Path, root: Path) -> tuple[str | None, str]:
     """``(texto, etag)`` del manifiesto en el disco para guardarlo como versión (hasta ``MAX_VERSION_BYTES``).
 
     Uno aún mayor da ``(None, "too_large")``: se puede sustituir, pero su versión queda sin texto.
     """
     try:
         text = run_with_timeout(
-            lambda: _read_text(path, root, MAX_VERSION_BYTES), settings.location_probe_timeout_seconds
+            lambda: _read_text(path, root, MAX_VERSION_BYTES),
+            settings.location_probe_timeout_seconds,
+            root=_destination(project),
         )
     except OutputTooLargeError:
         return None, TOO_LARGE_ETAG
@@ -377,10 +384,12 @@ def read_manifest(settings: Settings, project: Project) -> Manifest:
 
     try:
         markdown = run_with_timeout(
-            lambda: _read_text(path, root, MAX_TEMPLATE_BYTES), settings.location_probe_timeout_seconds
+            lambda: _read_text(path, root, MAX_TEMPLATE_BYTES),
+            settings.location_probe_timeout_seconds,
+            root=_destination(project),
         )
     except OutputTooLargeError:
-        _, etag = _current_for_version(settings, path, root)
+        _, etag = _current_for_version(settings, project, path, root)
         return Manifest(markdown=None, error=f"El manifiesto pasa de {MAX_TEMPLATE_BYTES // 1024} KiB.", etag=etag)
     etag = manifest_versions.manifest_etag(markdown)
     if markdown is None:
@@ -432,7 +441,7 @@ def read_history(settings: Settings, project: Project, *, limit: int, max_change
             return None
 
     try:
-        text = run_with_timeout(_read, settings.location_probe_timeout_seconds)
+        text = run_with_timeout(_read, settings.location_probe_timeout_seconds, root=_destination(project))
     except OutputTooLargeError:
         return History(builds=[], total=0, error="history_too_large")
     if text is None:
@@ -500,11 +509,13 @@ def _mutate_manifest(
     _check_writable(db, project)
     root = _output_root(settings, project)
     path = library.manifest_file(root)
+    location = _destination(project)
+    timeout = settings.location_probe_timeout_seconds
     with manifest_versions.project_lock(project.id):
-        current, etag = _current_for_version(settings, path, root)
+        current, etag = _current_for_version(settings, project, path, root)
         if etag != if_match.strip('"'):
             raise ManifestChangedError("Otro usuario lo ha cambiado: recarga para ver su versión.")
-        if not run_with_timeout(lambda: change(path, root, False), settings.location_probe_timeout_seconds):
+        if not run_with_timeout(lambda: change(path, root, False), timeout, root=location):
             return current, None
         if etag == TOO_LARGE_ETAG:
             logger.warning("Manifiesto del proyecto %s demasiado grande: su versión se guarda sin texto", project.id)
@@ -512,7 +523,7 @@ def _mutate_manifest(
         db.commit()
         version_id = version.id
         try:
-            run_with_timeout(lambda: change(path, root, True), settings.location_probe_timeout_seconds)
+            run_with_timeout(lambda: change(path, root, True), timeout, root=location)
         except LocationUnavailableError:
             raise  # tiempo agotado: la versión se conserva
         except (DocOrganizeOperationError, library.TemplateInvalidError, ManifestReplacedError, OSError) as exc:

@@ -446,7 +446,7 @@ def read_output(settings: Settings, project: Project, path: str) -> OutputConten
             raise OutputNotFoundError()
         return target, read_inside(target, conversion.absolute)
 
-    target, data = run_with_timeout(_read, timeout)
+    target, data = run_with_timeout(_read, timeout, root=Path(destination.container_path))
     if content_type == "application/json":
         data = json_output(project, data, clean)
     return OutputContent(name=target.name, content=data, content_type=content_type)

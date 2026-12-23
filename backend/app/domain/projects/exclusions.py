@@ -150,7 +150,9 @@ def _exists(project: Project, paths: list[str], settings: Settings) -> list[bool
     try:
         return list(
             run_with_timeout(
-                lambda: [os.path.isdir(root / path) for path in paths], settings.location_probe_timeout_seconds
+                lambda: [os.path.isdir(root / path) for path in paths],
+                settings.location_probe_timeout_seconds,
+                root=root,
             )
         )
     except LocationUnavailableError:
