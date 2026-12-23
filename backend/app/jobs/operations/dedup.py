@@ -39,7 +39,7 @@ from app.jobs.operations._files import exclusion_filter, project_paths, require_
 from app.jobs.operations.common import WORKER_CONTEXT, require_project
 from app.jobs.operations.context import ai_connection, context_folders
 
-#: Documentos sin agrupar como máximo para el modo «nombre parecido» (matriz n×n en memoria; decisión C4).
+#: Documentos sin agrupar como máximo para el modo «nombre parecido» (compara todos con todos; decisión C4).
 MAX_FUZZY_DOCUMENTS: Final = 5_000
 REASON_ORDER: Final = {
     "exact_duplicate": 0,
@@ -219,6 +219,7 @@ def run_preview(ctx: JobContext, params: DedupPreviewParams, project: Project | 
         stale_cache=stale,
         excluded=excluded,
         fuzzy_threshold=params.fuzzy_threshold,
+        dedup_rules=library.dedup.DEDUP_RULES,
     )
     if content is not None:  # web 2.2: solo si se pidió la búsqueda por contenido
         result.content_groups = by_reason["same_content"]

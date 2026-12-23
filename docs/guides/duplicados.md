@@ -15,10 +15,20 @@ Los editores y propietarios pulsan **Buscar**. Es una [ejecución](ejecuciones.m
 | Motivo | Qué agrupa |
 |---|---|
 | **Exactos** | Documentos con el mismo contenido (mismo SHA-256), aunque tengan otro nombre o estén en otra carpeta |
-| **Versiones** | Mismo nombre base y extensión con contenido distinto: `informe_v1.pdf`, `informe_v2.pdf`, `informe final.pdf` |
+| **Versiones** | Documentos de la **misma carpeta y extensión**, con contenido distinto, cuyo nombre solo cambia en una marca de versión: `informe_v1.pdf`, `informe_v2.pdf`, `informe final.pdf`, `informe - copia.pdf` ([detalle](#qué-es-una-versión)) |
 | **Nombre parecido** | Con «Incluir nombres parecidos», nombres similares a partir del porcentaje que elijas (`presupuesto obra` y `presupuesto obras`). Solo si quedan como mucho 5 000 documentos sin agrupar |
 | **Mismo contenido** (2.2) | Con «Mismo contenido», el mismo texto en ficheros distintos, por ejemplo un `.docx` y el `.pdf` que se exportó de él. Sin IA |
 | **Contenido parecido (IA)** (2.2) | Con «Contenido parecido (IA)», versiones reescritas, borradores o plantillas con otros datos, a partir de la similitud que elijas (0,90 por defecto). Usa el modelo de **Duplicados por contenido** de [IA](ia.md) |
+
+### Qué es una versión
+
+Desde la 3.19.1 (doc_organize 4.0.0) dos documentos son versiones si están en la misma carpeta y su nombre solo se
+diferencia en una marca: un número (`v2`, `v1.2`, `rev 3`), `final`, `borrador`, `draft`, `- copia` o `(1)`.
+
+- `2023/enero.pdf` y `2024/enero.pdf` ya no se agrupan: son documentos distintos. Tampoco dos versiones guardadas en
+  carpetas diferentes. Los documentos **exactos** se siguen buscando en todas las carpetas.
+- `foto (1).pdf` y `foto (2).pdf` no son versiones si no hay un `foto.pdf` al lado.
+- La marca va detrás de un separador: `semifinal.pdf` no es una versión de nada.
 
 ### Por contenido (2.2)
 
@@ -59,10 +69,11 @@ documentos). Un grupo de más de 5 documentos se ve plegado, con los 5 primeros 
 que se conserva; «Ver N documentos más» abre el resto. Cada grupo muestra sus documentos lado a lado: ruta, tamaño, fecha de modificación y el principio del hash.
 «Ver convertido» abre su Markdown en el [visor](documentos.md#visor).
 
-- **Conservar por defecto** decide qué documento se queda en cada grupo: **Recomendado** (3.19.0: la versión más
-  reciente, por fecha de modificación, en los grupos de versiones, y el más antiguo en los demás), el más antiguo, el más
-  reciente o el de ruta más corta. La fecha de modificación no siempre dice cuál es la última versión: revisa los grupos
-  de versiones. En cada grupo puedes elegir otro («Elegido a mano»); «Restablecer las elecciones»
+- **Conservar por defecto** decide qué documento se queda en cada grupo: **Recomendado**, el más antiguo, el más
+  reciente o el de ruta más corta. «Recomendado» (última versión u original) conserva la versión más nueva en los grupos de versiones y el más
+  antiguo en los demás. La más nueva es la de número más alto, aunque su fecha sea anterior (`manual_v10` antes que
+  `manual_v9`). Si alguna no lleva número, decide la fecha de modificación, que una copia o una restauración puede haber
+  cambiado: revisa esos grupos. En cada grupo puedes elegir otro («Elegido a mano»); «Restablecer las elecciones»
   las deshace.
 - **Aplicar este grupo** viene marcado en los exactos y las versiones, y desmarcado en los de nombre parecido y en
   los de contenido: revísalos y márcalos uno a uno.
@@ -97,3 +108,6 @@ doc_organize (`DEDUP_REPORT.json` y su histórico) se guarda en el estado del pr
 
 La búsqueda caduca a la hora, o antes si otra operación escribe en el proyecto (un escaneo, otra aplicación…). Si
 caduca, vuelve a buscar.
+
+Una búsqueda hecha antes de actualizar a la 3.19.1 tampoco se puede aplicar, porque agrupaba las versiones de otra forma:
+la pantalla lo avisa y hay que volver a buscar.

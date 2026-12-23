@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import ACTIVE_RUN_STATUSES, DuplicateGroupRow, Project, Run, utcnow
 from app.domain.duplicates.errors import (
+    DedupRulesChangedError,
     DuplicatePreviewRequiredError,
     ExclusionsChangedError,
     GroupNotInPreviewError,
@@ -23,6 +24,7 @@ from app.domain.duplicates.errors import (
 )
 from app.domain.listing import ListQuery, apply_search, apply_sort
 from app.domain.runs.operations import DedupApplyParams, ExclusionSnapshot
+from app.integrations.doc_organize.dedup import DEDUP_RULES
 
 #: Vigencia de una vista previa de duplicados para aplicarla (después, otra escritura pudo cambiar el origen).
 PREVIEW_TTL: Final = timedelta(minutes=60)
@@ -76,11 +78,16 @@ def validate_apply(db: Session, project: Project, params: DedupApplyParams) -> D
 
     Raises:
         DuplicatePreviewRequiredError: Vista previa no válida.
+        DedupRulesChangedError: La vista previa se hizo con otras reglas de agrupado (3.19.1).
         GroupNotInPreviewError: Un grupo no es de la vista previa o ``keep`` no es de su grupo.
         SourceReadOnlyError: ``move`` con la ubicación de origen de solo lectura.
         ExclusionsChangedError: Las exclusiones del proyecto cambiaron después de la vista previa (web 2.7).
     """
     run = preview_run(db, project, params.groups_run_id)
+    if rules_changed(run):
+        raise DedupRulesChangedError(
+            "La búsqueda se hizo con una versión anterior de la aplicación, que agrupaba de otra forma: vuelve a lanzarla."
+        )
     check_exclusions_unchanged(db, project, run)
     if params.mode == "move" and project.source_location.access != "rw":
         raise SourceReadOnlyError("Elige «Copiar» o «Solo informe»: el origen es de solo lectura.")
@@ -102,6 +109,15 @@ def validate_apply(db: Session, project: Project, params: DedupApplyParams) -> D
         if keep not in {member_key(m) for m in row.members}:
             raise GroupNotInPreviewError(f"«{keep}» no es de su grupo de duplicados.")
     return params
+
+
+def rules_changed(run: Run) -> bool:
+    """Si la vista previa se hizo con otras reglas de agrupado (3.19.1).
+
+    Con doc_organize 3.x el canónico de unas versiones era la más antigua y se agrupaban entre carpetas: aplicarla con
+    las reglas de ahora apartaría la versión nueva.
+    """
+    return (run.result or {}).get("dedup_rules") != DEDUP_RULES
 
 
 def exclusions_changed(db: Session, project: Project, run: Run) -> bool:

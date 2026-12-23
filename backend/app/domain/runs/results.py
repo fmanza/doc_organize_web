@@ -214,7 +214,8 @@ class SearchIndexResult(RunResult):
 
 
 class DedupPreviewResult(RunResult):
-    """``content_*`` solo con la búsqueda por contenido; ``semantic_*``, ``embedded`` y ``reused``, con la semántica."""
+    """``content_*`` solo con la búsqueda por contenido; ``semantic_*``, ``embedded`` y ``reused``, con la semántica.
+    ``dedup_rules`` (3.19.1): reglas de agrupado con las que se hizo; falta en las anteriores."""
 
     documents: int | None = None
     groups: int | None = None
@@ -226,6 +227,7 @@ class DedupPreviewResult(RunResult):
     stale_cache: int | None = None
     excluded: int | None = None
     fuzzy_threshold: int | None = None
+    dedup_rules: int | None = None
     content_groups: int | None = None
     content_compared: int | None = None
     content_not_compared: int | None = None

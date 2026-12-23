@@ -37,8 +37,8 @@ from tests.fake_litellm import FakeLiteLLM
 FILES = [
     ("2024", "factura.txt", "factura de enero", 300),
     ("2025", "factura copia.txt", "factura de enero", 100),
-    ("2024", "informe_v1.txt", "informe primera versión", 200),
-    ("2025", "informe_v2.txt", "informe segunda versión", 50),
+    ("2025", "informe_v10.txt", "informe décima versión", 200),  # la más nueva por número, no por fecha
+    ("2025", "informe_v9.txt", "informe novena versión", 50),
     ("2024", "presupuesto obra.txt", "presupuesto A", 10),
     ("2025", "presupuesto obras.txt", "presupuesto B", 20),
 ]
@@ -143,6 +143,8 @@ def test_preview_groups_exact_and_versions_across_folders(
         ("2025", "factura copia.txt", False),
     ]
     assert version.reason == "version_conflict" and version.member_count == 2
+    assert [m["path"] for m in version.members if m["canonical"]] == ["informe_v10.txt"]
+    assert result["dedup_rules"] == library.dedup.DEDUP_RULES
     artifact = db.scalars(select(Artifact).where(Artifact.run_id == ctx.run_id)).one()
     book = load_workbook(ctx.workdir / artifact.rel_path, read_only=True)
     cells = " ".join(str(c) for row in book.active.iter_rows(values_only=True) for c in row)
@@ -162,6 +164,55 @@ def test_fuzzy_names_and_their_limit(
     with pytest.raises(JobFailed) as failed:
         dedup.run_preview(ctx, DedupPreviewParams(fuzzy_threshold=80), project)
     assert failed.value.code == "fuzzy_too_large"
+
+
+def _doc(path: str, modified: float) -> library.dedup.DedupDocument:
+    return library.dedup.DedupDocument(path, 1, modified, hashlib.sha256(path.encode()).hexdigest())
+
+
+@pytest.mark.parametrize(
+    ("docs", "kept"),
+    [
+        ([("/o/manual_v9.pdf", 300.0), ("/o/manual_v10.pdf", 100.0)], "/o/manual_v10.pdf"),  # manda el número
+        ([("/o/informe.pdf", 300.0), ("/o/informe_v2.pdf", 100.0)], "/o/informe.pdf"),  # sin número: la fecha
+        ([("/o/2023/enero.pdf", 100.0), ("/o/2024/enero.pdf", 300.0)], None),
+        ([("/o/2023/acta_v1.pdf", 100.0), ("/o/2024/acta_v2.pdf", 300.0)], None),
+        ([("/o/foto (1).pdf", 100.0), ("/o/foto (2).pdf", 300.0)], None),
+    ],
+)
+def test_versions_live_in_one_folder_and_keep_the_newest(docs: list[tuple[str, float]], kept: str | None) -> None:
+    """3.19.1 (doc_organize 4.0.0): si esto cambia, sube ``DEDUP_RULES``."""
+    groups = library.dedup.find_groups([_doc(path, modified) for path, modified in docs])
+
+    assert [(g.reason, g.canonical) for g in groups] == ([("version_conflict", kept)] if kept else [])
+
+
+@pytest.mark.posix_paths
+def test_apply_keeps_what_was_confirmed_and_not_the_marked_one(
+    ctx: JobContext, project: Project, db: Session, migrated: Settings
+) -> None:
+    """Una aplicación encolada antes de actualizar lleva los grupos de entonces: solo se mueve lo confirmado, aunque el
+    grupo ya no saliera así (canónico antiguo)."""
+    db.execute(update(Location).where(Location.name == "Origen").values(access="rw"))
+    db.commit()
+    dedup.run_preview(ctx, DedupPreviewParams(), project)
+    version = next(g for g in _groups(db, ctx.run_id) if g.reason == "version_conflict")
+    version.members = [{**m, "canonical": m["path"] == "informe_v9.txt"} for m in version.members]
+    db.commit()
+    params = DedupApplyParams(
+        groups_run_id=ctx.run_id,
+        mode="move",
+        groups=[DedupChoice(group_id=version.group_id, keep="2025/informe_v10.txt")],
+        dry_run=False,
+    )
+
+    result = dedup.run_apply(ctx, params, ctx_project(ctx, db)).stored()
+
+    source = migrated.locations_root / "origen"
+    assert result["processed"] == 1
+    left = sorted(p.name for p in source.rglob("*.txt"))
+    assert "informe_v10.txt" in left and "informe_v9.txt" not in left
+    assert {name for _, name, _, _ in FILES} - set(left) == {"informe_v9.txt"}
 
 
 def test_fuzzy_over_the_limit_only_compares_what_is_left(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -242,10 +293,10 @@ def test_copy_keeps_the_source_and_audits_each_file(
     # Relativas a la raíz del origen (G24, doc_organize 0.12.1): sin la ruta absoluta del contenedor.
     duplicates = migrated.locations_root / "salidas" / "Proyecto A" / "duplicados"
     copies = sorted(p.relative_to(duplicates).as_posix() for p in duplicates.rglob("*.txt"))
-    assert copies == ["2025/factura copia.txt", "2025/informe_v2.txt"]
+    assert copies == ["2025/factura copia.txt", "2025/informe_v9.txt"]
     assert (migrated.locations_root / "origen" / "2025" / "factura copia.txt").exists()
     audited = db.scalars(select(AuditEntry).where(AuditEntry.action == "duplicate.copy")).all()
-    assert sorted(a.details["path"] for a in audited) == ["2025/factura copia.txt", "2025/informe_v2.txt"]
+    assert sorted(a.details["path"] for a in audited) == ["2025/factura copia.txt", "2025/informe_v9.txt"]
     assert db.scalars(select(AuditEntry).where(AuditEntry.action == "duplicate.apply")).one()
     report_dir = state_dir(migrated, project.id) / "duplicados"
     assert (report_dir / "DEDUP_REPORT.json").is_file() and (report_dir / "DEDUP_HISTORY.jsonl").is_file()
@@ -262,9 +313,9 @@ def test_move_keeps_the_chosen_document(ctx: JobContext, project: Project, db: S
     source = migrated.locations_root / "origen"
     assert result["processed"] == 2
     assert (source / "2025" / "factura copia.txt").exists() and not (source / "2024" / "factura.txt").exists()
-    assert (source / "2024" / "informe_v1.txt").exists() and not (source / "2025" / "informe_v2.txt").exists()
+    assert (source / "2025" / "informe_v10.txt").exists() and not (source / "2025" / "informe_v9.txt").exists()
     duplicates = migrated.locations_root / "salidas" / "Proyecto A" / "duplicados"
-    assert (duplicates / "2024" / "factura.txt").is_file() and (duplicates / "2025" / "informe_v2.txt").is_file()
+    assert (duplicates / "2024" / "factura.txt").is_file() and (duplicates / "2025" / "informe_v9.txt").is_file()
     assert db.scalars(select(AuditEntry).where(AuditEntry.action == "duplicate.move")).all()
 
 
@@ -461,7 +512,7 @@ def test_excluded_folders_and_patterns_are_not_compared(ctx: JobContext, project
         ctx, DedupPreviewParams(exclusion=ExclusionSnapshot(patterns=["* copia.*"])), project
     ).stored()
 
-    assert (by_folder["documents"], by_folder["excluded"], by_folder["exact_groups"]) == (3, 3, 0)
+    assert (by_folder["documents"], by_folder["excluded"], by_folder["exact_groups"]) == (2, 4, 0)
     assert (by_pattern["documents"], by_pattern["excluded"], by_pattern["exact_groups"]) == (5, 1, 0)
 
 
@@ -476,4 +527,4 @@ def test_without_a_snapshot_the_current_project_exclusion_applies(
 
     result = dedup.run_preview(ctx, DedupPreviewParams(), project).stored()
 
-    assert result["excluded"] == 3 and result["exact_groups"] == 0
+    assert result["excluded"] == 4 and result["exact_groups"] == 0

@@ -289,6 +289,7 @@
       "last_admin": "Debe quedar al menos un administrador activo",
       "user_has_dependencies": "No se puede borrar el usuario",
       "exclusions_changed": "Las exclusiones cambiaron después del análisis",
+      "dedup_rules_changed": "La búsqueda es de una versión anterior",
       "chat_disabled": "Chat desactivado",
       "chat_scope_empty": "Ámbito sin documentos",
       "chat_index_unavailable": "Búsqueda no preparada",

@@ -18,8 +18,8 @@ const ALL_PAGE_SIZE = 200;
 export const MAX_APPLY_GROUPS = 10_000;
 
 /**
- * Qué documento se conserva por defecto en cada grupo. `recommended` (3.19.0) depende del motivo: entre versiones de un
- * documento, la más reciente; entre copias o parecidos, el más antiguo (el original).
+ * Qué documento se conserva por defecto en cada grupo. `recommended` es el que marca doc_organize (4.0.0): entre versiones
+ * de un documento, la más nueva por su número y, si alguna no lo lleva, por fecha; en lo demás, el más antiguo.
  */
 export type KeepPolicy = 'recommended' | 'oldest' | 'newest' | 'shortest';
 
@@ -35,21 +35,16 @@ export function includedByDefault(group: Pick<DuplicateGroup, 'reason'>): boolea
 }
 
 /** Miembro que conserva la política (empates: el que doc_organize marca como canónico). */
-export function keepByPolicy(group: Pick<DuplicateGroup, 'members' | 'reason'>, policy: KeepPolicy): string {
+export function keepByPolicy(group: Pick<DuplicateGroup, 'members'>, policy: KeepPolicy): string {
   const members = [...group.members];
   const time = (m: DuplicateMember) => new Date(m.modified_at).getTime();
-  // Por fecha y no por el canónico de la librería: hasta doc_organize 4.0.0, el de unas versiones es la más antigua.
-  const rule =
-    policy === 'recommended' ? (group.reason === 'version_conflict' ? 'newest' : 'oldest') : policy;
-  const sorters: Record<
-    Exclude<KeepPolicy, 'recommended'>,
-    (a: DuplicateMember, b: DuplicateMember) => number
-  > = {
+  const sorters: Record<KeepPolicy, (a: DuplicateMember, b: DuplicateMember) => number> = {
+    recommended: () => 0,
     oldest: (a, b) => time(a) - time(b),
     newest: (a, b) => time(b) - time(a),
     shortest: (a, b) => a.key.length - b.key.length,
   };
-  members.sort((a, b) => sorters[rule](a, b) || Number(b.canonical) - Number(a.canonical));
+  members.sort((a, b) => sorters[policy](a, b) || Number(b.canonical) - Number(a.canonical));
   return members[0]?.key ?? '';
 }
 

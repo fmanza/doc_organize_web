@@ -5548,6 +5548,7 @@ export interface components {
         /**
          * DedupPreviewResult
          * @description ``content_*`` solo con la búsqueda por contenido; ``semantic_*``, ``embedded`` y ``reused``, con la semántica.
+         *     ``dedup_rules`` (3.19.1): reglas de agrupado con las que se hizo; falta en las anteriores.
          */
         DedupPreviewResult: {
             /** Content Compared */
@@ -5556,6 +5557,8 @@ export interface components {
             content_groups?: number | null;
             /** Content Not Compared */
             content_not_compared?: number | null;
+            /** Dedup Rules */
+            dedup_rules?: number | null;
             /** Documents */
             documents?: number | null;
             /** Duplicate Files */
@@ -5880,7 +5883,7 @@ export interface components {
         DuplicateMemberOut: {
             /**
              * Canonical
-             * @description El que se conserva por defecto (el más antiguo)
+             * @description El que se conserva por defecto: la versión más nueva o, si no son versiones, el más antiguo
              */
             canonical: boolean;
             /** Folder */
@@ -5920,6 +5923,12 @@ export interface components {
              */
             exclusions_changed: boolean;
             preview: components["schemas"]["RunBrief"] | null;
+            /**
+             * Rules Changed
+             * @description La última búsqueda se hizo con otras reglas de agrupado: hay que repetirla para aplicar (3.19.1)
+             * @default false
+             */
+            rules_changed: boolean;
         };
         /**
          * EvaluationReport

@@ -1393,7 +1393,7 @@
     },
     "policy": {
       "label": "Conservar por defecto",
-      "recommended": "Recomendado: la versión más reciente y, si no, el más antiguo",
+      "recommended": "Recomendado: última versión u original",
       "oldest": "El más antiguo",
       "newest": "El más reciente",
       "shortest": "La ruta más corta"
@@ -1470,6 +1470,10 @@
     "exclusionsChanged": {
       "title": "Las exclusiones cambiaron",
       "body": "Las exclusiones del proyecto cambiaron después de esta búsqueda: vuelve a buscar duplicados antes de aplicar."
+    },
+    "rulesChanged": {
+      "title": "La búsqueda es de una versión anterior",
+      "body": "La aplicación se actualizó después de esta búsqueda y ahora agrupa las versiones de otra forma: vuelve a buscar duplicados antes de aplicar."
     }
   },
   "context": {

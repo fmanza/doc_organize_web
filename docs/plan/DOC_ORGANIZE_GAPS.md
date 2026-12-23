@@ -8,7 +8,7 @@ Contrato: **no se parchea doc_organize desde la web**; cada hueco tiene un rodeo
 del chat mientras se escribe; 3.4.1: frescura del contexto con versiones antiguas; 3.4.2: G74 y G75, Claude por GitHub
 Copilot; 3.4.3: frescura del contexto con documentos excluidos; 3.5.0: G76 y Python 3.14 como mínimo; 3.5.1:
 refactor interno; 3.5.2 y 3.5.3: seguridad; 3.6.0: G77 y G78; 3.7.0: G79; todas compatibles hacia atrás con la 3.0.0
-en la API). G49 y
+en la API; 4.0.0: G81, incompatible solo en el resultado de buscar duplicados). G49 y
 G61 no se hacen tras medirlos, como G50. La 3.13.0 de la web retira los rodeos de G47 y G71. G63–G65 se resolvieron en 2.16.0, G53–G57, G59, G62 y
 G67–G69 en 2.17.0 (formato de conversión 2) y G70 en 3.0.0. La 3.0 de la web retira los últimos rodeos de huecos ya
 resueltos (G23 y G30). El historial de versiones fijadas desde la 0.9.3 está en la columna «Resuelto en» de la tabla
@@ -19,7 +19,6 @@ resueltos (G23 y G30). El historial de versiones fijadas desde la 0.9.3 está en
 | # | Qué falta | Rodeo en la web |
 |---|---|---|
 | G80 | `list_mime_types` y `list_subfolders` no admiten el filtro `partial` que sí tienen `count_entries` y `load_cache_page` (3.7.0) | Con «Solo convertidos a medias», los recuentos por tipo y subcarpeta de Documentos siguen contando todos los documentos |
-| G81 | El documento canónico de un conflicto de versión es el más antiguo (3.7.0) | La política «Recomendado» elige el más reciente por fecha en el cliente ([ADR-009](../adr/ADR-009-duplicados-en-dos-pasos.md)) |
 
 ### Chat documental (fases 11 y 12, 2026-12-04)
 
@@ -33,6 +32,7 @@ Todos resueltos en doc_organize 3.1.0–3.3.0, salvo G61, que no se hace (tabla 
 
 | # | Resuelto en | Cómo | Rodeo retirado |
 |---|---|---|---|
+| G81 | doc_organize 4.0.0; web 3.19.1 | El canónico de un `version_conflict` es la versión más nueva (número más alto o, si alguna no lleva número, fecha), y solo son versiones las de la misma carpeta y extensión | «Recomendado» deja de elegir por fecha en el cliente ([ADR-009](../adr/ADR-009-duplicados-en-dos-pasos.md)) |
 | G79 | doc_organize 3.7.0 (2026-12-23) | El escaneo marca con `DocumentStatus.DELETED` los documentos cuyo original ya no está y los cuenta en `ScanSummary.deleted`; no marca nada en una carpeta que aparece vacía | Ninguno (no se sabía) |
 | G78 | doc_organize 3.6.0 (2026-12-23) | `CacheEntry.partial` y `ScanSummary.partial`: conversión con salida pero incompleta; filtro `partial` en `count_entries` y `load_cache_page` | Ninguno (no se sabía) |
 | G77 | doc_organize 3.6.0 (2026-12-23) | Dos documentos con la misma ruta de salida: el segundo queda en error (`ScanSummary.output_collisions`) en vez de pisar al primero. `ScanOptions.extension_in_output` e `include_extension` en `resolve_output_paths` los separan | Ninguno (se pisaban) |

@@ -94,8 +94,15 @@ const SECONDS = new Set(['duration_seconds', 'discovery_duration_seconds', 'tota
 /**
  * Datos técnicos que no aportan al usuario (o que se muestran en otra pantalla, como el borrador del manifiesto).
  * `collisions`: recuento de las ejecuciones antiguas con doc_organize 0.13 (G30), retirado en la 3.0.
+ * `dedup_rules`: marca interna de la búsqueda de duplicados.
  */
-const HIDDEN = new Set(['event_schema_version', 'manifest_markdown', 'segments', 'collisions']);
+const HIDDEN = new Set([
+  'dedup_rules',
+  'event_schema_version',
+  'manifest_markdown',
+  'segments',
+  'collisions',
+]);
 
 /** Aplana un nivel de objetos anidados (`ai.calls`) para mostrarlos como datos sueltos. */
 function flatten(result: Record<string, unknown>): [string, unknown][] {

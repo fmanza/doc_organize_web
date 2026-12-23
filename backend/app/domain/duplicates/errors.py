@@ -13,6 +13,15 @@ class DuplicatePreviewRequiredError(AppError):
     code = "duplicates_preview_required"
 
 
+class DedupRulesChangedError(AppError):
+    """La búsqueda se hizo con otra versión de las reglas de doc_organize (3.19.1): sus grupos y el documento marcado para
+    conservar ya no son los que saldrían ahora."""
+
+    status = 409
+    title = "La búsqueda es de una versión anterior"
+    code = "dedup_rules_changed"
+
+
 class GroupNotInPreviewError(AppError):
     """Un grupo enviado no está en la vista previa, o el documento a conservar no es de ese grupo."""
 

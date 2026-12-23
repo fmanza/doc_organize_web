@@ -5,6 +5,24 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.19.1] - 2026-12-23
+
+Sin migraciones ni cambios de configuración. Las búsquedas de duplicados hechas antes de actualizar hay que repetirlas.
+
+### Changed
+
+- **doc_organize 4.0.0** (antes 3.7.0).
+- **Versiones solo dentro de la misma carpeta**: `2023/enero.pdf` y `2024/enero.pdf` ya no se toman por versiones de un
+  documento. Se reconocen más marcas: `v1.2`, `rev 3`, `borrador`, `- copia` y `(1)`
+  ([Duplicados](docs/guides/duplicados.md#qué-es-una-versión)).
+- **Una búsqueda de duplicados anterior a esta versión no se puede aplicar** (`409 dedup_rules_changed`): agrupaba de otra
+  forma. La pantalla lo avisa; vuelve a buscar.
+
+### Fixed
+
+- **«Recomendado» conserva la versión de número más alto** aunque su fecha sea anterior: `manual_v10` frente a `manual_v9`.
+  Antes decidía solo la fecha de modificación.
+
 ## [3.19.0] - 2026-12-23
 
 Migración `3011` (automática al arrancar). La búsqueda se rehace entera en la siguiente actualización de cada proyecto.
