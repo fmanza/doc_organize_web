@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import io
 import os
+import threading
 import uuid
 import zipfile
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable, Coroutine
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -374,9 +379,6 @@ def test_stalled_upload_is_cut_and_releases_its_reservation(
     db: Session, migrated: Settings, project: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Una conexión que deja de mandar datos no retiene la cuota hasta la limpieza de una hora."""
-    import asyncio
-    from collections.abc import AsyncIterator
-
     from app.core.config import get_settings
     from app.db.models import Project
     from app.domain.identity.audit import CLI_CONTEXT
@@ -506,3 +508,131 @@ def test_symlinked_subfolder_is_not_followed(
 
     assert _uploads(db, batch)["a.pdf"].reason == "publish_failed"
     assert not any(outside.iterdir())
+
+
+# --- 3.18.7: la recepción va en hilos; ningún corte deja reserva ni fichero a medias ---------------------------------
+
+
+def _receive(db: Session, project: dict[str, Any], chunks: AsyncIterator[bytes], size: int) -> Coroutine[Any, Any, Any]:
+    from app.core.config import get_settings
+    from app.db.models import Project
+    from app.domain.identity.audit import CLI_CONTEXT
+    from app.domain.projects.service import ProjectAccess
+    from app.domain.settings.service import effective_settings
+    from app.domain.uploads import service
+
+    proj = db.get(Project, project["id"])
+    assert proj is not None
+    actor = db.get(User, proj.created_by)
+    assert actor is not None
+    return service.receive(
+        db,
+        effective_settings(db, get_settings()),
+        ProjectAccess(project=proj, role="owner"),
+        chunks,
+        batch_id=str(uuid.uuid4()),
+        folder="2024",
+        name="a.pdf",
+        size=size,
+        scan_after=False,
+        actor=actor,
+        ctx=CLI_CONTEXT,
+    )
+
+
+def _nothing_left(db: Session, settings: Settings) -> bool:
+    files = [p for p in (settings.data_dir / "uploads").rglob("*") if p.is_file()]
+    return db.scalar(select(func.count()).select_from(Upload)) == 0 and not files
+
+
+def test_body_longer_than_declared_leaves_nothing(db: Session, migrated: Settings, project: dict[str, Any]) -> None:
+    from app.domain.uploads.errors import UploadTooLargeError
+
+    async def body() -> AsyncIterator[bytes]:
+        yield b"0" * (2 * 1024 * 1024)  # ya hay un tramo escrito en disco
+        yield b"1"
+
+    with pytest.raises(UploadTooLargeError):
+        asyncio.run(_receive(db, project, body(), 2 * 1024 * 1024))
+    assert _nothing_left(db, migrated)
+
+
+def test_client_that_leaves_halfway_leaves_nothing(db: Session, migrated: Settings, project: dict[str, Any]) -> None:
+    from starlette.requests import ClientDisconnect
+
+    async def body() -> AsyncIterator[bytes]:
+        yield b"0" * (2 * 1024 * 1024)
+        raise ClientDisconnect()
+
+    with pytest.raises(ClientDisconnect):
+        asyncio.run(_receive(db, project, body(), 3 * 1024 * 1024))
+    assert _nothing_left(db, migrated)
+
+
+@pytest.mark.parametrize("stage", ["_reserve", "sha256", "record"])
+def test_cancelled_upload_waits_for_its_thread_and_leaves_nothing(
+    db: Session, migrated: Settings, project: dict[str, Any], monkeypatch: pytest.MonkeyPatch, stage: str
+) -> None:
+    """Cancelar con un hilo trabajando (reservar, escribir o cerrar) espera a que acabe y luego limpia."""
+    from app.domain.uploads import service
+
+    reached, release = threading.Event(), threading.Event()
+
+    def held(function: Callable[..., Any]) -> Callable[..., Any]:
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            result = function(*args, **kwargs)
+            reached.set()
+            assert release.wait(10)
+            return result
+
+        return wrapper
+
+    if stage == "_reserve":
+        monkeypatch.setattr(service, "_reserve", held(service._reserve))
+    elif stage == "record":
+        monkeypatch.setattr(service.audit, "record", held(service.audit.record))
+    else:
+
+        class SlowHash:
+            def __init__(self) -> None:
+                self._hash = hashlib.sha256()
+                self.update = held(self._hash.update)
+                self.hexdigest = self._hash.hexdigest
+
+        monkeypatch.setattr(service, "hashlib", SimpleNamespace(sha256=SlowHash))  # solo en este módulo
+
+    async def body() -> AsyncIterator[bytes]:
+        yield PDF
+
+    async def scenario() -> None:
+        task = asyncio.ensure_future(_receive(db, project, body(), len(PDF)))
+        assert await asyncio.to_thread(reached.wait, 10)
+        task.cancel()
+        await asyncio.sleep(0.05)
+        assert not task.done()  # el hilo sigue con la sesión: la limpieza no puede empezar
+        task.cancel()  # una segunda cancelación tampoco la adelanta
+        release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(scenario())
+    if stage == "record":  # el fichero ya estaba completo: el cierre termina y queda en cuarentena, no a medias
+        assert db.scalars(select(Upload.status)).all() == ["quarantined"]
+    else:
+        assert _nothing_left(db, migrated)
+
+
+def test_files_sent_at_once_are_all_stored_whole(
+    user_client: TestClient, db: Session, migrated: Settings, project: dict[str, Any]
+) -> None:
+    batch = str(uuid.uuid4())
+    bodies = {f"{n}.pdf": PDF + bytes([n]) * (1_500_000 + n) for n in range(3)}  # más de un tramo cada uno
+
+    with ThreadPoolExecutor(3) as pool:
+        codes = list(pool.map(lambda item: _put(user_client, project, *item, batch).status_code, bodies.items()))
+
+    assert codes == [201, 201, 201]
+    for name, upload in _uploads(db, batch).items():
+        stored = (migrated.data_dir / "uploads" / batch / str(upload.id)).read_bytes()
+        assert stored == bodies[name] and upload.size_bytes == len(stored)
+        assert upload.sha256 == hashlib.sha256(stored).hexdigest()
