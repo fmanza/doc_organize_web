@@ -125,6 +125,10 @@ Actúa carpeta a carpeta: las salidas de carpetas que quitaste del proyecto no s
 nada si alguna carpeta no se puede leer (un montaje de red caído haría creer que sus documentos ya no existen) o si la
 caché tiene documentos de fuera de su carpeta; en ese caso, usa «Vaciar histórico» y vuelve a escanear.
 
+Tampoco se fuerza una carpeta que **aparece vacía** y de la que había documentos convertidos: no se borra nada, la
+carpeta cuenta como fallida y el registro lo explica. Suele ser un montaje caído. Si la has vaciado a propósito, usa
+«Vaciar histórico» y vuelve a escanear.
+
 ## Modelos y GPU (administradores)
 
 Los PDF y las imágenes necesitan los **modelos de Docling**; la aplicación no los descarga mientras convierte (el

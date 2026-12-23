@@ -296,6 +296,28 @@ def test_a_failed_site_logs_the_cause_not_the_head_of_the_traceback(
     assert f"El sitio no se pudo construir: {cause}" in _logs(db, ctx.run_id)
 
 
+def test_a_page_that_cannot_be_redacted_only_loses_the_site(
+    run: Any, project: Project, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """doc_organize 3.5.3 para la generación si no puede redactar una página: el contexto ya construido se guarda."""
+    from doc_organize import SiteBuildError, SiteGenerator
+
+    cause = "No se pudo reescribir 'facturas/txt/factura/factura.md' antes de publicar (PermissionError)"
+
+    async def failing_generate(self: Any, *args: Any, **kwargs: Any) -> None:
+        raise SiteBuildError(f"{cause}: el sitio no se construye.", cause=cause)
+
+    monkeypatch.setattr(SiteGenerator, "generate", failing_generate)
+    ctx, params = run(DOMAINS | {"build_site": True})
+
+    result = operation.run_build(ctx, params, project).stored()
+
+    assert result["site_built"] is False
+    assert f"El sitio no se pudo construir: {cause}" in _logs(db, ctx.run_id)
+    stored = db.get(ProjectContext, project.id)
+    assert stored is not None and not stored.site_built
+
+
 def test_pages_left_out_of_the_site_search_are_reported(
     run: Any, project: Project, db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:

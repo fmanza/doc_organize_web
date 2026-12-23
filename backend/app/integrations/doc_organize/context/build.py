@@ -366,12 +366,14 @@ def build_context(
             generator = SiteGenerator()
             if request.build_site:
                 on_progress("context_site", 0, None, None)
-                site = await generator.generate(
-                    project, context, build=False, redact_credentials=request.redact_credentials
-                )
-                search_excluded = list(site.search_excluded)
-                context.site_generated = True
+                context.site_generated = False
                 try:
+                    # 3.5.3: también falla aquí, si una página no se puede redactar; el contexto se guarda igualmente.
+                    site = await generator.generate(
+                        project, context, build=False, redact_credentials=request.redact_credentials
+                    )
+                    search_excluded = list(site.search_excluded)
+                    context.site_generated = True
                     await generator.build_site(project, timeout=request.site_timeout)
                 except SiteBuildError as exc:
                     context.site_built = False
