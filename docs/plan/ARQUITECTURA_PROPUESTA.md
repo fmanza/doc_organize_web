@@ -167,10 +167,10 @@ Dockerfile multi-stage con *build args*, como util_bbdd_web:
 | Target / arg | Contenido | Tamaño orientativo |
 |---|---|---|
 | `frontend-build` | Node 24, `npm ci`, `vite build` | — |
-| `runtime` (por defecto, CPU) | Python 3.12-slim, doc_organize `[rapidocr,ai,context,export,site]`, `libmagic1`, modelos Docling precargados en `/models` | PENDIENTE DE MEDIR |
+| `runtime` (por defecto, CPU) | Python 3.14-slim, doc_organize `[rapidocr,ai,context,export,site]`, `libmagic1`; modelos de Docling en el volumen `/models` (ADR-011) | PENDIENTE DE MEDIR |
 | `WITH_LIBREOFFICE=true` | `libreoffice-calc-nogui` (`soffice` para `.xls`) | +~300 MB |
 | `WITH_AV=true` | extra `av` (`docling[asr]`), `ffmpeg`, modelo Whisper precargado | +~1 GB |
-| `runtime-gpu` | base `nvidia/cuda:<ver>-runtime`, extra `ocr-gpu` (torch, easyocr), servicio `worker-gpu` con `deploy.resources.reservations.devices` | +~5 GB |
+| `runtime-gpu` | la misma base de Python con torch CUDA 13.0, extra `ocr-gpu` (torch, easyocr), servicio `worker-gpu` con `deploy.resources.reservations.devices` | +~5 GB |
 | `backend-dev` | uv, ruff, mypy, pytest (CI y desarrollo sin uv local) | — |
 
 Endurecimiento heredado: usuario no root (uid 10001), `read_only: true` + `tmpfs` (`/tmp`, cachés de HF/torch apuntadas

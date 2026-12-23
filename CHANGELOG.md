@@ -5,6 +5,30 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+Sin migraciones ni cambios obligatorios. Si usas un `docker-compose.yml` propio, incorpora los cambios
+([guía de despliegue](docs/guides/despliegue.md#límites-y-proxy-después-de-la-3185)).
+
+### Security
+
+- **IP real de los usuarios detrás del proxy**: con el proxy en el mismo servidor, la auditoría registra la IP de cada
+  usuario y los límites por minuto (inicios de sesión y escrituras) se cuentan por persona, no entre todos. Por defecto
+  solo se confía en la puerta de enlace de la red de Docker; `DOW_FORWARDED_ALLOW_IPS` lo cambia si el proxy está en otro
+  sitio. La guía explica cómo comprobarlo.
+- **`clamav` sin root, sin capacidades y con `no-new-privileges`**. Conserva las firmas ya descargadas.
+- **Límites en todos los contenedores**: memoria de `web` (`DOW_WEB_MEM_LIMIT`, 2g) y procesos e hilos
+  (`DOW_PIDS_LIMIT`, 1024; 256 en `clamav`).
+- Imágenes base con etiqueta y digest.
+
+### CI
+
+- `npm audit --audit-level=high` en el job `frontend`.
+- El job `image` comprueba la IP real detrás de un proxy y publica el inventario de la imagen y sus avisos conocidos
+  (informativo).
+
+### Documentation
+
+- Al día las versiones de Python y de doc_organize y los escaneos programados en `docs/plan/`.
+
 ## [3.18.5] - 2026-12-22
 
 ### Security
