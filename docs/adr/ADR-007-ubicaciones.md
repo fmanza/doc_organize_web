@@ -25,7 +25,8 @@ la API.
    `resolve(strict=True)` + `is_relative_to(raíz)`, de modo que un enlace simbólico que sale de la ubicación no sirve.
    Fuera de la ubicación y no existe dan el **mismo** 404 (sin oráculo de existencia). Montaje caído → 503.
 4. **Timeouts de E/S**: listados y sondeos corren en un *pool* de hilos con `location_probe_timeout_seconds`; un montaje
-   colgado responde 503 en lugar de bloquear la petición.
+   colgado responde 503 en lugar de bloquear la petición. Cada ubicación usa como mucho 8 hilos de un total de 64
+   (3.18.8), por orden de llegada: una ubicación colgada no deja sin servicio a las demás.
 5. **Sondeo** (`ok`/`degraded`/`unavailable`): existe y se lee, latencia de `stat`, espacio libre y, en `rw`, escritura
    y borrado de un fichero temporal. `degraded` por latencia (`location_latency_degraded_ms`), poco espacio
    (`location_min_free_gb`) o `rw` sin escritura. En la Fase 2 es bajo demanda (al registrar, al cambiar el acceso y
@@ -39,7 +40,8 @@ la API.
 - El admin del servidor monta las carpetas; el admin de la app las registra. Guía:
   [Montar carpetas de red](../guides/carpetas_de_red.md).
 - Un hilo colgado en un montaje caído no se puede matar: queda ocupado hasta que el sistema operativo devuelva el
-  control (el *pool* está acotado a 8 hilos).
+  control. Con sus 8 hilos atrapados, la ubicación responde 503 al momento, y se recupera sola cuando el sistema los
+  devuelve. El límite total solo se alcanza con 8 ubicaciones colgadas a la vez en el mismo proceso.
 - `/api/health` publica solo el peor estado agregado de las ubicaciones, sin nombres ni rutas.
 
 ## Notas de implementación (Fase 3, 0.4.0)

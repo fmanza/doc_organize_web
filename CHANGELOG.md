@@ -5,6 +5,19 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.18.8] - 2026-12-23
+
+Sin migraciones ni cambios de configuración.
+
+### Fixed
+
+- **Una carpeta de red colgada ya no deja sin servicio a las demás ubicaciones.** Cada ubicación tiene su propio límite de
+  operaciones a la vez; antes compartían ocho entre todas. La colgada responde «no disponible» al momento, sin agotar el
+  plazo en cada petición, y se recupera sola cuando vuelve la red.
+- Una operación que caduca antes de empezar ya no se ejecuta después.
+- **Revisar un Office antiguo subido (`.doc`, `.xls`, `.ppt`) ya no carga el fichero entero en memoria**: la búsqueda de
+  macros lo lee por tramos.
+
 ## [3.18.7] - 2026-12-23
 
 Sin migraciones ni cambios obligatorios. Si usas un `docker-compose.yml` propio, incorpora los cambios

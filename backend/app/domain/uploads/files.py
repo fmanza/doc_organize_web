@@ -47,6 +47,7 @@ MAX_UNZIPPED_BYTES: Final = 1024**3
 MAX_ZIP_RATIO: Final = 100
 MAX_ZIP_ENTRIES: Final = 10_000
 _TEXT_SNIFF_BYTES: Final = 64 * 1024
+_SEARCH_CHUNK_BYTES: Final = 1024**2
 _WINDOWS_RESERVED: Final = re.compile(r"^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$", re.IGNORECASE)
 _FORBIDDEN_CHARS: Final = re.compile(r'[\x00-\x1f\x7f<>:"/\\|?*]')
 MAX_NAME_BYTES: Final = 200
@@ -178,13 +179,24 @@ def _check_zip(path: Path, expected: str) -> None:
         raise RejectedFile("type_mismatch") from None
 
 
+def _contains(path: Path, needle: bytes) -> bool:
+    """Si ``needle`` está en el fichero, leído por tramos: la memoria no depende de su tamaño."""
+    tail = b""
+    with path.open("rb") as handle:
+        while chunk := handle.read(_SEARCH_CHUNK_BYTES):
+            window = tail + chunk
+            if needle in window:
+                return True
+            tail = window[-(len(needle) - 1) :]  # la marca puede caer entre dos tramos
+    return False
+
+
 def _check_ole(head: bytes, path: Path) -> None:
     """Office antiguo (OLE2): todo proyecto VBA tiene un flujo ``_VBA_PROJECT`` (nombre en UTF-16 en el directorio del
     fichero). Las macros de PowerPoint antiguo van comprimidas en otro flujo: esas las detecta el antivirus."""
     if not head.startswith(OLE_MAGIC):
         raise RejectedFile("type_mismatch")
-    data = path.read_bytes()
-    if "_VBA_PROJECT".encode("utf-16-le") in data:
+    if _contains(path, "_VBA_PROJECT".encode("utf-16-le")):
         raise RejectedFile("macro")
 
 

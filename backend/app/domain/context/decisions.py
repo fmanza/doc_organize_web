@@ -29,7 +29,7 @@ from app.domain.context.errors import (
     ProfileReplacedError,
 )
 from app.domain.context.profile import _regular
-from app.domain.context.service import _check_writable, _output_root, get_context
+from app.domain.context.service import _check_writable, _destination, _output_root, get_context
 from app.domain.identity import audit
 from app.domain.identity.audit import AuditAction, RequestContext
 from app.domain.listing import apply_search
@@ -52,7 +52,7 @@ class Decisions:
     applied: int = 0
 
 
-def _store_dir_is_safe(settings: Settings, root: Path) -> None:
+def _store_dir_is_safe(settings: Settings, project: Project, root: Path) -> None:
     """La carpeta ``.doc_organize`` (si existe) es una carpeta normal: nunca se escribe a través de un enlace.
 
     Los ``lstat`` van con límite de tiempo, como el resto de la E/S del destino (un montaje de red caído no bloquea la
@@ -69,7 +69,7 @@ def _store_dir_is_safe(settings: Settings, root: Path) -> None:
         _regular(store, "file")
 
     try:
-        run_with_timeout(check, settings.location_probe_timeout_seconds)
+        run_with_timeout(check, settings.location_probe_timeout_seconds, root=_destination(project))
     except OSError:
         raise LocationUnavailableError("No se pudo comprobar la carpeta de decisiones del proyecto.") from None
 
@@ -77,10 +77,12 @@ def _store_dir_is_safe(settings: Settings, root: Path) -> None:
 def load(db: Session, settings: Settings, project: Project) -> Decisions:
     """Decisiones vigentes y revocadas (del destino) y las no aplicadas de la última construcción (de la BD)."""
     root = _output_root(settings, project)
-    _store_dir_is_safe(settings, root)
+    _store_dir_is_safe(settings, project, root)
     try:
         active, revoked = run_with_timeout(
-            lambda: library.load_decisions(root), settings.location_probe_timeout_seconds
+            lambda: library.load_decisions(root),
+            settings.location_probe_timeout_seconds,
+            root=_destination(project),
         )
     except OSError, ValueError:
         raise LocationUnavailableError("No se pudieron leer las decisiones del proyecto.") from None
@@ -170,7 +172,7 @@ def decide(
     clean = _validate_axes(row, document, action, axes)
     _check_writable(db, project)
     root = _output_root(settings, project)
-    _store_dir_is_safe(settings, root)
+    _store_dir_is_safe(settings, project, root)
     with manifest_versions.project_lock(project.id):
         try:
             saved = run_with_timeout(
@@ -184,6 +186,7 @@ def decide(
                     source_sha256=document.source_sha256,
                 ),
                 settings.location_probe_timeout_seconds,
+                root=_destination(project),
             )
         except library.DecisionInvalidError as exc:
             raise DecisionInvalidError(str(exc)) from None
@@ -220,7 +223,7 @@ def revoke(
     """
     _check_writable(db, project)
     root = _output_root(settings, project)
-    _store_dir_is_safe(settings, root)
+    _store_dir_is_safe(settings, project, root)
     with manifest_versions.project_lock(project.id):
         try:
             found = run_with_timeout(
@@ -231,6 +234,7 @@ def revoke(
                     reason=(reason or "").strip()[:MAX_REASON] or None,
                 ),
                 settings.location_probe_timeout_seconds,
+                root=_destination(project),
             )
         except OSError:
             raise LocationUnavailableError("No se pudo revocar la decisión en el destino.") from None

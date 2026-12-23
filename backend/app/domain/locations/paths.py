@@ -9,17 +9,21 @@ Es el **único** punto que convierte una ruta que llega por la API en una ruta d
 
 Las operaciones de E/S se ejecutan con un timeout: un montaje de red colgado da ``LocationUnavailableError`` (503) en
 lugar de bloquear la petición. El hilo colgado no se puede matar; queda en el *pool* hasta que el sistema operativo
-devuelva el control.
+devuelva el control. Cada ubicación usa como mucho ``MAX_CALLS_PER_ROOT`` hilos, para que una colgada no deje sin
+servicio a las demás.
 """
 
 from __future__ import annotations
 
 import os
 import re
+import threading
+import time
+from collections import deque
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Final
 
@@ -27,8 +31,11 @@ from app.domain.locations.errors import FolderNotFoundError, InvalidRelativePath
 
 MAX_RELATIVE_PATH = 4096
 _DRIVE: Final = re.compile(r"^[A-Za-z]:")
-# Pocas operaciones simultáneas de E/S en montajes: si uno se cuelga, no agota los hilos del servidor.
-_IO_POOL: Final = ThreadPoolExecutor(max_workers=8, thread_name_prefix="dow-fs")
+#: Operaciones de E/S simultáneas en montajes: por ubicación y en total. El total deja sitio a varias ubicaciones
+#: colgadas a la vez (p. ej. las de un mismo NAS caído) sin agotar los hilos del servidor.
+MAX_CALLS_PER_ROOT: Final = 8
+MAX_CALLS: Final = 64
+_IO_POOL: Final = ThreadPoolExecutor(max_workers=MAX_CALLS, thread_name_prefix="dow-fs")
 
 
 @dataclass(frozen=True)
@@ -46,16 +53,93 @@ class ResolvedPath:
     relative: str
 
 
-def run_with_timeout[T](func: Callable[[], T], timeout: float) -> T:
-    """Ejecuta ``func`` en el *pool* de E/S y espera como mucho ``timeout`` segundos.
+@dataclass
+class _RootCalls:
+    """Llamadas en curso de una ubicación.
+
+    Attributes:
+        free: Huecos libres; cada llamada ocupa uno hasta que termina de verdad, aunque ya nadie la espere.
+        waiting: Quienes esperan un hueco, por orden de llegada (``threading.Semaphore`` no lo respeta).
+        stuck: Llamadas que agotaron su plazo y siguen sin volver del sistema operativo.
+    """
+
+    free: int = MAX_CALLS_PER_ROOT
+    waiting: deque[threading.Event] = field(default_factory=deque)
+    stuck: int = 0
+
+    def acquire(self, timeout: float) -> bool:
+        """Ocupa un hueco; ``False`` si no hay turno en ``timeout`` segundos o todos están atrapados."""
+        turn = threading.Event()
+        with _calls_lock:
+            if self.stuck >= MAX_CALLS_PER_ROOT:
+                return False
+            if self.free and not self.waiting:
+                self.free -= 1
+                return True
+            self.waiting.append(turn)
+        if turn.wait(timeout):
+            return True
+        with _calls_lock:
+            if turn.is_set():  # el turno llegó justo al vencer el plazo
+                return True
+            self.waiting.remove(turn)
+            return False
+
+    def release(self, *, was_stuck: bool = False) -> None:
+        """Pasa el hueco al siguiente en la cola o lo deja libre. Con ``_calls_lock`` tomado."""
+        if was_stuck:
+            self.stuck -= 1
+        if self.waiting:
+            self.waiting.popleft().set()
+        else:
+            self.free += 1
+
+
+_calls_lock: Final = threading.Lock()
+_calls: Final[dict[Path, _RootCalls]] = {}  # una entrada por ubicación: son pocas
+
+
+def run_with_timeout[T](func: Callable[[], T], timeout: float, *, root: Path) -> T:
+    """Ejecuta ``func`` en el *pool* de E/S y espera como mucho ``timeout`` segundos, turno incluido.
+
+    Si todos los huecos de la ubicación están ocupados por llamadas que ya agotaron su plazo, falla al momento. Se
+    recupera sola cuando el sistema operativo las devuelve.
+
+    Args:
+        func: Operación de E/S. No debe llamar a su vez a ``run_with_timeout``.
+        timeout: Segundos de espera.
+        root: Carpeta de la **ubicación** (``container_path``), no la del proyecto: decide con quién comparte huecos.
 
     Raises:
-        LocationUnavailableError: Se agotó el tiempo o falló la E/S del montaje.
+        LocationUnavailableError: Se agotó el tiempo o la ubicación está colgada.
     """
-    future = _IO_POOL.submit(func)
+    deadline = time.monotonic() + timeout
+    with _calls_lock:
+        calls = _calls.setdefault(root, _RootCalls())
+    if not calls.acquire(timeout):
+        raise LocationUnavailableError("La ubicación no responde a tiempo.")
+    counted = False
+
+    def _finished(_: Future[T]) -> None:
+        with _calls_lock:
+            calls.release(was_stuck=counted)
+
     try:
-        return future.result(timeout=timeout)
+        future = _IO_POOL.submit(func)
+    except BaseException:
+        with _calls_lock:
+            calls.release()
+        raise
+    future.add_done_callback(_finished)
+    try:
+        return future.result(timeout=max(deadline - time.monotonic(), 0))
     except FutureTimeout:
+        # Si aún esperaba un hilo libre, no llega a ejecutarse; si está en marcha, cuenta como atrapada hasta que vuelva.
+        if not future.cancel():
+            with _calls_lock:
+                if not future.done():
+                    calls.stuck += 1
+                    counted = True
         raise LocationUnavailableError("La ubicación no responde a tiempo.") from None
 
 
@@ -98,7 +182,7 @@ def resolve_within(root: Path, relative: str | None, *, timeout: float) -> Resol
         rel = target.relative_to(base).as_posix()
         return ResolvedPath(root=base, absolute=target, relative="" if rel == "." else rel)
 
-    return run_with_timeout(_resolve, timeout)
+    return run_with_timeout(_resolve, timeout, root=root)
 
 
 def list_subfolders(resolved: ResolvedPath, *, timeout: float) -> list[str]:
@@ -127,7 +211,7 @@ def list_subfolders(resolved: ResolvedPath, *, timeout: float) -> list[str]:
             raise LocationUnavailableError("No se puede leer la carpeta.") from exc
         return sorted(names, key=str.casefold)
 
-    return run_with_timeout(_list, timeout)
+    return run_with_timeout(_list, timeout, root=resolved.root)
 
 
 def join_relative(parent: str, name: str) -> str:

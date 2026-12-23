@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import io
+import tracemalloc
 import zipfile
 from pathlib import Path
 
 import pytest
 
+from app.domain.uploads import files
 from app.domain.uploads.files import OLE_MAGIC, RejectedFile, check, safe_name
 
 
@@ -91,3 +93,29 @@ def test_unsafe_name(raw: str, code: str) -> None:
     with pytest.raises(RejectedFile) as raised:
         safe_name(raw)
     assert raised.value.code == code
+
+
+@pytest.mark.parametrize("before_cut", [0, 1, 11, 23, 24])
+def test_macro_mark_across_two_chunks_is_found(tmp_path: Path, before_cut: int) -> None:
+    mark = "_VBA_PROJECT".encode("utf-16-le")
+    padding = files._SEARCH_CHUNK_BYTES - len(OLE_MAGIC) - before_cut
+    path = _write(tmp_path, "a.doc", OLE_MAGIC + b"\0" * padding + mark + b"\0" * 100)
+
+    with pytest.raises(RejectedFile) as info:
+        check(path, "a.doc")
+    assert info.value.code == "macro"
+
+
+def test_big_ole_file_is_not_loaded_into_memory(tmp_path: Path) -> None:
+    path = tmp_path / "a.doc"
+    with path.open("wb") as handle:
+        handle.write(OLE_MAGIC)
+        handle.truncate(100 * 1024**2)
+
+    tracemalloc.start()
+    try:
+        assert check(path, "a.doc") == "doc"
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 8 * 1024**2

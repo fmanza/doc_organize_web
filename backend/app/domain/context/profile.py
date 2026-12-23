@@ -36,7 +36,7 @@ from app.domain.context.errors import (
     PromptPreviewError,
     TemplateInvalidError,
 )
-from app.domain.context.service import _check_writable, _output_root, read_manifest
+from app.domain.context.service import _check_writable, _destination, _output_root, read_manifest
 from app.domain.documents.errors import OutputNotFoundError, OutputTooLargeError
 from app.domain.documents.service import read_inside
 from app.domain.identity import audit
@@ -99,7 +99,9 @@ def read_profile(settings: Settings, project: Project) -> Profile:
     root = _output_root(settings, project)
     path = library.profile_file(root)
     try:
-        markdown = run_with_timeout(lambda: _read(path, root), settings.location_probe_timeout_seconds)
+        markdown = run_with_timeout(
+            lambda: _read(path, root), settings.location_probe_timeout_seconds, root=_destination(project)
+        )
     except OutputTooLargeError:
         raise ProfileTooLargeError(f"El perfil pasa de {MAX_PROFILE_BYTES // 1024} KiB.") from None
     if markdown is None:
@@ -151,7 +153,9 @@ def _mutate(
             raise ProfileChangedError("Otro usuario lo ha cambiado: recarga para ver su versión.")
         if _etag(markdown) != current.etag:
             try:
-                run_with_timeout(lambda: _write(path, markdown), settings.location_probe_timeout_seconds)
+                run_with_timeout(
+                    lambda: _write(path, markdown), settings.location_probe_timeout_seconds, root=_destination(project)
+                )
             except ProfileReplacedError, LocationUnavailableError:
                 raise
             except OSError:
@@ -240,6 +244,7 @@ def preview(
         return run_with_timeout(
             lambda: library.prompt_preview(markdown, project_profile=profile_markdown, project_root=root),
             settings.location_probe_timeout_seconds,
+            root=_destination(project),
         )
     except library.TemplateInvalidError as exc:
         raise PromptPreviewError(str(exc)) from None

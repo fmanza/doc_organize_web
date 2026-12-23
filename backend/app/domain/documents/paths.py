@@ -25,7 +25,7 @@ def folder_roots(container_path: str, subpath: str, *, timeout: float) -> list[P
     registered = Path(container_path) / subpath if subpath else Path(container_path)
     roots = [registered]
     try:
-        resolved = Path(run_with_timeout(lambda: os.path.realpath(registered), timeout))
+        resolved = Path(run_with_timeout(lambda: os.path.realpath(registered), timeout, root=Path(container_path)))
     except LocationUnavailableError:
         return roots
     if resolved != registered:

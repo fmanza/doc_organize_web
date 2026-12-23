@@ -171,7 +171,7 @@ def read_site_file(db: Session, settings: Settings, project: Project, path: str)
         except OutputNotFoundError, OutputTooLargeError:
             raise SiteNotFoundError() from None
 
-    target, data = run_with_timeout(_read, timeout)
+    target, data = run_with_timeout(_read, timeout, root=Path(destination.container_path))
     suffix = PurePosixPath(target.name).suffix.lower()
     content_type = SITE_TYPES.get(suffix)
     if content_type is None:

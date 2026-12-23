@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+import threading
 from collections.abc import Callable
 from datetime import UTC, datetime
 from importlib.metadata import version
@@ -16,6 +17,8 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.db.models import AuditEntry, Location, Project, Tenant, User, Worker
+from app.domain.locations.errors import LocationUnavailableError
+from app.domain.locations.paths import MAX_CALLS_PER_ROOT, run_with_timeout
 from tests.conftest import USER_PASSWORD, do_login, project_payload
 
 LOCATION = {"name": "Expedientes", "path": "expedientes", "usage": "source", "access": "ro", "kind": "network"}
@@ -373,6 +376,24 @@ def test_browse_lists_subfolders_paginated(admin_client: TestClient, location: d
     assert [i["name"] for i in page["items"]] == ["2025"]
     assert nested["items"] == [{"name": "enero", "path": "2024/enero"}]
     assert nested["parent"] == ""
+
+
+def test_hung_location_only_affects_itself(admin_client: TestClient, location: dict[str, object], mnt: Path) -> None:
+    """Con una ubicación de red colgada, esa da 503 y las demás se siguen explorando (web 3.18.8)."""
+    body = {"name": "Salidas", "path": "salidas", "usage": "destination", "access": "rw", "kind": "network"}
+    other = admin_client.post("/api/v1/locations", json=body).json()
+    hang = threading.Event()
+    try:
+        for _ in range(MAX_CALLS_PER_ROOT):
+            with pytest.raises(LocationUnavailableError):
+                run_with_timeout(hang.wait, 0.05, root=Path(str(location["container_path"])))
+
+        hung = admin_client.get("/api/v1/fs/browse", params={"location_id": location["id"]})
+        healthy = admin_client.get("/api/v1/fs/browse", params={"location_id": other["id"]})
+    finally:
+        hang.set()
+
+    assert (hung.status_code, healthy.status_code) == (503, 200)
 
 
 def test_browse_escape_and_missing_give_same_404(
