@@ -280,6 +280,28 @@ def test_a_failing_folder_does_not_stop_the_others(
     assert used == {"2024": False, "2025": True}
 
 
+def test_a_folder_that_shows_up_empty_explains_why_force_stops(
+    ctx: JobContext, project: Project, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fake(request: ScanRequest, **_: Any) -> ScanOutcome:
+        if request.folders[0].name == "2024":
+            raise library.EmptySourceError("sin documentos")
+        return _outcome(request, converted=4)
+
+    monkeypatch.setattr(library, "cached_paths", _caches(project, ctx, {}))
+    monkeypatch.setattr(library, "run_scan", fake)
+
+    with pytest.raises(JobFailed) as failed:
+        scan_op.run(ctx, ScanParams(force=True), project)
+
+    assert failed.value.result is not None and failed.value.result.stored()["failed_folders"] == 1
+    messages = [
+        str(event.data["message"])
+        for event in db.scalars(select(RunEvent).where(RunEvent.run_id == ctx.run_id, RunEvent.type == "log"))
+    ]
+    assert any("«2024»" in m and "no se ha borrado nada" in m and "Vaciar histórico" in m for m in messages)
+
+
 def test_cancel_between_folders_keeps_the_counts(
     ctx: JobContext, project: Project, monkeypatch: pytest.MonkeyPatch
 ) -> None:

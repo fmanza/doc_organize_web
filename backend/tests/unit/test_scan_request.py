@@ -11,7 +11,7 @@ import doc_organize
 import pytest
 from doc_organize import ScanEventType
 
-from app.integrations.doc_organize import ScanRequest, run_scan
+from app.integrations.doc_organize import DocOrganizeOperationError, EmptySourceError, ScanRequest, run_scan
 
 
 class _Event:
@@ -117,3 +117,23 @@ def test_capture_owner_reaches_scan_options(monkeypatch: pytest.MonkeyPatch, tmp
 
     (options,) = seen
     assert options.capture_owner is True
+
+
+@pytest.mark.parametrize(("force", "expected"), [(True, EmptySourceError), (False, DocOrganizeOperationError)])
+def test_a_refused_force_is_told_apart(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, force: bool, expected: type[Exception]
+) -> None:
+    """doc_organize 3.5.3 no fuerza una carpeta que aparece vacía: la web lo distingue, sin rutas en el mensaje."""
+
+    class FakeScanCommand:
+        async def run_streaming(self, *args: Any, **kwargs: Any) -> AsyncIterator[_Event]:
+            raise doc_organize.InvalidPathError(f"La carpeta '{tmp_path}' aparece sin documentos")
+            yield
+
+    monkeypatch.setitem(vars(doc_organize), "ScanCommand", FakeScanCommand)
+
+    with pytest.raises(DocOrganizeOperationError) as error:
+        run_scan(_request(tmp_path, force=force), on_progress=lambda _: None, is_cancelled=lambda: False)
+
+    assert type(error.value) is expected
+    assert str(tmp_path) not in str(error.value)

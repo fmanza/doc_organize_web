@@ -28,6 +28,7 @@ from app.integrations.doc_organize.models import ModelsStatus
 from app.integrations.doc_organize.models import status as models_status
 from app.integrations.doc_organize.projects import DocOrganizeOperationError, clear_project_history
 from app.integrations.doc_organize.scan import (
+    EmptySourceError,
     ScanFailure,
     ScanOutcome,
     ScanProgress,
@@ -42,6 +43,7 @@ __all__ = [
     "Capabilities",
     "ContextMissingError",
     "DocOrganizeOperationError",
+    "EmptySourceError",
     "ExportCancelled",
     "ExportRequest",
     "ExportSize",

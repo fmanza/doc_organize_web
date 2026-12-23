@@ -148,6 +148,10 @@ def _optional_options(request: ScanRequest) -> dict[str, Any]:
     return options
 
 
+class EmptySourceError(DocOrganizeOperationError):
+    """``force`` no sigue: la carpeta no está o aparece vacía (p. ej. un montaje caído) y se perdería lo convertido."""
+
+
 def run_scan(
     request: ScanRequest,
     *,
@@ -157,12 +161,14 @@ def run_scan(
     """Escanea ``request.folders`` y convierte lo nuevo o modificado; bloquea hasta terminar o cancelar.
 
     Raises:
+        EmptySourceError: Con ``force``, la carpeta no está o aparece sin documentos: no se ha borrado nada.
         DocOrganizeOperationError: doc_organize abortó el escaneo (mensaje genérico: el de la librería lleva rutas).
     """
     models = artifacts_path(request.models_dir)
     from doc_organize import (
         CancelToken,
         DocOrganizeError,
+        InvalidPathError,
         ModelsNotAvailableError,
         ProgressEvent,
         ProjectLayout,
@@ -237,6 +243,9 @@ def run_scan(
             "Faltan modelos de Docling para las opciones elegidas: repite «models-init»."
         ) from exc
     except DocOrganizeError as exc:
+        # 3.5.3: ``force`` se para antes de borrar si la carpeta tenía documentos y ahora no da ninguno.
+        if request.force and isinstance(exc, InvalidPathError):
+            raise EmptySourceError("La carpeta no está disponible o aparece sin documentos.") from exc
         raise DocOrganizeOperationError("doc_organize no pudo completar el escaneo.") from exc
     finally:
         stop.set()

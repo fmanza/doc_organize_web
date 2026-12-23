@@ -1,3 +1,3 @@
 """doc_organize_web: backend FastAPI de la aplicación web multiusuario sobre doc_organize."""
 
-__version__ = "3.18.5"
+__version__ = "3.18.6"
