@@ -18,6 +18,7 @@ from app.api.v1.schemas import (
     QualityOut,
 )
 from app.core.errors import AppError
+from app.core.threads import run_blocking
 from app.db.models import Run
 from app.domain.context import decisions as decisions_service
 from app.domain.context import quality
@@ -129,10 +130,11 @@ async def put_gold(
     """Referencia etiquetada a mano (``.xlsx``, como mucho 5 MB): una fila por documento con su clave
     (``<carpeta>/<ruta>``) y, por eje, el valor correcto (varios separados por coma; ``ninguno`` si ninguno). Se
     comprueba con ``load_gold_xlsx`` y sustituye a la anterior; propietario o editor, auditado sin el contenido."""
-    access = projects.get_access(db, project_id, user, min_role="editor")
+    access = await run_blocking(projects.get_access, db, project_id, user, min_role="editor")
     body = await request.body()
     mapping = dict(item.split(":", 1) for item in columns or [])
-    gold = quality.upload_gold(
+    gold = await run_blocking(
+        quality.upload_gold,
         db,
         settings,
         access.project,

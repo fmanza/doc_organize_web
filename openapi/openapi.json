@@ -20963,7 +20963,7 @@
   },
   "info": {
     "title": "doc_organize_web",
-    "version": "3.18.6"
+    "version": "3.18.7"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -21943,7 +21943,7 @@
     },
     "/api/v1/auth/password": {
       "post": {
-        "description": "Cambia la contraseña y cierra las demás sesiones del usuario.",
+        "description": "Cambia la contraseña, cierra las demás sesiones del usuario y renueva la actual (cookies nuevas).\n\nLos fallos cuentan para el bloqueo de la cuenta, como al iniciar sesión.",
         "operationId": "change_password_api_v1_auth_password_post",
         "requestBody": {
           "content": {
@@ -21963,7 +21963,7 @@
             "description": "Contraseña actual incorrecta o nueva no válida"
           },
           "401": {
-            "description": "No autenticado"
+            "description": "No autenticado, o demasiados fallos: la cuenta se bloquea y la sesión se cierra"
           },
           "403": {
             "description": "Token CSRF ausente o no válido"

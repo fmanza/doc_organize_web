@@ -18,6 +18,7 @@ from app.api.deps import Context, CurrentUser, DbSession, SettingsDep
 from app.api.v1.runs import run_out
 from app.api.v1.schemas import RunOut
 from app.api.v1.schemas._common import _Out
+from app.core.threads import run_blocking
 from app.domain.projects import service as projects
 from app.domain.uploads import service
 from app.domain.uploads.errors import UploadLengthRequiredError
@@ -113,7 +114,7 @@ async def put_file(
 ) -> UploadOut:
     """Guarda el fichero en cuarentena (editor o superior). No llega a la carpeta hasta que lo revise
     ``…/{batch_id}/check``."""
-    access = projects.get_access(db, project_id, user, min_role="editor")
+    access = await run_blocking(projects.get_access, db, project_id, user, min_role="editor")
     declared = request.headers.get("content-length", "")
     if not declared.isdigit():
         raise UploadLengthRequiredError()

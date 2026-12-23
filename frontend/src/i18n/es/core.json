@@ -109,7 +109,7 @@
       "en": "English",
       "saveFailed": "No se pudo guardar el idioma. Se mantiene el anterior."
     },
-    "changePasswordIntro": "Al cambiarla se cierran tus sesiones abiertas en otros navegadores.",
+    "changePasswordIntro": "Al cambiarla se cierran tus sesiones abiertas en otros navegadores. Tras varios intentos fallidos seguidos, la cuenta se bloquea un rato y vuelves al inicio de sesión.",
     "currentPassword": "Contraseña actual",
     "newPassword": "Contraseña nueva",
     "confirmPassword": "Repite la contraseña nueva",

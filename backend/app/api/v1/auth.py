@@ -154,13 +154,25 @@ def update_preferences(body: Preferences, user: CurrentUser, db: DbSession) -> M
     "/password",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Cambiar mi contraseña",
-    responses={400: {"description": "Contraseña actual incorrecta o nueva no válida"}, **_401, **_403},
+    responses={
+        400: {"description": "Contraseña actual incorrecta o nueva no válida"},
+        401: {"description": "No autenticado, o demasiados fallos: la cuenta se bloquea y la sesión se cierra"},
+        **_403,
+    },
 )
 def change_password(
-    body: PasswordChange, session: CurrentSession, db: DbSession, settings: SettingsDep, ctx: Context
+    body: PasswordChange,
+    session: CurrentSession,
+    response: Response,
+    db: DbSession,
+    settings: SettingsDep,
+    ctx: Context,
 ) -> None:
-    """Cambia la contraseña y cierra las demás sesiones del usuario."""
-    auth.change_password(
+    """Cambia la contraseña, cierra las demás sesiones del usuario y renueva la actual (cookies nuevas).
+
+    Los fallos cuentan para el bloqueo de la cuenta, como al iniciar sesión.
+    """
+    issued = auth.change_password(
         db,
         session,
         current_password=body.current_password.get_secret_value(),
@@ -168,3 +180,4 @@ def change_password(
         settings=settings,
         ctx=ctx,
     )
+    set_auth_cookies(response, settings, issued.token)

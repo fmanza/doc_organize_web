@@ -390,7 +390,9 @@ export interface paths {
         put?: never;
         /**
          * Cambiar mi contraseña
-         * @description Cambia la contraseña y cierra las demás sesiones del usuario.
+         * @description Cambia la contraseña, cierra las demás sesiones del usuario y renueva la actual (cookies nuevas).
+         *
+         *     Los fallos cuentan para el bloqueo de la cuenta, como al iniciar sesión.
          */
         post: operations["change_password_api_v1_auth_password_post"];
         delete?: never;
@@ -11139,7 +11141,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description No autenticado */
+            /** @description No autenticado, o demasiados fallos: la cuenta se bloquea y la sesión se cierra */
             401: {
                 headers: {
                     [name: string]: unknown;

@@ -1,7 +1,8 @@
 """Recibir, revisar y publicar ficheros subidos.
 
 1. :func:`receive` escribe el cuerpo de la petición **por trozos** en la cuarentena (``/data/uploads/<subida>/<id>``),
-   nunca en la ubicación ni entero en memoria, cortando en cuanto pasa del límite.
+   nunca en la ubicación ni entero en memoria, cortando en cuanto pasa del límite. El bucle de eventos solo recibe: la
+   base de datos y el disco van en hilos (:class:`_Reception`).
 2. :func:`start_check` crea el run ``upload_check`` de la subida, que llama a :func:`check_one` por fichero: tipo por
    contenido, antivirus (*fail-closed*: sin respuesta, el fichero sigue en cuarentena) y :func:`publish`.
 3. :func:`publish` copia a un temporal ``.part`` en la carpeta de subidas y lo renombra al nombre final, que nunca
@@ -20,12 +21,13 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
-from typing import Final
+from typing import BinaryIO, Final
 
 from sqlalchemy import ColumnElement, delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
+from app.core.threads import run_blocking
 from app.db.models import Project, Run, Upload, User, utcnow
 from app.db.session import begin_immediate
 from app.domain.identity import audit
@@ -123,6 +125,8 @@ RECEIVING_STALE: Final = timedelta(hours=1)
 #: Segundos sin recibir nada a partir de los que se corta la subida y se libera su reserva (una conexión lenta o
 #: abandonada no retiene la cuota hasta ``RECEIVING_STALE``).
 RECEIVING_IDLE_SECONDS: float = 60
+#: Lo que se junta en memoria antes de escribirlo: un salto a otro hilo por tramo, no por cada paquete de la red.
+WRITE_BLOCK_BYTES: Final = MB
 
 
 def _reserve(
@@ -187,6 +191,113 @@ def _discard(db: Session, settings: Settings, upload: Upload) -> None:
     db.commit()
 
 
+class _Reception:
+    """Un fichero que está llegando: reservar, escribir cada tramo y cerrar.
+
+    Son las partes síncronas de :func:`receive` (base de datos, disco y SHA-256). Cada una corre en un hilo, de una en
+    una y en orden, así que la sesión y el fichero nunca los usan dos a la vez.
+    """
+
+    def __init__(self, db: Session, settings: Settings) -> None:
+        self._db = db
+        self._settings = settings
+        self._digest = hashlib.sha256()
+        self._received = 0
+        self._handle: BinaryIO | None = None
+        #: Reserva que hay que quitar si algo falla; ``None`` antes de reservar y al terminar bien.
+        self._reserved: Upload | None = None
+
+    def start(
+        self,
+        project: Project,
+        *,
+        batch_id: str,
+        folder: str,
+        subpath: str,
+        name: str,
+        size: int,
+        scan_after: bool | None,
+        actor: User,
+    ) -> None:
+        """Comprueba el destino, reserva la cuota y abre el fichero en cuarentena."""
+        if _unavailable_reason(self._settings, project) is not None:
+            raise UploadsDisabledError()
+        if folder not in project.source_subpaths:
+            raise UploadRejectedError("folder_not_saved", "La carpeta no es de origen del proyecto.")
+        try:
+            safe = files.safe_name(name)
+            sub = files.safe_subpath(subpath)
+        except files.RejectedFile as exc:
+            raise UploadRejectedError(exc.code) from None
+        if size <= 0:
+            raise UploadRejectedError("empty")
+        self._reserved = _reserve(
+            self._db,
+            self._settings,
+            project,
+            batch_id=batch_id,
+            folder=folder,
+            subpath=sub,
+            name=safe,
+            size=size,
+            scan_after=scan_after,
+            actor=actor,
+        )
+        path = quarantine_path(self._settings, self._reserved)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self._handle = path.open("xb")
+
+    def _opened(self) -> tuple[Upload, BinaryIO]:
+        if self._reserved is None or self._handle is None:
+            raise RuntimeError("La recepción no se ha iniciado")
+        return self._reserved, self._handle
+
+    def write(self, block: bytes | bytearray) -> None:
+        _, handle = self._opened()
+        self._digest.update(block)
+        handle.write(block)
+        self._received += len(block)
+
+    def finish(self, *, actor: User, ctx: RequestContext) -> Upload:
+        """Cierra el fichero y lo deja en cuarentena, auditado."""
+        upload, handle = self._opened()
+        if self._received == 0:
+            raise UploadRejectedError("empty")
+        handle.close()
+        upload.size_bytes = self._received
+        upload.sha256 = self._digest.hexdigest()
+        upload.status = "quarantined"
+        details: dict[str, object] = {
+            "batch_id": upload.batch_id,
+            "upload_id": upload.id,
+            "size_bytes": self._received,
+            "sha256": upload.sha256,
+        }
+        if upload.subpath:
+            details["subpath"] = upload.subpath
+        audit.record(
+            self._db,
+            action=AuditAction.PROJECT_UPLOAD,
+            ctx=ctx,
+            actor_id=actor.id,
+            target_type="project",
+            target_id=upload.project_id,
+            details=details,
+        )
+        self._db.commit()
+        self._reserved = None
+        return upload
+
+    def discard(self) -> None:
+        """Deshace lo que haya a medias (fichero y reserva); nada si no se llegó a reservar o ya terminó."""
+        try:
+            if self._handle is not None:
+                self._handle.close()
+        finally:
+            if self._reserved is not None:
+                _discard(self._db, self._settings, self._reserved)
+
+
 async def receive(
     db: Session,
     settings: Settings,
@@ -214,77 +325,42 @@ async def receive(
         UploadTooLargeError: Pasa del tamaño por fichero, de lo que queda de la cuota o de lo declarado.
         UploadTimeoutError: Pasaron ``RECEIVING_IDLE_SECONDS`` sin recibir nada (la reserva se libera).
     """
-    project = access.project
-    if _unavailable_reason(settings, project) is not None:
-        raise UploadsDisabledError()
-    if folder not in project.source_subpaths:
-        raise UploadRejectedError("folder_not_saved", "La carpeta no es de origen del proyecto.")
+    reception = _Reception(db, settings)
     try:
-        safe = files.safe_name(name)
-        sub = files.safe_subpath(subpath)
-    except files.RejectedFile as exc:
-        raise UploadRejectedError(exc.code) from None
-    if size <= 0:
-        raise UploadRejectedError("empty")
-    upload = _reserve(
-        db,
-        settings,
-        project,
-        batch_id=batch_id,
-        folder=folder,
-        subpath=sub,
-        name=safe,
-        size=size,
-        scan_after=scan_after,
-        actor=actor,
-    )
-    path = quarantine_path(settings, upload)
-    digest = hashlib.sha256()
-    received = 0
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("xb") as handle:
-            pending = aiter(chunks)
-            while True:
-                try:
-                    chunk = await asyncio.wait_for(anext(pending), RECEIVING_IDLE_SECONDS)
-                except StopAsyncIteration:
-                    break
-                except TimeoutError:
-                    raise UploadTimeoutError("El fichero dejó de llegar a medias.") from None
-                received += len(chunk)
-                if received > size:
-                    raise UploadTooLargeError("El fichero es más grande de lo declarado.")
-                digest.update(chunk)
-                handle.write(chunk)
-    except BaseException:
-        _discard(db, settings, upload)
+        await run_blocking(
+            reception.start,
+            access.project,
+            batch_id=batch_id,
+            folder=folder,
+            subpath=subpath,
+            name=name,
+            size=size,
+            scan_after=scan_after,
+            actor=actor,
+        )
+        received = 0
+        block = bytearray()
+        pending = aiter(chunks)
+        while True:
+            try:
+                chunk = await asyncio.wait_for(anext(pending), RECEIVING_IDLE_SECONDS)
+            except StopAsyncIteration:
+                break
+            except TimeoutError:
+                raise UploadTimeoutError("El fichero dejó de llegar a medias.") from None
+            received += len(chunk)
+            if received > size:
+                raise UploadTooLargeError("El fichero es más grande de lo declarado.")
+            block += chunk
+            if len(block) >= WRITE_BLOCK_BYTES:
+                await run_blocking(reception.write, block)
+                block = bytearray()
+        if block:
+            await run_blocking(reception.write, block)
+        return await run_blocking(reception.finish, actor=actor, ctx=ctx)
+    except BaseException:  # también una petición cancelada: ni reserva ni fichero a medias
+        await run_blocking(reception.discard)
         raise
-    if received == 0:
-        _discard(db, settings, upload)
-        raise UploadRejectedError("empty")
-    upload.size_bytes = received
-    upload.sha256 = digest.hexdigest()
-    upload.status = "quarantined"
-    details: dict[str, object] = {
-        "batch_id": batch_id,
-        "upload_id": upload.id,
-        "size_bytes": received,
-        "sha256": upload.sha256,
-    }
-    if sub:
-        details["subpath"] = sub
-    audit.record(
-        db,
-        action=AuditAction.PROJECT_UPLOAD,
-        ctx=ctx,
-        actor_id=actor.id,
-        target_type="project",
-        target_id=project.id,
-        details=details,
-    )
-    db.commit()
-    return upload
 
 
 def start_check(db: Session, access: ProjectAccess, batch_id: str, *, actor: User, ctx: RequestContext) -> Run:

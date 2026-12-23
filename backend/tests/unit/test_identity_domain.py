@@ -7,7 +7,7 @@ from datetime import timedelta
 
 import pytest
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings
 from app.db.models import AuditEntry, User, UserSession, utcnow
@@ -38,6 +38,19 @@ def test_lockout_after_max_attempts_and_unlock_after_timeout(db: Session, migrat
     assert issued.session.user_id == user.id
     actions = db.scalars(select(AuditEntry.action).where(AuditEntry.action == "auth.lockout")).all()
     assert actions == ["auth.lockout"]
+
+
+def test_simultaneous_failures_are_all_counted(db: Session, migrated: Settings, user: User) -> None:
+    """Dos peticiones que leyeron el mismo contador suman dos (no se pisan)."""
+    with sessionmaker(bind=db.get_bind(), expire_on_commit=False)() as other:
+        same = other.get(User, user.id)
+        assert same is not None
+        for session, target in ((db, user), (other, same)):
+            assert target.failed_attempts == 0
+            assert not auth._count_failure(session, target, settings=migrated, ctx=CTX, now=utcnow())
+            session.commit()
+    db.refresh(user)
+    assert user.failed_attempts == 2
 
 
 def test_session_expires_by_idle_and_absolute_time(db: Session, migrated: Settings, user: User) -> None:

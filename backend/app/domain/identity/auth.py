@@ -26,6 +26,37 @@ from app.domain.identity.users import get_by_username
 logger = logging.getLogger(__name__)
 
 
+def _is_locked(user: User, now: datetime) -> bool:
+    return user.locked_until is not None and user.locked_until > now
+
+
+def _count_failure(db: Session, user: User, *, settings: Settings, ctx: RequestContext, now: datetime) -> bool:
+    """Cuenta una contraseña errónea de ``user`` (sin confirmar); al llegar a ``login_max_attempts`` seguidas bloquea la
+    cuenta ``login_lockout_minutes`` y lo audita. ``True`` si acaba de bloquearla.
+
+    Única regla de bloqueo: la usan el inicio de sesión y el cambio de contraseña, con el mismo contador. Suma en la
+    propia BD: dos intentos simultáneos cuentan dos.
+    """
+    user.failed_attempts = User.failed_attempts + 1
+    db.flush()
+    db.refresh(user, ["failed_attempts"])
+    if user.failed_attempts < settings.login_max_attempts:
+        return False
+    user.failed_attempts = 0
+    user.locked_until = now + timedelta(minutes=settings.login_lockout_minutes)
+    audit.record(
+        db,
+        action=AuditAction.LOCKOUT,
+        ctx=ctx,
+        actor_id=None,
+        outcome="failure",
+        target_type="user",
+        target_id=user.id,
+        details={"minutes": settings.login_lockout_minutes},
+    )
+    return True
+
+
 def login(
     db: Session,
     *,
@@ -68,26 +99,13 @@ def login(
     if user is None or not user.is_active:
         burn_verification(password)
         raise fail("unknown_user" if user is None else "inactive", user)
-    if user.locked_until is not None and user.locked_until > now:
+    if _is_locked(user, now):
         burn_verification(password)
         raise fail("locked", user)
 
     valid, new_hash = verify_password(password, user.password_hash)
     if not valid:
-        user.failed_attempts += 1
-        if user.failed_attempts >= settings.login_max_attempts:
-            user.failed_attempts = 0
-            user.locked_until = now + timedelta(minutes=settings.login_lockout_minutes)
-            audit.record(
-                db,
-                action=AuditAction.LOCKOUT,
-                ctx=ctx,
-                actor_id=None,
-                outcome="failure",
-                target_type="user",
-                target_id=user.id,
-                details={"minutes": settings.login_lockout_minutes},
-            )
+        _count_failure(db, user, settings=settings, ctx=ctx, now=now)
         raise fail("bad_password", user)
 
     user.failed_attempts = 0
@@ -123,16 +141,22 @@ def change_password(
     new_password: str,
     settings: Settings,
     ctx: RequestContext,
-) -> None:
-    """Cambia la contraseña del usuario de ``session`` y revoca sus demás sesiones.
+    now: datetime | None = None,
+) -> IssuedSession:
+    """Cambia la contraseña del usuario de ``session``, cierra todas sus sesiones y emite una nueva para seguir.
+
+    Una contraseña actual errónea cuenta para el bloqueo de la cuenta igual que en :func:`login`: con una sesión robada
+    no se pueden probar contraseñas sin límite. El intento que la bloquea cierra además ``session``.
 
     Raises:
-        WrongCurrentPasswordError: La contraseña actual no coincide.
+        WrongCurrentPasswordError: La contraseña actual no coincide, o la cuenta ya estaba bloqueada (misma respuesta).
+        InvalidCredentialsError: Con este fallo la cuenta queda bloqueada y la sesión, cerrada.
         PasswordPolicyError: La nueva no cumple la política.
     """
+    now = now or utcnow()
     user = session.user
-    valid, _ = verify_password(current_password, user.password_hash)
-    if not valid:
+
+    def record_failure(reason: str) -> None:
         audit.record(
             db,
             action=AuditAction.PASSWORD_CHANGE,
@@ -141,13 +165,34 @@ def change_password(
             outcome="failure",
             target_type="user",
             target_id=user.id,
+            details={"reason": reason},
         )
+
+    if _is_locked(user, now):
+        burn_verification(current_password)
+        record_failure("locked")
         db.commit()
+        raise WrongCurrentPasswordError()
+    valid, _ = verify_password(current_password, user.password_hash)
+    if not valid:
+        locked = _count_failure(db, user, settings=settings, ctx=ctx, now=now)
+        record_failure("bad_password")
+        if locked:
+            db.delete(session)
+        db.commit()
+        if locked:
+            logger.warning("Cuenta bloqueada al cambiar la contraseña", extra={"user_id": user.id, "ip": ctx.ip})
+            raise InvalidCredentialsError()
         raise WrongCurrentPasswordError()
     check_policy(new_password, username=user.username, min_length=settings.password_min_length)
     user.password_hash = hash_password(new_password)
-    user.password_changed_at = utcnow()
+    user.password_changed_at = now
+    user.failed_attempts = 0
+    user.locked_until = None
     revoked = revoke_user_sessions(db, user.id, except_id=session.id)
+    issued = create_session(db, user, ctx, settings, now=now)
+    issued.session.acting_tenant_id = session.acting_tenant_id  # un admin de instancia sigue en el tenant que eligió
+    db.delete(session)
     audit.record(
         db,
         action=AuditAction.PASSWORD_CHANGE,
@@ -158,6 +203,7 @@ def change_password(
         details={"revoked_sessions": revoked},
     )
     db.commit()
+    return issued
 
 
 def revoke_session(db: Session, session_id: int, *, actor: User, ctx: RequestContext) -> None:
