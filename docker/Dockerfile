@@ -70,14 +70,14 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --no-group cpu --group gpu $([ "$WITH_AV" = true ] && echo --group av)
 
 # ---------- 3. Base común de runtime ----------
-# libmagic1: python-magic (doc_organize). libgl1 y libglib2.0-0: OpenCV, que llega con RapidOCR (y EasyOCR en GPU).
+# libgl1 y libglib2.0-0: OpenCV, que llega con RapidOCR (y EasyOCR en GPU).
 # Modelos sin Internet (ADR-011): el worker no descarga nada (HF_HUB_OFFLINE=1); los modelos van al volumen /models
 # con el servicio models-init (python -m app.integrations.doc_organize.models download), que sí tiene red.
 FROM python-base AS runtime-base
 ARG WITH_LIBREOFFICE
 ARG WITH_AV
 RUN apt-get update \
- && apt-get install -y --no-install-recommends libmagic1 libgl1 libglib2.0-0 \
+ && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 \
     $([ "$WITH_LIBREOFFICE" = true ] && echo libreoffice-calc-nogui) \
     $([ "$WITH_AV" = true ] && echo ffmpeg) \
  && rm -rf /var/lib/apt/lists/* \

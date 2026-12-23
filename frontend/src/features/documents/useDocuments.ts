@@ -33,6 +33,8 @@ export interface DocumentFilters {
   mimeTypes: string[];
   /** Subcarpeta de la carpeta de origen, con «/» (3.4.0, doc_organize 2.9.0); «» = toda la carpeta. */
   subfolder: string;
+  /** Solo los convertidos a medias (3.19.0, doc_organize 3.6.0). */
+  partialOnly: boolean;
 }
 
 export type DocumentSort = SortOf<'/api/v1/projects/{project_id}/documents'>;
@@ -50,6 +52,7 @@ export function useDocuments(projectId: number, filters: DocumentFilters, page: 
               limit: page.limit,
               offset: page.offset,
               ...(page.sort ? { sort: page.sort, order: page.order } : {}),
+              ...(filters.partialOnly ? { partial: true } : {}),
               search: filters.search || null,
               folder: filters.folder,
               conversion_status: filters.conversionStatus,
@@ -67,7 +70,7 @@ export function useDocuments(projectId: number, filters: DocumentFilters, page: 
  * Tipos MIME de los documentos con su recuento, para el filtro por tipo (doc_organize 1.6.0, G43): con los mismos
  * filtros que la lista salvo el propio tipo, así el desplegable dice cuántos quedarían al elegir cada uno.
  */
-export function useMimeTypes(projectId: number, filters: Omit<DocumentFilters, 'mimeTypes'>) {
+export function useMimeTypes(projectId: number, filters: Omit<DocumentFilters, 'mimeTypes' | 'partialOnly'>) {
   return useQuery({
     queryKey: ['projects', projectId, 'documents', 'mime-types', filters],
     queryFn: async () =>
@@ -113,6 +116,23 @@ export function useSubfolders(projectId: number, filters: DocumentFilters, enabl
           },
         }),
       ).items,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Filas por página de la lista de documentos incompletos. */
+export const INCOMPLETE_PAGE_SIZE = 10;
+
+/** Documentos a los que les faltan páginas, según el último índice de búsqueda (3.19.0). */
+export function useIncompleteDocuments(projectId: number, offset: number) {
+  return useQuery({
+    queryKey: ['projects', projectId, 'documents', 'incomplete', offset],
+    queryFn: async () =>
+      unwrap(
+        await api.GET('/api/v1/projects/{project_id}/documents/incomplete', {
+          params: { path: { project_id: projectId }, query: { limit: INCOMPLETE_PAGE_SIZE, offset } },
+        }),
+      ),
     placeholderData: keepPreviousData,
   });
 }

@@ -27,9 +27,12 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 from app.integrations.doc_organize.projects import DocOrganizeOperationError
+
+#: Espera antes del primer reintento de E/S (se dobla en cada uno): el valor por defecto de ``ScanOptions``.
+RETRY_BACKOFF_SECONDS: Final = 1.0
 
 
 @dataclass(frozen=True)
@@ -55,6 +58,14 @@ class DedupGroup:
     similarity: float | None = None
     lexical_similarity: float | None = None
     contained: bool = False
+
+
+class TooManyForFuzzyError(Exception):
+    """Quedan demasiados documentos sin agrupar para comparar sus nombres (``remaining``)."""
+
+    def __init__(self, remaining: int) -> None:
+        super().__init__(f"{remaining} documentos sin agrupar")
+        self.remaining = remaining
 
 
 @dataclass(frozen=True)
@@ -116,12 +127,39 @@ def _metadata(doc: DedupDocument) -> Any:
     )
 
 
-def find_groups(docs: list[DedupDocument], fuzzy_threshold: int | None = None) -> list[DedupGroup]:
-    """Grupos de duplicados exactos, conflictos de versión y (con ``fuzzy_threshold``) nombres parecidos."""
+def with_io_retries[T](operation: Callable[[], T], *, retries: int, what: str) -> T:
+    """Repite ``operation`` ante un corte breve de la carpeta de red (``retry_io``, G11): un fichero que no existe o
+    cualquier otro error estable sale a la primera. ``what`` va al log: sin rutas."""
+    from doc_organize.utils.io_retry import retry_io
+
+    result: T = retry_io(operation, retries=retries, backoff_s=RETRY_BACKOFF_SECONDS, what=what)
+    return result
+
+
+def find_groups(
+    docs: list[DedupDocument], fuzzy_threshold: int | None = None, *, max_fuzzy: int | None = None
+) -> list[DedupGroup]:
+    """Grupos de duplicados exactos, conflictos de versión y (con ``fuzzy_threshold``) nombres parecidos.
+
+    Los nombres se comparan todos con todos: con más de ``max_fuzzy`` documentos se agrupa primero lo exacto y las
+    versiones, y solo se comparan los que queden sueltos, si caben.
+
+    Raises:
+        TooManyForFuzzyError: Quedan más de ``max_fuzzy`` documentos sin agrupar.
+    """
     from doc_organize import DeduplicationManager
 
     by_path = {doc.path: doc for doc in docs}
-    groups = DeduplicationManager().find_duplicates([_metadata(doc) for doc in docs], fuzzy_threshold=fuzzy_threshold)
+    manager = DeduplicationManager()
+    if fuzzy_threshold is None or max_fuzzy is None or len(docs) <= max_fuzzy:
+        groups = manager.find_duplicates([_metadata(doc) for doc in docs], fuzzy_threshold=fuzzy_threshold)
+    else:
+        groups = manager.find_duplicates([_metadata(doc) for doc in docs])
+        grouped = {m.full_path for group in groups for m in [group.canonical_doc, *group.duplicates]}
+        remaining = [doc for doc in docs if doc.path not in grouped]
+        if len(remaining) > max_fuzzy:
+            raise TooManyForFuzzyError(len(remaining))
+        groups += manager.find_duplicates([_metadata(doc) for doc in remaining], fuzzy_threshold=fuzzy_threshold)
     return [
         DedupGroup(
             group_id=group.group_id,

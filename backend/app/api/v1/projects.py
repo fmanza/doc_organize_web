@@ -63,7 +63,9 @@ _ERRORS: dict[int | str, dict[str, Any]] = {
 }
 
 
-def project_out(access: ProjectAccess, last_run: Run | None = None, *, active_run: bool = False) -> ProjectOut:
+def project_out(
+    access: ProjectAccess, last_run: Run | None = None, *, active_run: bool = False, extension_pending: bool = False
+) -> ProjectOut:
     """Respuesta HTTP de un proyecto."""
     p = access.project
     return ProjectOut(
@@ -76,6 +78,8 @@ def project_out(access: ProjectAccess, last_run: Run | None = None, *, active_ru
         destination_subpath=p.destination_subpath,
         role=access.role,
         capture_owner=p.capture_owner,
+        extension_in_output=p.extension_in_output,
+        extension_in_output_pending=extension_pending,
         ai_redact_credentials=p.ai_redact_credentials,
         context_versions=p.context_versions,
         context_versions_across_extensions=p.context_versions_across_extensions,
@@ -147,11 +151,16 @@ def create_project(
 
 
 @router.get("/{project_id}", response_model=ProjectOut, summary="Ver proyecto", responses=_ERRORS)
-def get_project(project_id: int, user: CurrentUser, db: DbSession) -> ProjectOut:
+def get_project(project_id: int, user: CurrentUser, db: DbSession, settings: SettingsDep) -> ProjectOut:
     """Detalle del proyecto con su último run."""
     access = service.get_access(db, project_id, user)
     latest = service.last_runs(db, [project_id]).get(project_id)
-    return project_out(access, latest, active_run=service.has_active_run(db, project_id))
+    return project_out(
+        access,
+        latest,
+        active_run=service.has_active_run(db, project_id),
+        extension_pending=service.extension_pending(db, access.project, settings),
+    )
 
 
 @router.patch(
@@ -168,7 +177,7 @@ def update_project(
     access = service.get_access(db, project_id, user, min_role="owner")
     changes = ProjectChanges(**body.model_dump(exclude_unset=True))
     service.update_project(db, access, changes, settings=settings, actor=user, ctx=ctx)
-    return get_project(project_id, user, db)
+    return get_project(project_id, user, db, settings)
 
 
 @router.put(
@@ -178,13 +187,13 @@ def update_project(
     responses={**_ERRORS, 422: {"description": "Destino de solo lectura (location_read_only)"}},
 )
 def put_ai_settings(
-    project_id: int, body: ProjectAiSettingsIn, user: CurrentUser, db: DbSession, ctx: Context
+    project_id: int, body: ProjectAiSettingsIn, user: CurrentUser, db: DbSession, settings: SettingsDep, ctx: Context
 ) -> ProjectOut:
     """Redacción de credenciales de lo que sale hacia la IA y del sitio (D7, por defecto activada). Propietario o
     editor, con el destino de lectura y escritura; auditado con el valor anterior y el nuevo."""
     access = service.get_access(db, project_id, user, min_role="editor")
     service.update_ai_settings(db, access, body.model_dump(exclude_none=True), actor=user, ctx=ctx)
-    return get_project(project_id, user, db)
+    return get_project(project_id, user, db, settings)
 
 
 @router.put(
@@ -213,7 +222,7 @@ def put_chat_ai(
         actor=user,
         ctx=ctx,
     )
-    return get_project(project_id, user, db)
+    return get_project(project_id, user, db, settings)
 
 
 # --- miembros ----------------------------------------------------------------------------------------------------

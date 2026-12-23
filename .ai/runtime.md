@@ -29,7 +29,7 @@
 
 | Variante | Añade |
 |---|---|
-| `runtime` (CPU, por defecto) | doc_organize con extras `rapidocr,ai,context,export,site`, `libmagic1`, modelos precargados |
+| `runtime` (CPU, por defecto) | doc_organize con extras `rapidocr,ai,context,export,site`, modelos precargados |
 | `WITH_LIBREOFFICE=true` | `soffice` para `.xls` legado |
 | `WITH_AV=true` | extra `av`, `ffmpeg`, Whisper |
 | `runtime-gpu` | base CUDA, extra `ocr-gpu` (torch, EasyOCR); requiere NVIDIA Container Toolkit en el host |

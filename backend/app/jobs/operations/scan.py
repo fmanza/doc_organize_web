@@ -21,6 +21,10 @@ Las rutas absolutas de doc_organize se convierten en relativas a la ubicación a
 Exclusiones (1.4.0, G41): las subcarpetas excluidas de cada carpeta y los patrones de la ubicación vienen en
 ``ScanParams`` (copiados al encolar), nunca de la BD, así que todos los tramos usan los mismos. Sin ``force``, lo ya
 convertido que cubren se conserva; con ``force`` se borra, y la vista previa lo cuenta en ``excluded``.
+
+Nombre de las salidas (3.19.0): el ajuste del proyecto (``acta.pdf.md`` o ``acta.md``) solo se aplica a una carpeta que
+se convierte de cero o con ``force``. Las demás siguen con el nombre que ya tienen, anotado junto a su caché
+(``output_naming.json``): mezclar los dos dejaría salidas que nadie encuentra.
 """
 
 from __future__ import annotations
@@ -29,6 +33,7 @@ import logging
 import os
 import sqlite3
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Any, Final
 
@@ -41,7 +46,7 @@ from app.domain.identity.audit import AuditAction
 from app.domain.runs.operations import ScanParams
 from app.domain.runs.results import RESUME_KEY, ScanResult, ScanResume, parse_result_as
 from app.domain.scan.options import missing_options
-from app.domain.scan.state import folder_state
+from app.domain.scan.state import folder_state, read_output_naming, write_output_naming
 from app.integrations import doc_organize as library
 from app.integrations.doc_organize import ScanFailure, ScanOutcome, ScanProgress, ScanRequest
 from app.integrations.doc_organize.cache import cache_exclusions
@@ -70,10 +75,17 @@ SUMMARY_COUNTS: Final = (
     "error_retries_capped",
     "io_errors",
     "excluded_cached",
+    "partial",
+    "output_collisions",
+    "deleted",
 )
+#: Recuentos que solo se guardan si no son cero: casi todos los escaneos los tienen a cero.
+OPTIONAL_COUNTS: Final = ("excluded_cached", "partial", "output_collisions", "deleted")
 SUMMARY_SECONDS: Final = ("duration_seconds", "discovery_duration_seconds", "total_conversion_seconds")
 #: Recuentos del descubrimiento: al retomar una carpeta a medias se cuentan solo en su primer tramo.
-DISCOVERY_COUNTS: Final = frozenset({"scanned", "new", "modified", "unchanged", "io_errors", "excluded_cached"})
+DISCOVERY_COUNTS: Final = frozenset(
+    {"scanned", "new", "modified", "unchanged", "io_errors", "excluded_cached", "output_collisions", "deleted"}
+)
 #: Clave de ``runs.result`` con lo necesario para retomar en otro tramo (se quita al terminar).
 RESUME: Final = RESUME_KEY
 #: Fase de doc_organize → fase que ve el usuario.
@@ -216,6 +228,24 @@ def _preview(ctx: JobContext, folders: list[Folder], output: Path, patterns: lis
     return ScanResult(cached=total, orphaned=missing, excluded=excluded, output_files=files, output_bytes=size)
 
 
+def _output_naming(ctx: JobContext, folder: Folder, params: ScanParams, output: Path, *, resumed: bool) -> bool:
+    """Si las salidas de ``folder`` conservan la extensión en esta llamada: el ajuste del proyecto al convertir de cero o
+    al forzar y, si no, el nombre que ya tienen."""
+    wanted = params.extension_in_output
+    if params.force and not resumed:
+        return wanted
+    current = read_output_naming(folder.state)
+    if current is None:
+        # Sin anotar: sin escanear, o escaneada antes de la 3.19.0 (nombre sin extensión).
+        current = wanted and not library.cached_paths(output, folder.state)
+    if current != wanted and not resumed:
+        ctx.log(
+            f"«{folder.label}» sigue con el nombre de salida anterior: para aplicar el ajuste del proyecto, usa "
+            "«Forzar reconversión»."
+        )
+    return current
+
+
 def _save_failures(ctx: JobContext, project: Project, failures: list[ScanFailure], masker: PathMasker) -> None:
     """Guarda los errores (ya limitados por quien llama a ``MAX_SAVED_ERRORS`` por run)."""
     if not failures:
@@ -352,6 +382,7 @@ def run(ctx: JobContext, params: ScanParams, project: Project | None) -> ScanRes
             count = len(folder.excluded)
             ctx.log(f"«{folder.label}»: {count} {'subcarpeta excluida' if count == 1 else 'subcarpetas excluidas'}.")
         folder.state.mkdir(parents=True, exist_ok=True)
+        naming = _output_naming(ctx, folder, params, output, resumed=resumed)
         request = ScanRequest(
             folders=[folder.absolute],
             output_root=output,
@@ -372,6 +403,8 @@ def run(ctx: JobContext, params: ScanParams, project: Project | None) -> ScanRes
             exclude_paths=folder.excluded,
             ignore_patterns=params.ignore_patterns,
             capture_owner=params.capture_owner,
+            extension_in_output=naming,
+            on_planned=partial(write_output_naming, folder.state, naming),
         )
         try:
             outcome = library.run_scan(request, on_progress=on_progress, is_cancelled=lambda: ctx.cancelled)
@@ -391,6 +424,8 @@ def run(ctx: JobContext, params: ScanParams, project: Project | None) -> ScanRes
             resume.done.add(folder.subpath)
             ctx.log(f"No se pudo escanear la carpeta «{folder.label}».", level="error")
             continue
+        if resumed:  # las colisiones se comprueban en cada tramo: ya se contaron en el primero
+            outcome.failures = [failure for failure in outcome.failures if not failure.collision]
         _accumulate(result, outcome, resumed=resumed)
         room = max(0, MAX_SAVED_ERRORS - saved)
         _save_failures(ctx, project, outcome.failures[:room], masker)
@@ -423,8 +458,9 @@ def run(ctx: JobContext, params: ScanParams, project: Project | None) -> ScanRes
                 details={"run_id": ctx.run_id, "converted": result.get("converted", 0), "failed": len(failed)},
             )
             db.commit()
-    if not result.get("excluded_cached"):  # doc_organize 1.3.0 siempre lo da: sin exclusiones, el resultado de 1.3.0
-        result.pop("excluded_cached", None)
+    for key in OPTIONAL_COUNTS:
+        if not result.get(key):
+            result.pop(key, None)
     _index(ctx, project, paths, result)
     _freshness(ctx, project)
     if failed:

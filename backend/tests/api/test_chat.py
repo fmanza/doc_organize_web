@@ -356,8 +356,8 @@ def test_viewer_image_and_annotations(user_client: TestClient, project: dict[str
     assert backslash.status_code == 200 and backslash.headers["content-type"] == "image/png"
     assert [r.status_code for r in escapes] == [404, 404, 404, 404]
     assert not_image.status_code == 415
-    assert annotations == {"image_descriptions": [], "sections": ["Sección 0"]}
-    assert missing == {"image_descriptions": [], "sections": []}
+    assert annotations == {"image_descriptions": [], "sections": ["Sección 0"], "pages": None}
+    assert missing == {"image_descriptions": [], "sections": [], "pages": None}
 
 
 def test_annotations_list_generated_descriptions(
@@ -376,7 +376,7 @@ def test_annotations_list_generated_descriptions(
         f"/api/v1/projects/{project['id']}/outputs/annotations", params={"path": "2024/ventas.md"}
     ).json()
 
-    assert found == {"image_descriptions": ["Un gráfico."], "sections": ["Ventas"]}
+    assert found == {"image_descriptions": ["Un gráfico."], "sections": ["Ventas"], "pages": None}
 
 
 def test_other_projects_conversations_are_not_reachable(

@@ -133,6 +133,9 @@ class ScanParamsOut(ScanParams):
     model_config = _OUT_CONFIG
 
     capture_owner: bool = Field(default=False, description="Se guardó la cuenta propietaria de cada fichero (1.5.0)")
+    extension_in_output: bool = Field(
+        default=False, description="Ajuste del proyecto al encolar: las salidas conservan la extensión (3.19.0)"
+    )
 
 
 class ExportZipParamsOut(ExportZipParams):

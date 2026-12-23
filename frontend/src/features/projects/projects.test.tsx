@@ -300,7 +300,36 @@ describe('ProjectDetailPage', () => {
 
     await waitFor(() => expect(callsTo(fetchMock, 'PATCH', '/api/v1/projects/7')).toHaveLength(1));
     const [request] = callsTo(fetchMock, 'PATCH', '/api/v1/projects/7');
-    expect(await request?.json()).toEqual({ name: 'Proyecto A', description: '', capture_owner: true });
+    expect(await request?.json()).toEqual({
+      name: 'Proyecto A',
+      description: '',
+      capture_owner: true,
+      extension_in_output: true,
+    });
+  });
+
+  it('cambia el nombre de las salidas y avisa si hay carpetas con el anterior (3.19.0)', async () => {
+    const pending = { ...PROJECT, extension_in_output: false, extension_in_output_pending: true };
+    const fetchMock = stubApi({
+      ...detailRoutes(),
+      'GET /api/v1/projects/7': { body: pending },
+      'PATCH /api/v1/projects/7': { body: pending },
+    });
+    const user = userEvent.setup();
+
+    renderRoute('/projects/7');
+    expect(await screen.findByText('Hay salidas con el nombre anterior')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ir al escaneo' })).toHaveAttribute('href', '/projects/7/scan');
+    await user.click(screen.getByRole('button', { name: 'Editar' }));
+    const dialog = await screen.findByRole('dialog');
+    const checkbox = within(dialog).getByRole('checkbox', { name: /Conservar la extensión/ });
+    expect(checkbox).not.toBeChecked();
+    await user.click(checkbox);
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+
+    await waitFor(() => expect(callsTo(fetchMock, 'PATCH', '/api/v1/projects/7')).toHaveLength(1));
+    const [request] = callsTo(fetchMock, 'PATCH', '/api/v1/projects/7');
+    expect(await request?.json()).toMatchObject({ extension_in_output: true });
   });
 });
 

@@ -10,6 +10,7 @@ import {
   MultiSelect,
   Select,
   Stack,
+  Switch,
   Text,
   TextInput,
   Title,
@@ -27,6 +28,7 @@ import { ClearSection, SortSelect } from '../../components/listing';
 import { useListState } from '../../components/useListState';
 import { canDo, useProject } from '../projects/useProjects';
 import { ExportPanel } from './ExportPanel';
+import { IncompleteDocuments } from './IncompleteDocuments';
 import {
   CONVERSION_STATUSES,
   type ConversionStatus,
@@ -71,11 +73,13 @@ export function DocumentsPage() {
   const [mimeTypes, setMimeTypes] = useState<string[]>([]);
   // 3.4.0 (doc_organize 2.9.0): subcarpeta real de la carpeta de origen; «» = toda la carpeta.
   const [subfolder, setSubfolder] = useState('');
+  const [partialOnly, setPartialOnly] = useState(false);
+  const [showIncomplete, setShowIncomplete] = useState(false);
   // web 1.3.0: orden por columna (doc_organize 1.2.0, G40); la búsqueda sigue siendo la del nombre o subcarpeta.
   const sortKeys = project.data && canDo(project.data, 'owner') ? OWNER_SORT : DOCUMENT_SORT;
   const list = useListState(sortKeys);
   const { paging } = list;
-  const filters = { search: debounced, folder, conversionStatus, mimeTypes, subfolder };
+  const filters = { search: debounced, folder, conversionStatus, mimeTypes, subfolder, partialOnly };
   const documents = useDocuments(projectId, filters, list.query);
   const types = useMimeTypes(projectId, { search: debounced, folder, conversionStatus, subfolder });
   // Cada carpeta de origen tiene sus subcarpetas: con varias, se navega después de elegir una.
@@ -108,10 +112,20 @@ export function DocumentsPage() {
       </BackLink>
       <Group justify="space-between" align="flex-end">
         <Title order={2}>{t('documents.title')}</Title>
-        <Button component={Link} to={`/projects/${projectId}/search`} variant="light">
-          {t('documents.searchContent')}
-        </Button>
+        <Group gap="sm">
+          <Button
+            variant="default"
+            aria-expanded={showIncomplete}
+            onClick={() => setShowIncomplete((shown) => !shown)}
+          >
+            {t(showIncomplete ? 'documents.incomplete.hide' : 'documents.incomplete.show')}
+          </Button>
+          <Button component={Link} to={`/projects/${projectId}/search`} variant="light">
+            {t('documents.searchContent')}
+          </Button>
+        </Group>
       </Group>
+      {showIncomplete && <IncompleteDocuments projectId={projectId} />}
       <ExportPanel projectId={projectId} />
       <Group align="flex-end">
         <TextInput
@@ -215,6 +229,15 @@ export function DocumentsPage() {
           nothingFoundMessage={t('documents.noMimeTypes')}
           maw={360}
         />
+        <Switch
+          label={t('documents.partialOnly')}
+          checked={partialOnly}
+          onChange={(event) => {
+            setPartialOnly(event.currentTarget.checked);
+            paging.setPage(1, true);
+          }}
+          mb={8}
+        />
         <SortSelect
           state={list}
           label={t('listing.sortLabel')}
@@ -256,7 +279,7 @@ export function DocumentsPage() {
         </Center>
       ) : total === 0 ? (
         <Text c="dimmed" role="status">
-          {debounced || folder || subfolder || conversionStatus || mimeTypes.length > 0
+          {debounced || folder || subfolder || conversionStatus || partialOnly || mimeTypes.length > 0
             ? t('documents.noMatches')
             : t('documents.empty')}
         </Text>
@@ -368,6 +391,16 @@ function DocumentRow({
         <FileMetadata row={row} />
       </Stack>
       <Group gap="xs" wrap="nowrap">
+        {row.status === 'deleted' && (
+          <Badge color="gray" variant="outline">
+            {t('documents.deleted')}
+          </Badge>
+        )}
+        {row.partial && (
+          <Badge color="yellow" variant="light" title={t('documents.partialHint')}>
+            {t('documents.partial')}
+          </Badge>
+        )}
         <Badge color={STATUS_COLOR[conversion] ?? 'gray'} variant="light">
           {t(`documents.conversion.${conversion}`, { defaultValue: conversion })}
         </Badge>

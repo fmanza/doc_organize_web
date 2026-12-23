@@ -344,12 +344,23 @@ class ChatScopeOptions(BaseModel):
     ai: ChatAiOut
 
 
+class OutputPages(BaseModel):
+    """Páginas de un documento convertido (3.19.0). Una página sin texto puede estar en blanco: no siempre es un fallo."""
+
+    total: int
+    without_text: int = Field(description="Sin capa de texto ni texto de OCR")
+    unknown: int = Field(description="No se llegaron a procesar: su contenido no está en la conversión")
+
+
 class OutputAnnotations(BaseModel):
     """Lo que el visor necesita para marcar un documento convertido: descripciones automáticas de imagen (no son
-    contenido del documento) y secciones."""
+    contenido del documento), secciones y qué páginas faltan."""
 
     image_descriptions: list[str]
     sections: list[str]
+    pages: OutputPages | None = Field(
+        default=None, description="Nulo si el documento no tiene páginas o se convirtió antes del formato 2 (3.19.0)"
+    )
 
 
 class AnalysisIn(BaseModel):

@@ -164,6 +164,51 @@ def test_fuzzy_names_and_their_limit(
     assert failed.value.code == "fuzzy_too_large"
 
 
+def test_fuzzy_over_the_limit_only_compares_what_is_left(monkeypatch: pytest.MonkeyPatch) -> None:
+    """3.19.0: con más documentos que el tope, lo exacto y las versiones se quitan antes de comparar nombres; el
+    resultado es el mismo que con una sola pasada."""
+    docs = [
+        library.dedup.DedupDocument(f"/o/{name}", 1, float(i), sha)
+        for i, (name, sha) in enumerate(
+            [("a.txt", "1"), ("b.txt", "1"), ("informe_v1.txt", "2"), ("informe_v2.txt", "3")]
+            + [("presupuesto obra.txt", "4"), ("presupuesto obras.txt", "5")]
+        )
+    ]
+
+    def summary(groups: list[library.dedup.DedupGroup]) -> list[tuple[str, list[str]]]:
+        return [(g.reason, sorted(m.path for m in g.members)) for g in groups]
+
+    whole = library.dedup.find_groups(docs, 80)
+    split = library.dedup.find_groups(docs, 80, max_fuzzy=2)
+
+    assert summary(split) == summary(whole) and len(whole) == 3
+    with pytest.raises(library.dedup.TooManyForFuzzyError) as too_many:
+        library.dedup.find_groups(docs, 80, max_fuzzy=1)
+    assert too_many.value.remaining == 2
+
+
+def test_file_info_retries_a_network_cut_but_not_a_missing_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    path = tmp_path / "a.txt"
+    path.write_text("x", encoding="utf-8")
+    real, calls = os.lstat, []
+
+    def flaky(target: str) -> os.stat_result:
+        calls.append(target)
+        if len(calls) == 1:
+            raise OSError(5, "Input/output error")
+        return real(target)
+
+    monkeypatch.setattr(library.dedup, "RETRY_BACKOFF_SECONDS", 0.0)
+    monkeypatch.setattr(dedup.os, "lstat", flaky)
+
+    info = dedup._file_info(str(path), retries=1)
+    assert info is not None and info.st_size == 1 and len(calls) == 2
+    assert dedup._file_info(str(tmp_path / "no.txt"), retries=3) is None and len(calls) == 3
+    assert dedup._file_info(str(tmp_path), retries=0) is None  # una carpeta no es un documento
+
+
 @pytest.mark.posix_paths
 def test_missing_documents_are_counted_as_stale(ctx: JobContext, project: Project, migrated: Settings) -> None:
     (migrated.locations_root / "origen" / "2025" / "factura copia.txt").unlink()

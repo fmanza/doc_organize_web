@@ -23,6 +23,7 @@ from app.api.v1.schemas import (
 )
 from app.domain.context import decisions as decisions_service
 from app.domain.context import service as context
+from app.domain.documents.outputs import ProjectOutputs
 from app.domain.projects import service as projects
 
 router = APIRouter(tags=["context"])
@@ -70,9 +71,10 @@ def get_review(
     )
     active = {d["document_key"]: d for d in decisions_service.load(db, settings, access.project).active}
     axes = context.document_axes(db, access.project.id, [doc.seq for _, doc in rows if doc is not None])
+    outputs = ProjectOutputs(projects.state_dir(settings, access.project.id))
     items = []
     for item, doc in rows:
-        document = review_document_out(doc, axes.get(doc.seq)) if doc is not None else None
+        document = review_document_out(doc, outputs, axes.get(doc.seq)) if doc is not None else None
         decision = active.get(item.document_key)
         items.append(
             ReviewItemOut(
@@ -164,14 +166,15 @@ def revoke_decision(
     summary="Propuestas pendientes del revisor",
     responses=ERRORS,
 )
-def get_proposals(project_id: int, user: CurrentUser, db: DbSession) -> ProposalList:
+def get_proposals(project_id: int, user: CurrentUser, db: DbSession, settings: SettingsDep) -> ProposalList:
     """Las propuestas del revisor (``context_review_agent``) que nadie ha aceptado ni descartado, con su documento."""
     access = projects.get_access(db, project_id, user)
     rows = decisions_service.list_proposals(db, access.project)
     axes = context.document_axes(db, access.project.id, [doc.seq for _, doc in rows if doc is not None])
+    outputs = ProjectOutputs(projects.state_dir(settings, access.project.id))
     items = []
     for proposal, doc in rows:
-        document = review_document_out(doc, axes.get(doc.seq)) if doc is not None else None
+        document = review_document_out(doc, outputs, axes.get(doc.seq)) if doc is not None else None
         items.append(
             ProposalOut(
                 id=proposal.id,

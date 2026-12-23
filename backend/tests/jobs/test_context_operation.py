@@ -71,7 +71,7 @@ def project(user_client: TestClient, project_locations: dict[str, Location], mig
         db.expunge(loaded)
     conversion = migrated.locations_root / "salidas" / "Proyecto A" / CONVERSION_DIR
     for folder, relative, title, text in FILES:
-        paths = output_paths(folder, relative)
+        paths = output_paths(folder, relative, include_extension=False)
         (conversion / paths.markdown).parent.mkdir(parents=True, exist_ok=True)
         (conversion / paths.markdown).write_text(f"# {title}\n\n{text}\n", encoding="utf-8")
         (conversion / paths.json).write_text(json.dumps({"title": title, "chunks": [{"text": text}]}), encoding="utf-8")
@@ -355,7 +355,11 @@ def test_linked_artifacts_are_never_copied(
     original.unlink()
     os.symlink(secret, original)
     images = (
-        migrated.locations_root / "salidas" / "Proyecto A" / CONVERSION_DIR / output_paths("2024", "factura.txt").images
+        migrated.locations_root
+        / "salidas"
+        / "Proyecto A"
+        / CONVERSION_DIR
+        / output_paths("2024", "factura.txt", include_extension=False).images
     )
     images.parent.mkdir(parents=True, exist_ok=True)
     (tmp_path / "img").mkdir()
@@ -377,7 +381,7 @@ def test_linked_artifacts_are_never_copied(
 def test_incomplete_conversions_are_left_out(run: Any, project: Project, migrated: Settings) -> None:
     """Un ``.md`` que falta no tumba la construcción: ese documento no entra (Reorganizer valida todos antes)."""
     conversion = migrated.locations_root / "salidas" / "Proyecto A" / CONVERSION_DIR
-    (conversion / output_paths("2024", "obras/informe.txt").markdown).unlink()
+    (conversion / output_paths("2024", "obras/informe.txt", include_extension=False).markdown).unlink()
     ctx, params = run(DOMAINS)
 
     result = operation.run_build(ctx, params, project).stored()

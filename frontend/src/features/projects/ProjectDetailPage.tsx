@@ -1,4 +1,5 @@
 import {
+  Alert,
   Anchor,
   Button,
   Card,
@@ -54,13 +55,14 @@ function EditProjectModal({ project, onClose }: { project: ProjectOut; onClose: 
   const [name, setName] = useState(project.name);
   const [description, setDescription] = useState(project.description ?? '');
   const [captureOwner, setCaptureOwner] = useState(project.capture_owner);
+  const [extension, setExtension] = useState(project.extension_in_output);
   return (
     <Modal opened onClose={onClose} title={t('projects.edit.title')}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
           update.mutate(
-            { name: name.trim(), description, capture_owner: captureOwner },
+            { name: name.trim(), description, capture_owner: captureOwner, extension_in_output: extension },
             { onSuccess: onClose },
           );
         }}
@@ -87,6 +89,13 @@ function EditProjectModal({ project, onClose }: { project: ProjectOut; onClose: 
             description={t('projects.edit.captureOwnerHint')}
             checked={captureOwner}
             onChange={(event) => setCaptureOwner(event.currentTarget.checked)}
+          />
+          {/* web 3.19.0 (doc_organize 3.6.0): se aplica al convertir de cero o al forzar la reconversión. */}
+          <Checkbox
+            label={t('projects.edit.extensionInOutput')}
+            description={t('projects.edit.extensionInOutputHint')}
+            checked={extension}
+            onChange={(event) => setExtension(event.currentTarget.checked)}
           />
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>
@@ -273,6 +282,14 @@ export function ProjectDetailPage() {
           )}
         </Group>
       </Group>
+      {isOwner && project.extension_in_output_pending && (
+        <Alert color="yellow" title={t('projects.extensionPending.title')}>
+          {t('projects.extensionPending.body')}{' '}
+          <Anchor component={Link} to={`/projects/${project.id}/scan`} inherit>
+            {t('projects.extensionPending.link')}
+          </Anchor>
+        </Alert>
+      )}
 
       <SimpleGrid cols={{ base: 1, md: 2 }}>
         <Card withBorder>

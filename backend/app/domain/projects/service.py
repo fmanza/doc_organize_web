@@ -53,6 +53,7 @@ from app.domain.projects.errors import (
     ProjectNotFoundError,
 )
 from app.domain.projects.folders import folder_name_problem, nested, nested_pair
+from app.domain.scan.state import extension_in_output, folder_cache
 
 MAX_SOURCE_SUBPATHS: Final = 20
 ROLE_RANK: Final[dict[str, int]] = {"viewer": 1, "editor": 2, "owner": 3}
@@ -169,6 +170,20 @@ def has_active_run(db: Session, project_id: int) -> bool:
     """Si el proyecto tiene algún run en cola o en marcha."""
     query = select(Run.id).where(Run.project_id == project_id, Run.status.in_(ACTIVE_RUN_STATUSES)).limit(1)
     return db.scalar(query) is not None
+
+
+def extension_pending(db: Session, project: Project, settings: Settings) -> bool:
+    """Si alguna carpeta ya escaneada tiene las salidas con un nombre distinto del que pide el proyecto
+    (``extension_in_output``): hace falta «Forzar reconversión»."""
+    state = state_dir(settings, project.id)
+    scanned = db.scalars(
+        select(ScannedFolder.subpath).where(ScannedFolder.project_id == project.id, ScannedFolder.used)
+    )
+    return any(
+        folder_cache(state, subpath).is_file() and extension_in_output(state, subpath) != project.extension_in_output
+        for subpath in scanned
+        if subpath in project.source_subpaths
+    )
 
 
 # --- validación de ubicaciones y carpetas ----------------------------------------------------------------------
@@ -397,6 +412,8 @@ def create_project(
             destination_subpath=output.relative,
             # Web 2.7 (ADR-017): los proyectos nuevos excluyen las carpetas de sistema; los existentes, no (0033).
             exclude_system_folders=True,
+            # 3.19.0: «acta.pdf» y «acta.docx» tienen cada uno su salida; los proyectos existentes, no (3011).
+            extension_in_output=True,
             created_by=actor.id,
         )
         db.add(project)
@@ -439,6 +456,7 @@ class ProjectChanges:
     description: str | None = None
     source_subpaths: list[str] | None = None
     capture_owner: bool | None = None
+    extension_in_output: bool | None = None
 
 
 def _change_sources(db: Session, project: Project, subpaths: list[str], *, settings: Settings, actor: User) -> bool:
@@ -470,7 +488,8 @@ def update_project(
     db: Session, access: ProjectAccess, changes: ProjectChanges, *, settings: Settings, actor: User, ctx: RequestContext
 ) -> Project:
     """Renombra (solo en la BD), cambia la descripción, las carpetas de origen o si se guarda el propietario de los
-    ficheros (``capture_owner``, 1.5.0: se aplica desde el siguiente escaneo).
+    ficheros (``capture_owner``, 1.5.0: se aplica desde el siguiente escaneo) o si las salidas conservan la extensión
+    (``extension_in_output``, 3.19.0: lo ya convertido no cambia hasta «Forzar reconversión»).
 
     Raises:
         ProjectConflictError: Nombre repetido, o cambio de origen con un run en marcha.
@@ -493,6 +512,9 @@ def update_project(
     if changes.capture_owner is not None and changes.capture_owner != project.capture_owner:
         project.capture_owner = changes.capture_owner
         changed.append("capture_owner")
+    if changes.extension_in_output is not None and changes.extension_in_output != project.extension_in_output:
+        project.extension_in_output = changes.extension_in_output
+        changed.append("extension_in_output")
     if changed:
         project.updated_at = utcnow()
         audit.record(

@@ -20,6 +20,7 @@ from app.core.config import Settings
 from app.db.models import AuditEntry, Location, Project, Run, RunEvent, ScanError, ScannedFolder, Worker, utcnow
 from app.db.session import get_engine
 from app.domain.runs.operations import ScanParams
+from app.domain.scan.state import read_output_naming, write_output_naming
 from app.integrations import doc_organize as library
 from app.integrations.doc_organize import ScanFailure, ScanOutcome, ScanProgress, ScanRequest
 from app.jobs import queue
@@ -537,3 +538,99 @@ def test_patterns_never_apply_to_the_scanned_folder_itself(
     result = scan_op.run(ctx, ScanParams(force=True, dry_run=True, ignore_patterns=["2024"]), project).stored()
 
     assert result["excluded"] == 0
+
+
+# --- web 3.19.0: extensión en la salida, colisiones y conversiones a medias ------------------------------------------
+
+
+def _planned(calls: list[ScanRequest]) -> Callable[..., ScanOutcome]:
+    def fake(request: ScanRequest, **_: Any) -> ScanOutcome:
+        calls.append(request)
+        assert request.on_planned is not None
+        request.on_planned()
+        return _outcome(request)
+
+    return fake
+
+
+def test_the_extension_setting_applies_to_new_folders_and_when_forcing(
+    ctx: JobContext, project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Una carpeta ya convertida sigue con el nombre que tienen sus salidas hasta «Forzar reconversión»."""
+    calls: list[ScanRequest] = []
+    state = ctx.settings.data_dir / "projects" / str(project.id)
+    old, new = folder_state(state, "2024"), folder_state(state, "2025")
+    monkeypatch.setattr(library, "run_scan", _planned(calls))
+    monkeypatch.setattr(library, "cached_paths", lambda _, folder: ["x"] if folder == old else [])
+
+    scan_op.run(ctx, ScanParams(extension_in_output=True), project)
+    assert [c.extension_in_output for c in calls] == [False, True]
+    assert (read_output_naming(old), read_output_naming(new)) == (False, True)
+
+    # Con el ajuste apagado después, cada carpeta sigue igual.
+    monkeypatch.setattr(library, "cached_paths", lambda *_: [])
+    scan_op.run(ctx, ScanParams(), project)
+    assert [c.extension_in_output for c in calls[2:]] == [False, True]
+
+    scan_op.run(ctx, ScanParams(force=True, extension_in_output=True), project)
+    assert [c.extension_in_output for c in calls[4:]] == [True, True]
+    assert (read_output_naming(old), read_output_naming(new)) == (True, True)
+
+
+def test_a_forced_scan_that_never_starts_keeps_the_previous_name(
+    ctx: JobContext, project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Si la librería para antes de borrar nada, las salidas siguen con el nombre de antes."""
+    state = folder_state(ctx.settings.data_dir / "projects" / str(project.id), "2024")
+    write_output_naming(state, False)
+
+    def fail(request: ScanRequest, **_: Any) -> ScanOutcome:
+        raise library.DocOrganizeOperationError("no se puede leer")
+
+    monkeypatch.setattr(library, "run_scan", fail)
+    monkeypatch.setattr(library, "cached_paths", lambda *_: [])
+    with pytest.raises(JobFailed):
+        scan_op.run(ctx, ScanParams(force=True, extension_in_output=True), project)
+    assert read_output_naming(state) is False
+
+
+def test_new_counts_are_added_up_and_only_shown_when_there_are_any(
+    ctx: JobContext, project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        library, "run_scan", lambda request, **_: _outcome(request, partial=1, output_collisions=2, deleted=0)
+    )
+
+    result = scan_op.run(ctx, ScanParams(), project).stored()
+
+    assert (result["partial"], result["output_collisions"]) == (2, 4)
+    assert "deleted" not in result
+
+
+def test_collisions_are_not_counted_again_when_resuming(
+    ctx: JobContext, project: Project, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fake(request: ScanRequest, **_: Any) -> ScanOutcome:
+        outcome = _outcome(request, output_collisions=1)
+        outcome.failures = [
+            ScanFailure(str(request.folders[0] / "acta.docx"), "misma salida", 0, False, collision=True),
+            ScanFailure(str(request.folders[0] / "roto.pdf"), "dañado", 1, False),
+        ]
+        return outcome
+
+    monkeypatch.setattr(library, "run_scan", fake)
+    _save_segment(
+        db,
+        ctx.run_id,
+        {
+            "folders": 2,
+            "force": False,
+            "errors": 1,
+            "output_collisions": 1,
+            scan_op.RESUME: {"done": ["2025"], "partial": "2024"},
+        },
+    )
+
+    result = scan_op.run(ctx, ScanParams(), project).stored()
+
+    assert result["output_collisions"] == 1 and result["errors"] == 2

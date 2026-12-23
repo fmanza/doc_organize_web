@@ -30,6 +30,9 @@ class DocumentOut(_Out):
         default=None,
         description="Cuenta propietaria (1.5.0): solo si el proyecto la guarda y quien pregunta es owner o admin",
     )
+    partial: bool = Field(
+        default=False, description="Convertido a medias: hay salida, pero faltan páginas o hubo errores (3.19.0)"
+    )
 
 
 class DocumentPage(BaseModel):
@@ -37,6 +40,29 @@ class DocumentPage(BaseModel):
 
     items: list[DocumentOut]
     total: int
+
+
+class IncompleteDocumentOut(BaseModel):
+    """Documento convertido al que le faltan páginas (3.19.0)."""
+
+    output_path: str = Field(description="Markdown relativo a Conversión/")
+    title: str
+    folder: str = Field(description="Carpeta de origen («» = la raíz de la ubicación)")
+    path: str | None = Field(description="Original, relativo a su carpeta; nulo si su conversión no lo dice")
+    pages_total: int | None
+    pages_without_text: int = Field(description="Sin texto: puede ser una página en blanco")
+    pages_unknown: int = Field(description="No se llegaron a procesar")
+
+
+class IncompleteDocumentPage(BaseModel):
+    """Página de documentos incompletos, primero los que tienen más páginas sin procesar."""
+
+    items: list[IncompleteDocumentOut]
+    total: int
+    indexed_at: datetime | None
+    index_status: Literal["ready", "missing", "building"] = Field(
+        description="Como en la búsqueda: con missing hay que actualizar el índice para saberlo"
+    )
 
 
 class MimeTypeOut(BaseModel):

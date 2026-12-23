@@ -15,6 +15,10 @@ la fecha de la última actualización y el estado de la conversión:
 | Error | No se pudo convertir; el mensaje aparece en la fila (y en [Errores del escaneo](escaneo.md#errores)) |
 | Pendiente, Convirtiendo, OCR pendiente… | El escaneo no terminó con él (cancelado o en curso) |
 
+Dos insignias completan el estado (3.19.0): **A medias**, si la conversión terminó pero le faltan páginas o hubo
+errores, y **Ya no está en el origen**, si el último escaneo no encontró el original. Su conversión sigue disponible.
+
+- **Solo convertidos a medias** deja en la lista esos documentos.
 - **Buscar por nombre o subcarpeta** filtra por cualquier parte de la ruta dentro de la carpeta de origen, sin
   distinguir mayúsculas.
 - **Estado** muestra solo los documentos convertidos, con error, pendientes…
@@ -36,6 +40,17 @@ la fecha de la última actualización y el estado de la conversión:
   mil. La página está en la dirección (`?page=3`), así que «Atrás» y los enlaces compartidos vuelven a ella. Cambiar la
   búsqueda o un filtro vuelve a la primera.
 
+### Documentos con páginas que faltan
+
+El botón **Documentos con páginas que faltan** (3.19.0) lista los documentos convertidos con:
+
+- **páginas sin procesar**: su contenido no está en la conversión, ni en la búsqueda ni en el chat. Consulta el original;
+- **páginas sin texto**: pueden estar en blanco o ser solo una imagen. No siempre es un problema.
+
+Sale de la última actualización de la búsqueda. Si un proyecto no la ha actualizado desde la 3.19.0, lo dice en lugar de
+dar por hecho que no falta nada. Los documentos convertidos con versiones anteriores a la 3.10.0 de la aplicación no
+guardan ese dato y no aparecen hasta reconvertirlos.
+
 ## Visor
 
 «Ver» abre el documento convertido:
@@ -48,6 +63,8 @@ la fecha de la última actualización y el estado de la conversión:
   anterior a la 0.6.x), desde la 3.0 solo aparece el nombre del fichero: usa «Forzar reconversión» para recuperar la
   ruta relativa.
 - **Descargar Markdown** y **Descargar JSON** guardan el fichero.
+
+Encima del texto avisa de las páginas que no se procesaron o no tienen texto (3.19.0).
 
 El visor muestra ficheros de hasta 20 MB; los más grandes se obtienen con el ZIP del proyecto. Si una salida ya no
 existe (se vació el histórico o se movió el proyecto), vuelve a escanear.

@@ -342,7 +342,13 @@ function ContinueScan({ run }: { run: RunOf<'scan'> }) {
   if (!project.data || !canDo(project.data, 'editor')) {
     return null;
   }
-  const { force: _force, dry_run: _dryRun, capture_owner: _owner, ...params } = run.params;
+  const {
+    force: _force,
+    dry_run: _dryRun,
+    capture_owner: _owner,
+    extension_in_output: _extension,
+    ...params
+  } = run.params;
   return (
     <Alert color="blue" title={t('runs.continue.title')}>
       <Stack gap="xs">

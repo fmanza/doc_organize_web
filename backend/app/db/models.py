@@ -324,6 +324,9 @@ class Project(Base):
     #: Guardar la cuenta propietaria de cada fichero al escanear (1.5.0, ``ScanOptions.capture_owner``): dato personal,
     #: solo lo activa el ``owner`` y es fijo por proyecto para que un escaneo no lo borre por olvidar la opción.
     capture_owner: Mapped[bool] = mapped_column(default=False, server_default=false())
+    #: Las salidas conservan la extensión del original (``acta.pdf.md``; 3.19.0, migración ``3011``). Es lo que se quiere:
+    #: con qué nombre están las que hay en disco lo dice cada carpeta (``app.domain.scan.state.extension_in_output``).
+    extension_in_output: Mapped[bool] = mapped_column(default=False, server_default=false())
     #: Exclusiones del proyecto (web 2.7, migración ``0033``, ADR-017): rutas relativas a la ubicación de origen y
     #: patrones de nombre que valen para todas sus carpetas, y el preset de carpetas de sistema (``SYSTEM_PATTERNS``).
     #: Se suman a las de cada carpeta guardada y a los patrones de la ubicación en escaneo, duplicados y contexto.

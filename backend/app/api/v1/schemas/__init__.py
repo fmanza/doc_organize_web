@@ -77,6 +77,8 @@ from app.api.v1.schemas.context import (
 from app.api.v1.schemas.documents import (
     DocumentOut,
     DocumentPage,
+    IncompleteDocumentOut,
+    IncompleteDocumentPage,
     MimeTypeList,
     MimeTypeOut,
     SearchHitOut,
@@ -285,6 +287,8 @@ __all__ = [
     "FrontMatterReportOut",
     "GoldOut",
     "IgnorePatterns",
+    "IncompleteDocumentOut",
+    "IncompleteDocumentPage",
     "InstanceCapabilities",
     "Language",
     "LocationAccess",

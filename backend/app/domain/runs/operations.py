@@ -92,6 +92,8 @@ class ScanParams(_Params):
     use_picture_description: bool = False
     # Fuera del esquema OpenAPI: lo pone la API y el cliente no tiene que mandarlo (si lo manda, se descarta).
     capture_owner: SkipJsonSchema[bool] = False
+    # 3.19.0: igual, del ajuste del proyecto (``acta.pdf.md``).
+    extension_in_output: SkipJsonSchema[bool] = False
     dry_run: bool = False
     preview_run_id: str | None = Field(default=None, max_length=36)
     confirm_name: str | None = Field(default=None, max_length=128)

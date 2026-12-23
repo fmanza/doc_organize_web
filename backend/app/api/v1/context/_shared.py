@@ -15,7 +15,7 @@ from app.api.v1.schemas import (
     TaxonomyAxisSummaryOut,
 )
 from app.db.models import ContextDocument, ContextDocumentAxisValue
-from app.domain.documents.outputs import output_paths
+from app.domain.documents.outputs import ProjectOutputs
 
 ERRORS: dict[int | str, dict[str, Any]] = {
     401: {"description": "No autenticado"},
@@ -43,9 +43,11 @@ def front_matter(info: Any) -> FrontMatterReportOut:
     )
 
 
-def document_out(row: ContextDocument, axes: list[ContextDocumentAxisValue] | None = None) -> ContextDocumentOut:
+def document_out(
+    row: ContextDocument, outputs: ProjectOutputs, axes: list[ContextDocumentAxisValue] | None = None
+) -> ContextDocumentOut:
     out = ContextDocumentOut.model_validate(row)
-    out.output_path = output_paths(row.folder, row.path).markdown
+    out.output_path = outputs.paths(row.folder, row.path).markdown
     grouped: dict[str, list[AxisValueOut]] = {}
     for value in axes or []:
         grouped.setdefault(value.axis, []).append(AxisValueOut.model_validate(value))
@@ -53,9 +55,11 @@ def document_out(row: ContextDocument, axes: list[ContextDocumentAxisValue] | No
     return out
 
 
-def review_document_out(doc: ContextDocument, axes: list[ContextDocumentAxisValue] | None) -> ReviewDocumentOut:
+def review_document_out(
+    doc: ContextDocument, outputs: ProjectOutputs, axes: list[ContextDocumentAxisValue] | None
+) -> ReviewDocumentOut:
     """El documento de una fila de revisión o de una propuesta."""
-    out = document_out(doc, axes)
+    out = document_out(doc, outputs, axes)
     return ReviewDocumentOut(
         seq=doc.seq,
         title=doc.title,

@@ -5,6 +5,35 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.19.0] - 2026-12-23
+
+Migración `3011` (automática al arrancar). La búsqueda se rehace entera en la siguiente actualización de cada proyecto.
+
+### Added
+
+- **doc_organize 3.7.0** (antes 3.5.3).
+- **Conservar la extensión en el nombre de las salidas** (`acta.pdf.md`), ajuste del proyecto: `acta.pdf` y `acta.docx`
+  de la misma carpeta tienen cada uno su conversión. Activado en los proyectos nuevos; los existentes siguen igual. Lo
+  ya convertido no cambia hasta «Forzar reconversión», y la página del proyecto avisa si hace falta
+  ([Proyectos](docs/guides/proyectos.md#nombre-de-las-salidas)).
+- **Páginas que faltan**: el visor dice cuántas páginas no se procesaron o no tienen texto, y Documentos lista todos los
+  documentos a los que les falta alguna.
+- **Convertidos a medias**: insignia y filtro en Documentos, y recuento en el resultado del escaneo.
+- **Originales que ya no están**: el escaneo los cuenta y Documentos los marca. Su conversión se conserva.
+
+### Changed
+
+- **Duplicados**: «Conservar por defecto» empieza en «Recomendado», que conserva la versión más reciente en los
+  conflictos de versión y el documento más antiguo en lo demás. Antes conservaba siempre el más antiguo.
+- Buscar duplicados tarda menos: consulta varios ficheros a la vez, reintenta los cortes breves de red y no agrupa dos
+  veces al incluir nombres parecidos.
+- La imagen ya no instala `libmagic1`, que nada usa.
+
+### Fixed
+
+- **Dos documentos con el mismo nombre y distinta extensión ya no se pisan la conversión**: sin el ajuste nuevo, el
+  segundo queda como error, con la explicación de cómo resolverlo.
+
 ## [3.18.8] - 2026-12-23
 
 Sin migraciones ni cambios de configuración.

@@ -360,3 +360,7 @@ convertido, migración de `config.db` a PostgreSQL.
 >
 > **Hecha (web 3.17)**: subida de documentos desde el navegador, con cuarentena, comprobación del tipo por contenido y
 > antivirus (ClamAV); ver [Subir documentos](../guides/subidas.md).
+>
+> **Hecha (web 3.19, requiere doc_organize 3.7.0)**: páginas que faltan, conversiones a medias, originales borrados y
+> extensión en el nombre de las salidas, por proyecto. Queda para una versión posterior de doc_organize el documento
+> canónico de los conflictos de versión (G81).

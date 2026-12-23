@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { callsTo, session, stubApi, USER } from '../../test/api';
 import { PROJECT, runOut } from '../../test/fixtures';
 import { renderRoute } from '../../test/render';
-import { choices, type DuplicateGroup, keepByPolicy } from './useDuplicates';
+import { choices, type DuplicateGroup, keepByPolicy, storedReview } from './useDuplicates';
 
 const PREVIEW_ID = '22222222-2222-4222-8222-222222222222';
 const DRY_ID = '33333333-3333-4333-8333-333333333333';
@@ -84,6 +84,24 @@ describe('selección de duplicados', () => {
       { group_id: 'g-exact', keep: '2025/copias/factura (copia).pdf' },
       { group_id: 'g-fuzzy', keep: '2024/presupuesto obra.pdf' },
     ]);
+  });
+});
+
+describe('política recomendada (3.19.0)', () => {
+  it('conserva la versión más reciente y, en lo demás, el más antiguo', () => {
+    // El canónico de la librería en unas versiones es la más antigua: no se usa.
+    expect(keepByPolicy({ ...EXACT, reason: 'version_conflict' }, 'recommended')).toBe(
+      '2025/copias/factura (copia).pdf',
+    );
+    expect(keepByPolicy(EXACT, 'recommended')).toBe('2024/factura.pdf');
+    expect(keepByPolicy(FUZZY, 'recommended')).toBe('2024/presupuesto obra.pdf');
+  });
+
+  it('es la inicial, pero respeta la que se guardó en una revisión anterior', () => {
+    sessionStorage.clear();
+    expect(storedReview('x').policy).toBe('recommended');
+    sessionStorage.setItem('dow:duplicates:x', JSON.stringify({ policy: 'oldest', overrides: {} }));
+    expect(storedReview('x').policy).toBe('oldest');
   });
 });
 

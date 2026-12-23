@@ -59,8 +59,10 @@ documentos). Un grupo de más de 5 documentos se ve plegado, con los 5 primeros 
 que se conserva; «Ver N documentos más» abre el resto. Cada grupo muestra sus documentos lado a lado: ruta, tamaño, fecha de modificación y el principio del hash.
 «Ver convertido» abre su Markdown en el [visor](documentos.md#visor).
 
-- **Conservar por defecto** decide qué documento se queda en cada grupo: el más antiguo (como doc_organize), el más
-  reciente o el de ruta más corta. En cada grupo puedes elegir otro («Elegido a mano»); «Restablecer las elecciones»
+- **Conservar por defecto** decide qué documento se queda en cada grupo: **Recomendado** (3.19.0: la versión más
+  reciente, por fecha de modificación, en los grupos de versiones, y el más antiguo en los demás), el más antiguo, el más
+  reciente o el de ruta más corta. La fecha de modificación no siempre dice cuál es la última versión: revisa los grupos
+  de versiones. En cada grupo puedes elegir otro («Elegido a mano»); «Restablecer las elecciones»
   las deshace.
 - **Aplicar este grupo** viene marcado en los exactos y las versiones, y desmarcado en los de nombre parecido y en
   los de contenido: revísalos y márcalos uno a uno.

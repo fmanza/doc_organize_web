@@ -200,6 +200,7 @@ def _validate_scan(db: Session, project: Project, params: ScanParams, settings: 
             "exclusions": exclusions,
             "ignore_patterns": patterns,
             "capture_owner": project.capture_owner,
+            "extension_in_output": project.extension_in_output,
         }
     )
     check_options(db, settings, params)

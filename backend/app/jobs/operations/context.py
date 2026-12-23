@@ -40,7 +40,7 @@ from app.domain.runs.results import (
     SemanticResult,
     parse_result_as,
 )
-from app.domain.scan.state import folder_cache
+from app.domain.scan.state import extension_in_output, folder_cache
 from app.integrations import doc_organize as library
 from app.integrations.doc_organize.ai import AiConnection, FamilyKey
 from app.integrations.doc_organize.context import ContextDoc, ContextOutcome, ContextRequest, SourceFolder
@@ -249,6 +249,7 @@ def context_folders(ctx: JobContext, project: Project) -> tuple[Path, list[Sourc
                 cache_db=folder_cache(paths.state, subpath),
                 conversion_dir=library.conversion_dir(output, paths.state, subpath),
                 skip=skip,
+                extension_in_output=extension_in_output(paths.state, subpath),
             )
             for subpath, root in folders
         ],

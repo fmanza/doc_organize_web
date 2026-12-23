@@ -52,7 +52,12 @@ def converted_documents(folders: list[SourceFolder]) -> tuple[list[Any], int]:
                 continue
             if folder.skip is not None and folder.skip(entry.file_path):
                 continue
-            markdown, json_path = resolve_output_paths(entry.file_path, folder.conversion_dir, [str(folder.root)])
+            markdown, json_path = resolve_output_paths(
+                entry.file_path,
+                folder.conversion_dir,
+                [str(folder.root)],
+                include_extension=folder.extension_in_output,
+            )
             if not all(_is_file(str(path)) for path in (entry.file_path, markdown, json_path)):
                 missing += 1
                 continue

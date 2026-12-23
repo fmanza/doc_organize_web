@@ -12,6 +12,7 @@ import pytest
 from doc_organize import ScanEventType
 
 from app.integrations.doc_organize import DocOrganizeOperationError, EmptySourceError, ScanRequest, run_scan
+from app.integrations.doc_organize.cache import COLLISION_PREFIX, web_message
 
 
 class _Event:
@@ -137,3 +138,43 @@ def test_a_refused_force_is_told_apart(
 
     assert type(error.value) is expected
     assert str(tmp_path) not in str(error.value)
+
+
+# --- web 3.19.0 (doc_organize 3.6.0): extensión en la salida y colisiones ---------------------------------------------
+
+
+def test_extension_in_output_reaches_scan_options_only_when_asked(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    seen = _fake(monkeypatch, ScanEventType.COMPLETED, {})
+
+    run_scan(_request(tmp_path, extension_in_output=True), on_progress=lambda _: None, is_cancelled=lambda: False)
+    run_scan(_request(tmp_path), on_progress=lambda _: None, is_cancelled=lambda: False)
+
+    assert seen[0].extension_in_output is True
+    assert "extension_in_output" not in seen[1].model_fields_set
+
+
+def test_on_planned_is_called_once_the_walk_is_over(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    calls: list[str] = []
+    _fake(monkeypatch, ScanEventType.SCANNED, {"warnings": []})
+    run_scan(
+        _request(tmp_path, on_planned=lambda: calls.append("planned")),
+        on_progress=lambda _: None,
+        is_cancelled=lambda: False,
+    )
+    assert calls == ["planned"]
+
+
+def test_messages_name_the_setting_of_the_web() -> None:
+    collision = (
+        "No se convierte porque iría a la misma salida que 'acta.docx'. Activa `extension_in_output` para que cada "
+        "uno conserve su extensión en la salida."
+    )
+    assert collision.startswith(COLLISION_PREFIX)
+    shown = web_message(collision)
+    assert "extension_in_output" not in shown and "'acta.docx'" in shown
+    assert "«Conservar la extensión en el nombre de las salidas»" in shown
+    empty = "No se marcan como borrados. Si la has vaciado a propósito, escanea con `allow_empty_roots`."
+    assert web_message(empty).endswith("Si la has vaciado a propósito, usa «Vaciar histórico» y vuelve a escanear.")
+    assert web_message("PDF dañado.") == "PDF dañado."

@@ -1,6 +1,6 @@
 """Duplicados de un proyecto (Fase 6): grupos de una vista previa, validación de lo que se aplica y última aplicación.
 
-Dos pasos (ADR-009 propuesto): ``dedup_preview`` guarda los grupos en ``duplicate_groups`` sin tocar ficheros; el
+Dos pasos (ADR-009): ``dedup_preview`` guarda los grupos en ``duplicate_groups`` sin tocar ficheros; el
 usuario confirma grupos y elige qué conservar, y ``dedup_apply`` aplica **solo** esos grupos, con su propia vista previa
 (``dry_run``) y el nombre del proyecto. Las rutas son siempre relativas a la ubicación de origen (``<carpeta>/<ruta>``).
 """

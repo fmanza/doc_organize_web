@@ -1,7 +1,7 @@
 """``dedup_preview`` y ``dedup_apply``: duplicados en dos pasos (WB-6.1, L-6; decisiones del mantenedor, Fase 6).
 
 - **Vista previa**: documentos de las cachés de todas las carpetas de origen (hash del último escaneo) más un ``stat``
-  de cada uno en el origen (tamaño y fecha, G25); ``find_duplicates``; los grupos se guardan en ``duplicate_groups``
+  de cada uno en el origen (tamaño y fecha, G25; varios a la vez desde la 3.19.0); ``find_duplicates``; los grupos se guardan en ``duplicate_groups``
   con rutas relativas y, como mejora opcional, en un Excel. No toca ningún fichero. El modo «nombre parecido» compara
   n×n: solo si quedan como mucho ``MAX_FUZZY_DOCUMENTS`` documentos sin agrupar.
 - **Aplicar**: solo los grupos confirmados de una vista previa vigente, con el documento elegido para conservar. Antes
@@ -17,6 +17,8 @@ import hashlib
 import os
 import re
 import stat as stat_mode
+from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Any, Final
 
@@ -31,7 +33,7 @@ from app.domain.runs.operations import DedupApplyParams, DedupPreviewParams
 from app.domain.runs.results import DedupApplyResult, DedupPreviewResult
 from app.domain.scan.state import folder_cache
 from app.integrations import doc_organize as library
-from app.integrations.doc_organize.dedup import DedupDocument, DedupGroup
+from app.integrations.doc_organize.dedup import DedupDocument, DedupGroup, TooManyForFuzzyError
 from app.jobs.context import JobCancelled, JobContext, JobFailed
 from app.jobs.operations._files import exclusion_filter, project_paths, require_rw, resolve_in, source_folders
 from app.jobs.operations.common import WORKER_CONTEXT, require_project
@@ -51,10 +53,22 @@ CONTENT_REASONS: Final = frozenset({"same_content", "semantic_content_match"})
 #: Rutas fallidas que se guardan en el resultado del run (el total va en ``failed``).
 MAX_FAILED_SHOWN: Final = 100
 EXPORT_DIR: Final = "export"
+#: Consultas de tamaño y fecha a la vez y por tanda: en una carpeta de red cada una espera un viaje al servidor.
+STAT_THREADS: Final = 8
+STAT_BATCH: Final = 500
 _FORMULA: Final = re.compile(r"^[=+\-@\t\r]")
 
 
 # --- vista previa ----------------------------------------------------------------------------------------------------
+
+
+def _file_info(path: str, *, retries: int) -> os.stat_result | None:
+    """Tamaño y fecha de un documento, sin seguir enlaces; ``None`` si ya no está, no se puede leer o no es un fichero."""
+    try:
+        info = library.dedup.with_io_retries(partial(os.lstat, path), retries=retries, what="los datos de un documento")
+    except OSError:
+        return None
+    return info if stat_mode.S_ISREG(info.st_mode) else None
 
 
 def _documents(
@@ -68,24 +82,26 @@ def _documents(
     cached = library.dedup.cache_documents(folder_cache(state, subpath) for subpath, _ in folders)
     docs: list[DedupDocument] = []
     stale = excluded = 0
-    for index, (path, sha256) in enumerate(cached, start=1):
-        if index % 500 == 0:
+    read = partial(_file_info, retries=ctx.settings.scan_io_retries)
+    with ThreadPoolExecutor(max_workers=STAT_THREADS, thread_name_prefix="dow-dedup") as pool:
+        for start in range(0, len(cached), STAT_BATCH):
             ctx.check_cancelled()
-            ctx.progress("dedup_scan", index, len(cached))
-        if namer.split(path) is None:
-            continue
-        if not excluder.empty and excluder.covers(path):
-            excluded += 1
-            continue
-        try:
-            info = os.lstat(path)
-        except OSError:
-            stale += 1
-            continue
-        if not stat_mode.S_ISREG(info.st_mode):
-            stale += 1
-            continue
-        docs.append(DedupDocument(path=path, size_bytes=info.st_size, modified_time=info.st_mtime, sha256=sha256))
+            batch: list[tuple[str, str]] = []
+            for path, sha256 in cached[start : start + STAT_BATCH]:
+                if namer.split(path) is None:
+                    continue
+                if not excluder.empty and excluder.covers(path):
+                    excluded += 1
+                    continue
+                batch.append((path, sha256))
+            for (path, sha256), info in zip(batch, pool.map(read, [path for path, _ in batch]), strict=True):
+                if info is None:
+                    stale += 1
+                    continue
+                docs.append(
+                    DedupDocument(path=path, size_bytes=info.st_size, modified_time=info.st_mtime, sha256=sha256)
+                )
+            ctx.progress("dedup_scan", min(start + STAT_BATCH, len(cached)), len(cached))
     ctx.progress("dedup_scan", len(cached), len(cached))
     return docs, namer, stale, excluded
 
@@ -146,17 +162,14 @@ def run_preview(ctx: JobContext, params: DedupPreviewParams, project: Project | 
     docs, namer, stale, excluded = _documents(ctx, project, paths.state, params)
     ctx.check_cancelled()
     ctx.progress("dedup_find", 0, None)
-    groups = library.dedup.find_groups(docs)
-    if params.fuzzy_threshold is not None:
-        grouped = {doc.path for group in groups for doc in group.members}
-        remaining = len(docs) - len(grouped)
-        if remaining > MAX_FUZZY_DOCUMENTS:
-            raise JobFailed(
-                "fuzzy_too_large",
-                f"Hay {remaining} documentos sin agrupar y «nombre parecido» admite como mucho {MAX_FUZZY_DOCUMENTS}: "
-                "busca solo duplicados exactos y versiones.",
-            )
-        groups = library.dedup.find_groups(docs, fuzzy_threshold=params.fuzzy_threshold)
+    try:
+        groups = library.dedup.find_groups(docs, params.fuzzy_threshold, max_fuzzy=MAX_FUZZY_DOCUMENTS)
+    except TooManyForFuzzyError as exc:
+        raise JobFailed(
+            "fuzzy_too_large",
+            f"Hay {exc.remaining} documentos sin agrupar y «nombre parecido» admite como mucho {MAX_FUZZY_DOCUMENTS}: "
+            "busca solo duplicados exactos y versiones.",
+        ) from None
     content = _content_groups(ctx, project, params, docs, groups) if params.content else None
     if content is not None:
         groups.extend(content.groups)

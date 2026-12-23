@@ -12,7 +12,7 @@ applyTo: "docker/**,docker-compose*.yml,.dockerignore"
   (extra `av`, `ffmpeg`, modelo Whisper). El tamaño de cada variante se mide y se anota en el CHANGELOG.
 - Imágenes base (`python`, `node`, `uv`) con etiqueta exacta y digest en el `FROM` del Dockerfile, no en un `ARG`, para
   que Dependabot actualice los dos (ADR-001 §6).
-- Librerías nativas en `runtime`: `libmagic1` y lo que exija Docling (verificado, no supuesto).
+- Librerías nativas en `runtime`: solo lo que exija Docling (verificado, no supuesto).
 - Modelos de Docling/RapidOCR/EasyOCR/Whisper precargados en `/models` durante el build (o volumen `models` de solo
   lectura); `HF_HUB_OFFLINE=1` y cachés de HF/torch apuntando a `/models` (ADR-011).
 - Runtime: usuario `app` (uid 10001), `read_only`, `tmpfs /tmp`, `cap_drop: ALL`, `no-new-privileges`,

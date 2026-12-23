@@ -49,7 +49,8 @@ contenido (mismo texto o, con IA, contenido parecido), y la IA se configura y se
 - [Entorno de desarrollo](guides/desarrollo.md): backend, frontend, documentación e imagen.
 - Decisiones: [ADR-001](adr/ADR-001-stack-y-proyecto-aparte.md) a
   [ADR-006](adr/ADR-006-integracion-doc-organize.md), [ADR-007](adr/ADR-007-ubicaciones.md),
-  [ADR-008](adr/ADR-008-progreso-sse.md), [ADR-010](adr/ADR-010-sitio-de-contexto-aislado.md),
+  [ADR-008](adr/ADR-008-progreso-sse.md), [ADR-009](adr/ADR-009-duplicados-en-dos-pasos.md),
+  [ADR-010](adr/ADR-010-sitio-de-contexto-aislado.md),
   [ADR-011](adr/ADR-011-modelos-sin-internet.md), [ADR-012](adr/ADR-012-ajustes-administrables.md),
   [ADR-013](adr/ADR-013-multi-tenant.md), [ADR-014](adr/ADR-014-uso-de-servicios-de-ia.md),
   [ADR-015](adr/ADR-015-endurecimiento.md), [ADR-016](adr/ADR-016-borrado-de-usuarios.md) y
