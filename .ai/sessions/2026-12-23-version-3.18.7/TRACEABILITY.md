@@ -43,5 +43,6 @@ Implementar la 3.18.7 (API, identidad y permisos) en local, sin push, PR ni etiq
 Veredicto: GO_CONDICIONAL
 Pendientes al cierre:
 - Publicar antes la versión que da a la API la IP real detrás del proxy.
-- Imagen, `/api/health` en contenedor, E2E y las pruebas `posix_paths` (Linux): las ejecuta el CI.
+- Imagen, `/api/health` en contenedor y E2E: los ejecuta el CI. La suite del backend ya pasó en Linux (`backend-dev`): 1216
+  pasadas y 1 saltada.
 - Conflicto esperado de versión y CHANGELOG con la 3.18.6.
