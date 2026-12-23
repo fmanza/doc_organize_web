@@ -64,8 +64,10 @@ mató tras 2 h 13 min (`exitcode -9`, `OOMKilled`, hueco G38).
 
 ## Consecuencias
 
-- Una IP compartida, como un NAT de oficina o un proxy mal configurado, comparte el límite. La guía de despliegue
-  explica `FORWARDED_ALLOW_IPS`.
+- Una IP compartida, como un NAT de oficina o un proxy mal configurado, comparte el límite. Desde el 2026-12-23 el
+  contenedor se fía por defecto solo de la puerta de enlace de su red de Docker (el proxy del mismo servidor); la guía de
+  despliegue explica `DOW_FORWARDED_ALLOW_IPS`. No se fía de una red entera: si hubiera usuarios en ella, podrían
+  falsear su IP.
 - Un escaneo largo vuelve a cargar los modelos de Docling en cada tramo, unos segundos cada 200 documentos. Repite el
   descubrimiento de la carpeta a medias: cuesta tiempo en carpetas enormes, a cambio de no agotar la memoria.
 - La restauración exige parar la aplicación. Es lo esperado en una operación así, y está guiada en la documentación.

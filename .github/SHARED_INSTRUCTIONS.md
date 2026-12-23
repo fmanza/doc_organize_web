@@ -168,7 +168,7 @@ Las salidas largas de validación (`.txt`, informes) van a `build/logs/`.
   exactas, lockfiles con hash, cada subida por PR con el CI en verde.
 - Python: `uv.lock` con versiones y hashes fijados. doc_organize como wheel de su release en GitHub con hash (ADR-006).
 - npm: `package-lock.json`, versiones exactas.
-- Imágenes base con versión exacta en `docker/Dockerfile`.
+- Imágenes base con etiqueta exacta y digest en `docker/Dockerfile`.
 
 ### Formato de commits
 

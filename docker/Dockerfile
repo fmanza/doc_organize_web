@@ -6,16 +6,19 @@
 #   --build-arg WITH_LIBREOFFICE=true   soffice para las hojas .xls legadas
 #   --build-arg WITH_AV=true            audio y vídeo: ffmpeg y Whisper (grupo `av` de backend/pyproject.toml)
 
-ARG PYTHON_IMAGE=python:3.14.11-slim-bookworm
-ARG NODE_IMAGE=node:24.24.0-alpine
-ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.13.13
 ARG WITH_LIBREOFFICE=false
 ARG WITH_AV=false
 
-FROM ${UV_IMAGE} AS uv
+# ---------- 0. Imágenes base ----------
+# Etiqueta exacta y digest (del índice multiplataforma), escritos en el FROM y una sola vez: así los actualiza
+# Dependabot. En un ARG no está garantizado. Digest de una etiqueta:
+#   docker buildx imagetools inspect <imagen>:<etiqueta> --format '{{.Manifest.Digest}}'
+FROM ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af AS uv
+FROM node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS node-base
+FROM python:3.14.11-slim-bookworm@sha256:4d84f2ac464feeb211ba2fdc3e8766446938404b01ab71b16171404119d20b85 AS python-base
 
 # ---------- 1. Frontend ----------
-FROM ${NODE_IMAGE} AS frontend-build
+FROM node-base AS frontend-build
 WORKDIR /fe
 COPY frontend/package.json frontend/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
@@ -24,7 +27,7 @@ RUN npm run build
 
 # ---------- 2. Dependencias Python ----------
 # torch y torchvision (vía docling) salen del índice CPU de PyTorch: grupo `cpu`, por defecto (backend/pyproject.toml).
-FROM ${PYTHON_IMAGE} AS backend-build
+FROM python-base AS backend-build
 ARG WITH_AV
 COPY --from=uv /uv /bin/uv
 ENV UV_COMPILE_BYTECODE=1 \
@@ -47,7 +50,7 @@ CMD ["uv", "run", "--frozen", "pytest"]
 # ---------- 2b'. Sitio de documentación (Zensical), servido por la API en /docs/ ----------
 # Sin --strict: en el contexto de build solo está docs/ (los enlaces al código quedan fuera); el job `docs` del CI ya
 # construye el sitio con --strict sobre el repositorio completo.
-FROM ${PYTHON_IMAGE} AS docs-build
+FROM python-base AS docs-build
 COPY --from=uv /uv /bin/uv
 ENV UV_LINK_MODE=copy \
     UV_PYTHON_DOWNLOADS=0 \
@@ -70,7 +73,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # libmagic1: python-magic (doc_organize). libgl1 y libglib2.0-0: OpenCV, que llega con RapidOCR (y EasyOCR en GPU).
 # Modelos sin Internet (ADR-011): el worker no descarga nada (HF_HUB_OFFLINE=1); los modelos van al volumen /models
 # con el servicio models-init (python -m app.integrations.doc_organize.models download), que sí tiene red.
-FROM ${PYTHON_IMAGE} AS runtime-base
+FROM python-base AS runtime-base
 ARG WITH_LIBREOFFICE
 ARG WITH_AV
 RUN apt-get update \

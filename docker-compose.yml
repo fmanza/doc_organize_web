@@ -49,6 +49,9 @@ x-app: &app
     DOW_CLAMAV_HOST: ${DOW_CLAMAV_HOST:-clamav}
     DOW_CLAMAV_PORT: ${DOW_CLAMAV_PORT:-3310}
     DOW_CLAMAV_TIMEOUT_SECONDS: ${DOW_CLAMAV_TIMEOUT_SECONDS:-300}
+    # Proxies de confianza (X-Forwarded-For). Vacío: la puerta de enlace de la red de Docker (docker/entrypoint.sh).
+    # Nunca `*`: aceptaría la IP que invente el cliente (docs/guides/despliegue.md).
+    FORWARDED_ALLOW_IPS: ${DOW_FORWARDED_ALLOW_IPS:-}
   volumes:
     - data:/data
     - workspace:/workspace
@@ -63,6 +66,9 @@ x-app: &app
     - no-new-privileges:true
   cap_drop:
     - ALL
+  # Procesos e hilos: muy por encima de lo medido con 32 CPU (81 en `web`, 131 en `worker` con OCR). Los hilos de
+  # Docling crecen con las CPU del servidor. Sin límite de CPU: depende de cada servidor.
+  pids_limit: ${DOW_PIDS_LIMIT:-1024}
   restart: unless-stopped
 
 services:
@@ -71,6 +77,8 @@ services:
     ports:
       # Solo localhost por defecto; en el servidor, detrás de un proxy inverso con TLS (docs/guides/despliegue.md).
       - "127.0.0.1:${DOW_PORT:-8080}:8080"
+    # Unos 400 MB de pico con la suite E2E, el diagnóstico y una subida de 600 MB (se escribe por trozos).
+    mem_limit: ${DOW_WEB_MEM_LIMIT:-2g}
 
   worker:
     <<: *app
@@ -179,6 +187,7 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    pids_limit: ${DOW_PIDS_LIMIT:-1024}
     restart: "no"
 
   # Lo mismo con la imagen `runtime-gpu`, la única con EasyOCR: modelos base + EasyOCR (añade `--picture-description`
@@ -195,13 +204,23 @@ services:
 
   # Antivirus de la subida de documentos (web 3.17): solo con `--profile uploads`. Descarga las firmas al arrancar
   # (freshclam) y las actualiza solo; necesita ~1,5 GB de RAM. Sin puerto publicado: la API llega por la red interna.
+  # Es el que abre ficheros no confiables: el arranque sin privilegios de la imagen oficial, como su usuario `clamav`
+  # (100:101) y sin ninguna capacidad. Sin `read_only`: clamd deja en /tmp lo que analiza (hasta 2 GB por fichero) y en
+  # un tmpfs contaría como memoria del contenedor.
   clamav:
     image: clamav/clamav:1.5.5
     profiles: ["uploads"]
+    entrypoint: ["/init-unprivileged"]
+    user: "100:101"
     restart: unless-stopped
     volumes:
       - clamav:/var/lib/clamav
       - ./docker/clamav/clamd.conf:/etc/clamav/clamd.conf:ro
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 256
     mem_limit: ${DOW_CLAMAV_MEM_LIMIT:-3g}
 
 volumes:

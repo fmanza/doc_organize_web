@@ -1,6 +1,6 @@
 # Librerías y dependencias
 
-Política: `uv.lock` y `package-lock.json` con versiones exactas y hash, imágenes base con versión exacta. **Sin plazo
+Política: `uv.lock` y `package-lock.json` con versiones exactas y hash, imágenes base con etiqueta exacta y digest. **Sin plazo
 mínimo desde la publicación** desde el 2026-12-05 (ADR-001 §6): se retiran `exclude-newer`, sus exenciones, `npm run
 safe` (`--before`) y el `cooldown` de Dependabot. La regla de ≥ 2 semanas estuvo suspendida del 2026-11-01 a la Fase 10
 y vigente del 2026-11-05 al 2026-12-05; lo de abajo sobre exenciones y excepciones es histórico. Grupo `av`
@@ -42,6 +42,13 @@ PR. Saltos de major revisados: huggingface-hub 2 (descarga de modelos probada en
 (transitivo), pymdown-extensions 13 (sitio Zensical) y websockets 17 (uvicorn; la app usa SSE). Decisiones: **torch GPU
 sigue en `pytorch-cu130` (2.14.1)**, porque torch 2.15 solo está en cu132 y exige otro driver; la imagen CPU pasa a 2.15.0.
 Node se queda en la major 24 (la 26 LTS, aparte). TypeScript 7 sigue bloqueado (ADR-001 §5).
+
+**Controles (2026-12-23)**: el CI ejecuta `npm audit --audit-level=high` (bloquea) y publica como artefactos el
+inventario SPDX de la imagen (Syft) y sus avisos conocidos (Grype), que de momento **solo informan**. Pendiente: revisar
+la primera pasada y decidir a partir de qué gravedad bloquean. Las imágenes base van escritas en el `FROM` y no en un
+`ARG`: el código de Dependabot (consultado ese día) actualiza la etiqueta y el digest de un `FROM`, pero los de un `ARG`
+solo con una opción experimental que no se puede comprobar desde fuera. La imagen de `clamav` va solo con etiqueta: el
+proyecto la vuelve a publicar con firmas nuevas, y Dependabot vigila `docker/`, no el compose de la raíz.
 
 ## Backend (`backend/pyproject.toml`)
 
@@ -88,12 +95,11 @@ Nota: `python-multipart` solo si se aprueba la subida de documentos desde el nav
 
 | Paquete | Imagen | Para qué |
 |---|---|---|
-| `python:3.12-slim-<distro>` (versión exacta) | runtime | Base |
+| `python:3.14.11-slim-bookworm` (etiqueta y digest) | runtime (CPU y GPU) | Base |
 | `libmagic1` | runtime | `python-magic` |
 | `libgl1`, `libglib2.0-0` | runtime | OpenCV/Docling (PENDIENTE DE VERIFICAR con `-headless`) |
-| `sqlite3` CLI | runtime | `backup`/`restore` |
 | `cifs-utils` / `nfs-common` | **host**, no imagen | Los montajes se hacen fuera del contenedor (ADR-007) |
 | `libreoffice-calc-nogui` | `WITH_LIBREOFFICE` | `.xls` legado |
 | `ffmpeg` | `WITH_AV` | Audio/vídeo |
-| `nvidia/cuda:<ver>-cudnn-runtime` | `runtime-gpu` | OCR en GPU; host con NVIDIA Container Toolkit |
-| `node:24-<distro>` | `frontend-build` | Build de la SPA |
+| torch con CUDA 13.0 (grupo `gpu` de `backend/pyproject.toml`) | `runtime-gpu` | OCR en GPU, sobre la misma base de Python; host con NVIDIA Container Toolkit |
+| `node:24.24.0-alpine` (etiqueta y digest) | `frontend-build` | Build de la SPA |
