@@ -18,8 +18,8 @@ Implementar la 3.18.7 (API, identidad y permisos) en local, sin push, PR ni etiq
 - F1: `core/threads.run_blocking`; `put_gold`, `put_file` y `uploads.service.receive` hacen lo síncrono en hilos.
 - F2: `change_password` comparte contador y bloqueo con `login`, cierra la sesión que bloquea y renueva la que acierta.
 - F3: ficha ASVS contrastada, con enlace a cada evidencia; ASVS 5.0 y auditoría de vulnerabilidades en `MEJORAS.md`.
-- F4: versión 3.18.7. Backend 1166 pruebas pasadas y 51 saltadas (Windows), frontend 304, ruff, mypy, OpenAPI,
-  cliente generado, build y `zensical build --strict` en verde.
+- F4: versión 3.18.7, rebasada sobre la 3.18.6 (doc_organize 3.5.3) y sobre #253 (IP real y controles del CI), cuyas
+  notas estaban en `[Unreleased]` y pasan a la entrada 3.18.7.
 
 ## Artefactos generados
 
@@ -42,7 +42,4 @@ Implementar la 3.18.7 (API, identidad y permisos) en local, sin push, PR ni etiq
 ## Veredicto final
 Veredicto: GO_CONDICIONAL
 Pendientes al cierre:
-- Publicar antes la versión que da a la API la IP real detrás del proxy.
-- Imagen, `/api/health` en contenedor y E2E: los ejecuta el CI. La suite del backend ya pasó en Linux (`backend-dev`): 1216
-  pasadas y 1 saltada.
-- Conflicto esperado de versión y CHANGELOG con la 3.18.6.
+- Imagen, `/api/health` en contenedor y E2E: los ejecuta el CI del PR.
