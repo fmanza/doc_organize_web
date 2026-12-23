@@ -14,6 +14,7 @@ from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.db.models import DuplicateGroupRow, Location, Run, User, utcnow
+from app.integrations.doc_organize.dedup import DEDUP_RULES
 from tests.conftest import add_member, project_payload
 
 GROUP = "11111111-2222-4333-8444-555555555555"
@@ -39,12 +40,26 @@ def project(user_client: TestClient, project_locations: dict[str, Location]) -> 
     return dict(response.json())
 
 
-def _finished_preview(client: TestClient, db: Session, project_id: object, *, age: timedelta = timedelta()) -> str:
-    """Vista previa terminada con un grupo exacto (como la deja el worker)."""
+def _finished_preview(
+    client: TestClient,
+    db: Session,
+    project_id: object,
+    *,
+    age: timedelta = timedelta(),
+    rules: int | None = DEDUP_RULES,
+) -> str:
+    """Vista previa terminada con un grupo exacto (como la deja el worker; ``rules=None``, el de antes de la 3.19.1)."""
     run_id = str(client.post(f"/api/v1/projects/{project_id}/runs", json={"operation": "dedup_preview"}).json()["id"])
     finished = utcnow() - age
     db.execute(
-        update(Run).where(Run.id == run_id).values(status="succeeded", started_at=finished, finished_at=finished)
+        update(Run)
+        .where(Run.id == run_id)
+        .values(
+            status="succeeded",
+            started_at=finished,
+            finished_at=finished,
+            result={"groups": 1} | ({} if rules is None else {"dedup_rules": rules}),
+        )
     )
     db.add(
         DuplicateGroupRow(
@@ -127,6 +142,31 @@ def test_apply_checks_preview_groups_and_keep(user_client: TestClient, project: 
     assert expired.json()["code"] == "duplicates_preview_required"
     assert other_group.json()["code"] == "group_not_in_preview"
     assert bad_keep.json()["code"] == "group_not_in_preview"
+
+
+def test_a_preview_from_before_the_update_is_not_applied(
+    user_client: TestClient, project: dict[str, object], db: Session
+) -> None:
+    """3.19.1: con doc_organize 3.x el canónico de unas versiones era la más antigua; hay que repetir la búsqueda, también
+    si la vista previa de aplicar se calculó antes de actualizar."""
+    runs = f"/api/v1/projects/{project['id']}/runs"
+    last = f"/api/v1/projects/{project['id']}/duplicates/last"
+    preview = _finished_preview(user_client, db, project["id"])
+    dry = user_client.post(runs, json=_apply(preview)).json()
+    db.execute(update(Run).where(Run.id == dry["id"]).values(status="succeeded", finished_at=utcnow()))
+    db.execute(update(Run).where(Run.id == preview).values(result={"groups": 1}))
+    db.commit()
+
+    first_step = user_client.post(runs, json=_apply(preview))
+    confirmed = user_client.post(
+        runs, json=_apply(preview, dry_run=False, preview_run_id=dry["id"], confirm_name="Proyecto A")
+    )
+
+    for refused in (first_step, confirmed):
+        assert refused.status_code == 409 and refused.json()["code"] == "dedup_rules_changed"
+    assert user_client.get(last).json()["rules_changed"] is True
+    _finished_preview(user_client, db, project["id"])
+    assert user_client.get(last).json()["rules_changed"] is False
 
 
 def test_move_is_for_owners_and_needs_a_writable_source(

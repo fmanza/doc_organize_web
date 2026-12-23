@@ -149,6 +149,12 @@ export function DuplicatesPage() {
         </Alert>
       )}
 
+      {last.data.rules_changed && (
+        <Alert color="yellow" title={t('duplicates.rulesChanged.title')}>
+          {t('duplicates.rulesChanged.body')}
+        </Alert>
+      )}
+
       {canEdit && (
         <Card withBorder>
           <Title order={3} size="h4" mb="xs">
@@ -322,7 +328,9 @@ export function DuplicatesPage() {
                 <Button
                   color="orange"
                   onClick={() => setApplying(true)}
-                  disabled={!reviewed.result || reviewed.result.groups === 0}
+                  disabled={
+                    !reviewed.result || reviewed.result.groups === 0 || last.data.rules_changed === true
+                  }
                 >
                   {t('duplicates.applyButton')}
                 </Button>

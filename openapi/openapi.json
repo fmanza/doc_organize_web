@@ -8182,7 +8182,7 @@
       },
       "DedupPreviewResult": {
         "additionalProperties": true,
-        "description": "``content_*`` solo con la búsqueda por contenido; ``semantic_*``, ``embedded`` y ``reused``, con la semántica.",
+        "description": "``content_*`` solo con la búsqueda por contenido; ``semantic_*``, ``embedded`` y ``reused``, con la semántica.\n``dedup_rules`` (3.19.1): reglas de agrupado con las que se hizo; falta en las anteriores.",
         "properties": {
           "content_compared": {
             "anyOf": [
@@ -8216,6 +8216,17 @@
               }
             ],
             "title": "Content Not Compared"
+          },
+          "dedup_rules": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dedup Rules"
           },
           "documents": {
             "anyOf": [
@@ -9102,7 +9113,7 @@
         "description": "Documento de un grupo de duplicados, con ruta relativa a su carpeta de origen.",
         "properties": {
           "canonical": {
-            "description": "El que se conserva por defecto (el más antiguo)",
+            "description": "El que se conserva por defecto: la versión más nueva o, si no son versiones, el más antiguo",
             "title": "Canonical",
             "type": "boolean"
           },
@@ -9186,6 +9197,12 @@
                 "type": "null"
               }
             ]
+          },
+          "rules_changed": {
+            "default": false,
+            "description": "La última búsqueda se hizo con otras reglas de agrupado: hay que repetirla para aplicar (3.19.1)",
+            "title": "Rules Changed",
+            "type": "boolean"
           }
         },
         "required": [
@@ -21178,7 +21195,7 @@
   },
   "info": {
     "title": "doc_organize_web",
-    "version": "3.19.0"
+    "version": "3.19.1"
   },
   "openapi": "3.1.0",
   "paths": {

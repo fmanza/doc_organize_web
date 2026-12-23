@@ -362,5 +362,7 @@ convertido, migración de `config.db` a PostgreSQL.
 > antivirus (ClamAV); ver [Subir documentos](../guides/subidas.md).
 >
 > **Hecha (web 3.19, requiere doc_organize 3.7.0)**: páginas que faltan, conversiones a medias, originales borrados y
-> extensión en el nombre de las salidas, por proyecto. Queda para una versión posterior de doc_organize el documento
-> canónico de los conflictos de versión (G81).
+> extensión en el nombre de las salidas, por proyecto.
+>
+> **Hecha (web 3.19.1, requiere doc_organize 4.0.0)**: de los conflictos de versión se conserva la más nueva por su
+> número, y solo se agrupan dentro de la misma carpeta (G81).

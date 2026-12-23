@@ -1,7 +1,7 @@
 """Duplicados con ``DeduplicationManager`` de doc_organize 0.12.1 (WB-6.1, L-6, L-11a).
 
 Solo se llama desde el subproceso de un job (importa doc_organize **dentro** de las funciones). Firmas verificadas en el
-tag ``v2.10.0`` (reverificadas el 2026-12-03, sin cambios desde v2.5.0; ``move_group`` acepta además ``conversions``/``conversion_dir``, sin uso aquí)::
+tag ``v2.10.0`` (reverificadas el 2026-12-03, sin cambios desde v2.5.0, y en la 4.0.0; ``move_group`` acepta además ``conversions``/``conversion_dir``, sin uso aquí)::
 
     DeduplicationManager().find_duplicates(docs: list[DocumentMetadata], fuzzy_threshold: int | None = None)
         -> list[DuplicateGroup]
@@ -33,6 +33,10 @@ from app.integrations.doc_organize.projects import DocOrganizeOperationError
 
 #: Espera antes del primer reintento de E/S (se dobla en cada uno): el valor por defecto de ``ScanOptions``.
 RETRY_BACKOFF_SECONDS: Final = 1.0
+#: Reglas con las que la librería agrupa y elige el canónico. Se guarda en el resultado de cada búsqueda; sube cuando
+#: cambian, y las búsquedas hechas con otras hay que repetirlas. Sin dato: doc_organize 3.x. 2: doc_organize 4.0.0
+#: (versiones solo en la misma carpeta; de unas versiones, el canónico es la más nueva).
+DEDUP_RULES: Final = 2
 
 
 @dataclass(frozen=True)
@@ -49,7 +53,7 @@ class DedupDocument:
 class DedupGroup:
     """Grupo de duplicados: ``reason`` es ``exact_duplicate``, ``version_conflict``, ``fuzzy_name_match`` o, por
     contenido (doc_organize 2.2), ``same_content`` y ``semantic_content_match``; ``canonical`` es la ruta que doc_organize
-    conserva por defecto (la más antigua). Las similitudes solo las llevan los grupos por contenido."""
+    conserva por defecto: la versión más nueva en ``version_conflict`` (4.0.0) y el más antiguo en lo demás. Las similitudes solo las llevan los grupos por contenido."""
 
     group_id: str
     reason: str

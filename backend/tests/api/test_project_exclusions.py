@@ -18,6 +18,7 @@ from app.db.models import AuditEntry, Location, Project, Run, Tenant, User, utcn
 from app.domain.projects.exclusions import SYSTEM_PATTERNS, EffectiveExclusion, check_project_patterns, folder_exclusion
 from app.domain.scan.errors import InvalidExclusionError
 from app.integrations.doc_organize.cache import cache_exclusions
+from app.integrations.doc_organize.dedup import DEDUP_RULES
 from tests.conftest import USER_PASSWORD, login_as, project_payload
 
 
@@ -183,6 +184,7 @@ def test_duplicates_warn_and_apply_refuses_when_exclusions_changed(
     run = db.get(Run, preview["id"])
     assert run is not None
     run.status, run.started_at, run.finished_at = "succeeded", utcnow(), utcnow()
+    run.result = {"dedup_rules": DEDUP_RULES}
     db.commit()
     last = f"/api/v1/projects/{project['id']}/duplicates/last"
     assert user_client.get(last).json()["exclusions_changed"] is False

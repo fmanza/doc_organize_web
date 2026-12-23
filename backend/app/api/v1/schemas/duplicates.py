@@ -19,7 +19,9 @@ class DuplicateMemberOut(BaseModel):
     size_bytes: int
     modified_at: datetime
     sha256: str
-    canonical: bool = Field(description="El que se conserva por defecto (el más antiguo)")
+    canonical: bool = Field(
+        description="El que se conserva por defecto: la versión más nueva o, si no son versiones, el más antiguo"
+    )
     output_path: str | None = Field(description="Markdown convertido, relativo a Conversión/ (para el visor)")
 
 
@@ -54,4 +56,8 @@ class DuplicatesLastOut(BaseModel):
     apply: RunBrief | None
     exclusions_changed: bool = Field(
         default=False, description="Las exclusiones del proyecto cambiaron después de la última búsqueda (2.7)"
+    )
+    rules_changed: bool = Field(
+        default=False,
+        description="La última búsqueda se hizo con otras reglas de agrupado: hay que repetirla para aplicar (3.19.1)",
     )

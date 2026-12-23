@@ -87,12 +87,20 @@ describe('selección de duplicados', () => {
   });
 });
 
-describe('política recomendada (3.19.0)', () => {
-  it('conserva la versión más reciente y, en lo demás, el más antiguo', () => {
-    // El canónico de la librería en unas versiones es la más antigua: no se usa.
-    expect(keepByPolicy({ ...EXACT, reason: 'version_conflict' }, 'recommended')).toBe(
-      '2025/copias/factura (copia).pdf',
-    );
+describe('política recomendada', () => {
+  it('conserva la versión que marca doc_organize aunque la fecha diga lo contrario', () => {
+    const versions = {
+      members: [
+        member('2024/manual_v9.pdf', '2026-03-01T00:00:00Z', false),
+        member('2024/manual_v10.pdf', '2026-01-01T00:00:00Z', true),
+      ],
+    };
+
+    expect(keepByPolicy(versions, 'recommended')).toBe('2024/manual_v10.pdf');
+    expect(keepByPolicy(versions, 'newest')).toBe('2024/manual_v9.pdf');
+  });
+
+  it('en lo demás conserva el más antiguo', () => {
     expect(keepByPolicy(EXACT, 'recommended')).toBe('2024/factura.pdf');
     expect(keepByPolicy(FUZZY, 'recommended')).toBe('2024/presupuesto obra.pdf');
   });
@@ -184,6 +192,19 @@ describe('DuplicatesPage', () => {
       operation: 'dedup_preview',
       extra_excluded_paths: ['2019/archivo'],
     });
+  });
+
+  it('3.19.1: una búsqueda hecha antes de actualizar avisa y no se puede aplicar', async () => {
+    routes({
+      'GET /api/v1/projects/7/duplicates/last': {
+        body: { preview: { ...PREVIEW, operation: 'dedup_preview' }, apply: null, rules_changed: true },
+      },
+    });
+
+    renderRoute('/projects/7/duplicates');
+
+    expect(await screen.findByText('La búsqueda es de una versión anterior')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Aplicar…' })).toBeDisabled();
   });
 
   it('2.2: con el modelo de duplicados pide el umbral y avisa de lo que se envía', async () => {

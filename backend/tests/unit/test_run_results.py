@@ -86,6 +86,7 @@ LEGACY: list[tuple[str, dict[str, Any]]] = [
             "stale_cache": 0,
             "excluded": 0,
             "fuzzy_threshold": None,
+            "dedup_rules": 2,
         },
     ),
     (

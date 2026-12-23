@@ -1393,7 +1393,7 @@
     },
     "policy": {
       "label": "Keep by default",
-      "recommended": "Recommended: the newest version, otherwise the oldest",
+      "recommended": "Recommended: latest version or original",
       "oldest": "The oldest",
       "newest": "The newest",
       "shortest": "The shortest path"
@@ -1470,6 +1470,10 @@
     "exclusionsChanged": {
       "title": "Exclusions have changed",
       "body": "The project exclusions changed after this search: search for duplicates again before applying."
+    },
+    "rulesChanged": {
+      "title": "This search is from an earlier version",
+      "body": "The application was updated after this search and now groups versions differently: search for duplicates again before applying."
     }
   },
   "context": {
