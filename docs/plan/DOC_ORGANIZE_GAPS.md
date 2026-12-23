@@ -7,7 +7,7 @@ Contrato: **no se parchea doc_organize desde la web**; cada hueco tiene un rodeo
 (3.1.0: G66, G71 y H1; 3.2.0: G47; 3.3.0: G58 y G60; 3.4.0: `stream_json` y `parse_partial_json`, para la respuesta
 del chat mientras se escribe; 3.4.1: frescura del contexto con versiones antiguas; 3.4.2: G74 y G75, Claude por GitHub
 Copilot; 3.4.3: frescura del contexto con documentos excluidos; 3.5.0: G76 y Python 3.14 como mínimo; 3.5.1:
-refactor interno; 3.5.2: seguridad; todas compatibles hacia atrás con la 3.0.0 en la API). G49 y
+refactor interno; 3.5.2 y 3.5.3: seguridad; todas compatibles hacia atrás con la 3.0.0 en la API). G49 y
 G61 no se hacen tras medirlos, como G50. La 3.13.0 de la web retira los rodeos de G47 y G71. G63–G65 se resolvieron en 2.16.0, G53–G57, G59, G62 y
 G67–G69 en 2.17.0 (formato de conversión 2) y G70 en 3.0.0. La 3.0 de la web retira los últimos rodeos de huecos ya
 resueltos (G23 y G30). El historial de versiones fijadas desde la 0.9.3 está en la columna «Resuelto en» de la tabla

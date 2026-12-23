@@ -6,7 +6,7 @@ ROADMAP (`0.<fase+1>.0`).
 ## [Unreleased]
 
 Sin migraciones ni cambios obligatorios. Si usas un `docker-compose.yml` propio, incorpora los cambios
-([guía de despliegue](docs/guides/despliegue.md#límites-y-proxy-después-de-la-3185)).
+([guía de despliegue](docs/guides/despliegue.md#límites-y-proxy-después-de-la-3186)).
 
 ### Security
 
@@ -28,6 +28,24 @@ Sin migraciones ni cambios obligatorios. Si usas un `docker-compose.yml` propio,
 ### Documentation
 
 - Al día las versiones de Python y de doc_organize y los escaneos programados en `docs/plan/`.
+
+## [3.18.6] - 2026-12-23
+
+**Vuelve a exportar los sitios sin conexión que hayas entregado con documentos de terceros**: los ya descargados no se
+corrigen solos.
+
+### Security
+
+- **doc_organize 3.5.3** (antes 3.5.2): el sitio sin conexión no interpreta HTML de los documentos, y la comprobación
+  previa al ZIP rechaza más contenido activo. Una página a la que no se le pueden quitar las credenciales ya no se
+  publica.
+
+### Fixed
+
+- **«Forzar reconversión» no borra lo convertido de una carpeta que aparece vacía** (un montaje caído): esa carpeta
+  cuenta como fallida y el registro dice qué hacer.
+- Si una página no se puede redactar, se pierde solo el sitio: el contexto recién construido se guarda y el registro
+  dice la causa.
 
 ## [3.18.5] - 2026-12-22
 

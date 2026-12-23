@@ -379,7 +379,7 @@ anterior a la 2.7 no arranca: el contenedor se para con el mensaje «La base de 
 versión de la web anterior a la 2.7». En ese caso instala antes la 2.8.x, arráncala una vez para que migre y vuelve a
 instalar la versión nueva.
 
-### Límites y proxy (después de la 3.18.5)
+### Límites y proxy (después de la 3.18.6)
 
 No hay que cambiar nada, pero vuelve a copiar `docker-compose.yml` si usas el tuyo. `web` pasa a tener límite de memoria
 (`DOW_WEB_MEM_LIMIT`, 2g) y la auditoría empieza a mostrar la IP de cada usuario si el proxy está en el mismo servidor;

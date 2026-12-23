@@ -375,6 +375,16 @@ def run(ctx: JobContext, params: ScanParams, project: Project | None) -> ScanRes
         )
         try:
             outcome = library.run_scan(request, on_progress=on_progress, is_cancelled=lambda: ctx.cancelled)
+        except library.EmptySourceError:
+            failed.append(folder.label)
+            resume.done.add(folder.subpath)
+            ctx.log(
+                f"No se ha forzado la carpeta «{folder.label}» y no se ha borrado nada: no está disponible o aparece sin "
+                "documentos. Comprueba que está montada; si la has vaciado a propósito, usa «Vaciar histórico» y vuelve "
+                "a escanear.",
+                level="error",
+            )
+            continue
         except library.DocOrganizeOperationError, OSError:
             # Un corte de red o un fallo de doc_organize en esta carpeta no impide escanear las demás.
             failed.append(folder.label)
