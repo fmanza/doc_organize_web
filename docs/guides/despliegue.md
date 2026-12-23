@@ -35,7 +35,9 @@ con `status: degraded`. El `HEALTHCHECK` de la imagen usa el mismo endpoint.
 | `models-init` | Descarga los modelos de Docling al volumen `models` y termina | perfil `setup`, a mano |
 
 `web` y `worker` usan la misma imagen (`worker-gpu`, la `runtime-gpu`); todos con usuario no root (uid 10001),
-sistema de ficheros de solo lectura, `tmpfs` en `/tmp`, sin capacidades y `no-new-privileges`.
+sistema de ficheros de solo lectura, `tmpfs` en `/tmp`, sin capacidades y `no-new-privileges`. `clamav` corre también
+sin root (su usuario `clamav`), sin capacidades y con `no-new-privileges`. Todos tienen límite de procesos e hilos, y los
+que quedan en marcha, de memoria ([Variables](#variables)); de CPU no, porque depende del servidor.
 
 Sin `worker` la aplicación funciona, pero las ejecuciones se quedan **en cola**. `/api/health` indica su estado en
 `worker` (`ok`, `stale` si dejó de latir, `none` si no hay ninguno) sin cambiar el `status` general, y
@@ -198,6 +200,9 @@ Se ajustan en un `.env` junto a `docker-compose.yml` (plantilla en `.env.example
 | `DOW_LOG_LEVEL` | `INFO` | Nivel de log (JSON por stdout) |
 | `DOW_WORKER_MEM_LIMIT` | `6g` | Límite de memoria del worker (Docling consume mucha por documento). Si un escaneo largo termina con «El worker se quedó sin memoria», súbelo (p. ej. `8g`) |
 | `DOW_WORKER_GPU_MEM_LIMIT` | `8g` | Límite de memoria de `worker-gpu` |
+| `DOW_WEB_MEM_LIMIT` | `2g` | Límite de memoria de `web`. Medido: unos 400 MB de pico con la suite E2E, el diagnóstico y una subida de 600 MB. Súbelo si `web` se reinicia por falta de memoria |
+| `DOW_PIDS_LIMIT` | `1024` | Procesos e hilos de cada contenedor de la aplicación. Medido con 32 CPU: 81 en `web` y 131 en `worker` con OCR; crece con las CPU |
+| `DOW_FORWARDED_ALLOW_IPS` | (vacío) | Proxies de los que se acepta la IP del cliente ([Detrás de un proxy TLS](#detrás-de-un-proxy-tls)). Vacío: la puerta de enlace de la red de Docker |
 | `DOW_SCAN_RECYCLE_DOCUMENTS` | `200` | Documentos convertidos tras los que un escaneo sigue en un proceso nuevo (tramos, [Ejecuciones](ejecuciones.md#escaneos-largos-tramos)); 0 = nunca. Bájalo si aún se queda sin memoria |
 | `DOW_SCAN_DOCUMENT_TIMEOUT_SECONDS` | `0` | Tiempo máximo por documento y pasada de conversión; el que lo supera queda como error y el escaneo sigue. 0 = sin límite. Docling no se puede interrumpir: el documento acaba en segundo plano y deja un pico de memoria, así que úsalo junto con los tramos |
 | `DOW_SCAN_IO_RETRIES` | `2` | Reintentos ante errores de lectura transitorios (cortes breves de una carpeta de red) al listar, leer, hashear y copiar, con espera de 1 s que se duplica en cada intento. Un fichero que los agota sale en «Ficheros que no se pudieron leer» |
@@ -240,8 +245,8 @@ Límites de la API (no administrables, Fase 10):
 | `DOW_MAX_REQUEST_MB` | `16` | Tamaño máximo del cuerpo de una petición (413) |
 
 Los límites se cuentan en la memoria de la API: valen mientras sea un único proceso (como en la imagen). Detrás de un
-proxy, la IP es la que uvicorn toma de `X-Forwarded-For` solo si el proxy está en `FORWARDED_ALLOW_IPS`; si no, todas
-las peticiones parecen venir del proxy y comparten el límite.
+proxy, la IP es la que el proxy pone en `X-Forwarded-For`, si es de confianza; si no, todas las peticiones parecen venir
+del proxy y comparten el límite. Cómo configurarlo y comprobarlo: [Detrás de un proxy TLS](#detrás-de-un-proxy-tls).
 
 El sitio de contexto se sirve en `/site/<token>/…` y el token es una credencial temporal
 ([ADR-010](../adr/ADR-010-sitio-de-contexto-aislado.md)): la aplicación no la escribe en sus registros, y el proxy
@@ -310,10 +315,50 @@ servidor: el proxy puede no publicar `/metrics`.
 ## Detrás de un proxy TLS
 
 Publica el puerto solo en `127.0.0.1` (por defecto) y pon delante un proxy inverso con TLS (nginx, Caddy, Traefik)
-que reenvíe a `http://127.0.0.1:8080`. uvicorn arranca con `--proxy-headers`; ajusta `FORWARDED_ALLOW_IPS` si el
-proxy no está en la misma máquina. Fuera de `development` la aplicación responde con `Strict-Transport-Security` (un
+que reenvíe a `http://127.0.0.1:8080`. Fuera de `development` la aplicación responde con `Strict-Transport-Security` (un
 año): sírvela siempre por HTTPS. El progreso en vivo (SSE, Fase 3) necesita el *buffering* desactivado en el proxy
-para `/api/v1/runs/*/events`.
+para `/api/v1/runs/*/events`. Ejemplo con nginx (certificados aparte):
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name documentos.example.internal;
+    client_max_body_size 2g;                 # el límite de subida lo pone la aplicación
+
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_request_buffering off;         # subidas grandes: sin copia intermedia en el proxy
+    }
+    location ~ ^/api/v1/runs/[^/]+/events$ {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_buffering off;
+        proxy_read_timeout 1h;
+    }
+}
+```
+
+### IP real de los usuarios
+
+La auditoría y los límites por minuto usan la IP de cada usuario, que el proxy manda en `X-Forwarded-For`. La aplicación
+solo la acepta de los proxies de confianza:
+
+- **Proxy en el mismo servidor**: no hay que configurar nada. Lo que reenvía a `127.0.0.1` le llega al contenedor desde
+  la puerta de enlace de su red de Docker, y al arrancar se confía solo en ella.
+- **Proxy en otro contenedor o en otra máquina**: pon su IP, o la red en la que está, en `DOW_FORWARDED_ALLOW_IPS`
+  (separadas por comas) y vuelve a crear `web`. Sustituye al valor por defecto. La red de un contenedor se ve con
+  `docker network inspect <red>`. Si ya definías `FORWARDED_ALLOW_IPS` en un `docker-compose.override.yml`, se respeta.
+
+**No uses nunca `*`**, ni una red en la que haya usuarios: la aplicación aceptaría la dirección que diga el propio
+cliente. Por lo mismo, mantén el puerto publicado solo en `127.0.0.1`, sobre todo con Docker Desktop, donde todo lo que
+entra por el puerto publicado llega desde la puerta de enlace.
+
+**Compruébalo** entrando desde dos equipos distintos y mirando la columna IP de **Administración → Auditoría**: debe
+salir la de cada equipo. Si en todas las entradas sale la misma (normalmente `172.x.0.1`), el proxy no es de confianza
+o no manda la cabecera.
 
 ## Actualizar
 
@@ -333,6 +378,13 @@ Desde la 3.0 las migraciones parten de una **línea base** con la revisión `003
 anterior a la 2.7 no arranca: el contenedor se para con el mensaje «La base de datos está en la revisión …, de una
 versión de la web anterior a la 2.7». En ese caso instala antes la 2.8.x, arráncala una vez para que migre y vuelve a
 instalar la versión nueva.
+
+### Límites y proxy (después de la 3.18.5)
+
+No hay que cambiar nada, pero vuelve a copiar `docker-compose.yml` si usas el tuyo. `web` pasa a tener límite de memoria
+(`DOW_WEB_MEM_LIMIT`, 2g) y la auditoría empieza a mostrar la IP de cada usuario si el proxy está en el mismo servidor;
+los límites por minuto pasan a contarse por persona. Las firmas del volumen `clamav` se conservan. Para volver atrás, el
+`docker-compose.yml` y la imagen anteriores: no hay migraciones.
 
 ### Actualizar a la 3.14
 

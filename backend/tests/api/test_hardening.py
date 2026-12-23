@@ -6,6 +6,7 @@ from collections.abc import Iterator
 
 import pytest
 from fastapi.testclient import TestClient
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from app.core.config import Settings, get_settings
 from app.core.ratelimit import SlidingWindow
@@ -112,3 +113,30 @@ def test_a_body_over_the_limit_is_rejected_before_reading_it(
 
     assert response.status_code == 413 and response.json()["code"] == "body_too_large"
     assert chunked.status_code == 411 and chunked.json()["code"] == "length_required"
+
+
+def test_behind_a_trusted_proxy_each_client_has_its_own_limit(
+    migrated: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DOW_RATE_LIMIT_LOGIN", "2")
+    get_settings.cache_clear()
+    # El proxy («testclient») añade la IP real al final de lo que mandó el cliente, como nginx.
+    app = create_app(get_settings())
+    app.add_middleware(ProxyHeadersMiddleware, trusted_hosts="testclient")
+    with TestClient(app, base_url="https://testserver") as client:
+        csrf = client.get("/api/v1/auth/csrf").json()["csrf_token"]
+
+        def attempt(forwarded: str) -> int:
+            return client.post(
+                "/api/v1/auth/login",
+                json={"username": "nadie", "password": "x" * 12},
+                headers={"X-CSRF-Token": csrf, "X-Forwarded-For": forwarded},
+            ).status_code
+
+        first = [attempt("203.0.113.7") for _ in range(3)]
+        other = attempt("203.0.113.8")
+        forged = attempt("198.51.100.66, 203.0.113.7")
+
+    assert first == [401, 401, 429]
+    assert other == 401
+    assert forged == 429  # lo que invente el cliente no le da una cuenta nueva
