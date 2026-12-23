@@ -5,11 +5,17 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.18.7] - 2026-12-23
+
 Sin migraciones ni cambios obligatorios. Si usas un `docker-compose.yml` propio, incorpora los cambios
 ([guía de despliegue](docs/guides/despliegue.md#límites-y-proxy-después-de-la-3186)).
 
 ### Security
 
+- **Cambio de contraseña**: los fallos en la contraseña actual cuentan para el bloqueo de la cuenta, con el mismo
+  contador que el inicio de sesión (`DOW_LOGIN_MAX_ATTEMPTS`). El que la bloquea cierra además la sesión y lleva al
+  inicio de sesión. Al cambiarla se renueva también la sesión actual, con cookies nuevas.
+- Los intentos fallidos simultáneos se cuentan todos.
 - **IP real de los usuarios detrás del proxy**: con el proxy en el mismo servidor, la auditoría registra la IP de cada
   usuario y los límites por minuto (inicios de sesión y escrituras) se cuentan por persona, no entre todos. Por defecto
   solo se confía en la puerta de enlace de la red de Docker; `DOW_FORWARDED_ALLOW_IPS` lo cambia si el proxy está en otro
@@ -19,6 +25,12 @@ Sin migraciones ni cambios obligatorios. Si usas un `docker-compose.yml` propio,
   (`DOW_PIDS_LIMIT`, 1024; 256 en `clamav`).
 - Imágenes base con etiqueta y digest.
 
+### Fixed
+
+- La API ya no deja de responder a los demás mientras recibe un fichero subido o la referencia en Excel de la calidad
+  del contexto: la base de datos, el disco y el *hash* van fuera del bucle de eventos. Una subida cortada o cancelada
+  en cualquier punto sigue sin dejar reserva de cuota ni fichero a medias.
+
 ### CI
 
 - `npm audit --audit-level=high` en el job `frontend`.
@@ -27,6 +39,8 @@ Sin migraciones ni cambios obligatorios. Si usas un `docker-compose.yml` propio,
 
 ### Documentation
 
+- [ASVS nivel 2](docs/security/ASVS_L2.md) contrastado con el código, con enlace a la evidencia de cada control. Corrige
+  la subida de ficheros (existe desde la 3.17), la lista local de contraseñas frecuentes y los enlaces simbólicos.
 - Al día las versiones de Python y de doc_organize y los escaneos programados en `docs/plan/`.
 
 ## [3.18.6] - 2026-12-23
