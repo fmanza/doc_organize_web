@@ -43,6 +43,7 @@ class SourceFolder:
         conversion_dir: Carpeta de sus conversiones (``Conversión/<carpeta>``).
         skip: Si una ruta absoluta de la caché queda fuera por la exclusión efectiva del proyecto (web 2.7, ADR-017):
             sigue en la caché, pero no se usa para el contexto ni lo que lo lee.
+        extension_in_output: Las conversiones de la carpeta conservan la extensión del original (3.19.0).
     """
 
     folder: str
@@ -50,6 +51,7 @@ class SourceFolder:
     cache_db: Path
     conversion_dir: Path
     skip: Callable[[str], bool] | None = field(default=None, compare=False, repr=False)
+    extension_in_output: bool = False
 
 
 def location_root(folder: SourceFolder) -> Path:

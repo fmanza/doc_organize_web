@@ -27,6 +27,7 @@ from app.api.v1.schemas import (
 )
 from app.db.json_shapes import AxisSummary
 from app.domain.context import service as context
+from app.domain.documents.outputs import ProjectOutputs
 from app.domain.projects import service as projects
 
 router = APIRouter(tags=["context"])
@@ -162,6 +163,7 @@ def list_context_documents(
     project_id: int,
     user: CurrentUser,
     db: DbSession,
+    settings: SettingsDep,
     filters: DocumentFiltersDep,
     limit: LimitQuery = 50,
     offset: OffsetQuery = 0,
@@ -175,7 +177,8 @@ def list_context_documents(
         db, access.project, filters, limit=limit, offset=offset, listing=listing(None, sort, order)
     )
     axes = context.document_axes(db, access.project.id, [r.seq for r in rows])
-    return ContextDocumentPage(items=[document_out(r, axes.get(r.seq)) for r in rows], total=total)
+    outputs = ProjectOutputs(projects.state_dir(settings, access.project.id))
+    return ContextDocumentPage(items=[document_out(r, outputs, axes.get(r.seq)) for r in rows], total=total)
 
 
 @router.get(

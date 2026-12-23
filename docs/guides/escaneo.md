@@ -85,6 +85,9 @@ documentos van de cuántos y el documento actual, con rutas relativas al origen.
 | Nuevos / Modificados / Sin cambios | Comparados con la caché |
 | Convertidos | Convertidos en esta ejecución |
 | Documentos con errores | No se pudieron convertir (ver errores) |
+| Convertidos a medias | Tienen salida, pero les faltan páginas o hubo errores (3.19.0) |
+| Sin convertir por coincidir su salida con la de otro | Mismo nombre y distinta extensión en la misma carpeta: actívalo en el [nombre de las salidas](proyectos.md#nombre-de-las-salidas) o cambia un nombre (3.19.0) |
+| Ya no están en el origen | Documentos de la caché cuyo original se borró o se movió; su conversión se conserva hasta «Forzar reconversión» (3.19.0) |
 | Avisos | Carpetas que ya no existen y otros avisos (en «Avisos» del detalle) |
 
 **Cancelar** detiene el escaneo entre dos documentos: lo ya convertido se conserva y el siguiente escaneo continúa
@@ -128,6 +131,8 @@ caché tiene documentos de fuera de su carpeta; en ese caso, usa «Vaciar histó
 Tampoco se fuerza una carpeta que **aparece vacía** y de la que había documentos convertidos: no se borra nada, la
 carpeta cuenta como fallida y el registro lo explica. Suele ser un montaje caído. Si la has vaciado a propósito, usa
 «Vaciar histórico» y vuelve a escanear.
+
+Forzar es también lo que aplica un cambio en el [nombre de las salidas](proyectos.md#nombre-de-las-salidas).
 
 ## Modelos y GPU (administradores)
 

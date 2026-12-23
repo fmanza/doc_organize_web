@@ -10,14 +10,18 @@ export type DuplicateReason = DuplicateGroup['reason'];
 export type DedupChoice = components['schemas']['DedupChoice'];
 export type DedupMode = components['schemas']['DedupApplyParams']['mode'];
 
+export const DEFAULT_POLICY: KeepPolicy = 'recommended';
 export const GROUPS_PAGE_SIZE = 10;
 /** Página para reunir todos los grupos al aplicar (máximo de la API). */
 const ALL_PAGE_SIZE = 200;
 /** Grupos que admite una aplicación (`DedupApplyParams.groups`). */
 export const MAX_APPLY_GROUPS = 10_000;
 
-/** Qué documento se conserva por defecto en cada grupo. */
-export type KeepPolicy = 'oldest' | 'newest' | 'shortest';
+/**
+ * Qué documento se conserva por defecto en cada grupo. `recommended` (3.19.0) depende del motivo: entre versiones de un
+ * documento, la más reciente; entre copias o parecidos, el más antiguo (el original).
+ */
+export type KeepPolicy = 'recommended' | 'oldest' | 'newest' | 'shortest';
 
 /** Decisión del usuario sobre un grupo (lo que haya tocado; lo demás lo decide la política). */
 export interface GroupOverride {
@@ -31,15 +35,21 @@ export function includedByDefault(group: Pick<DuplicateGroup, 'reason'>): boolea
 }
 
 /** Miembro que conserva la política (empates: el que doc_organize marca como canónico). */
-export function keepByPolicy(group: Pick<DuplicateGroup, 'members'>, policy: KeepPolicy): string {
+export function keepByPolicy(group: Pick<DuplicateGroup, 'members' | 'reason'>, policy: KeepPolicy): string {
   const members = [...group.members];
   const time = (m: DuplicateMember) => new Date(m.modified_at).getTime();
-  const sorters: Record<KeepPolicy, (a: DuplicateMember, b: DuplicateMember) => number> = {
+  // Por fecha y no por el canónico de la librería: hasta doc_organize 4.0.0, el de unas versiones es la más antigua.
+  const rule =
+    policy === 'recommended' ? (group.reason === 'version_conflict' ? 'newest' : 'oldest') : policy;
+  const sorters: Record<
+    Exclude<KeepPolicy, 'recommended'>,
+    (a: DuplicateMember, b: DuplicateMember) => number
+  > = {
     oldest: (a, b) => time(a) - time(b),
     newest: (a, b) => time(b) - time(a),
     shortest: (a, b) => a.key.length - b.key.length,
   };
-  members.sort((a, b) => sorters[policy](a, b) || Number(b.canonical) - Number(a.canonical));
+  members.sort((a, b) => sorters[rule](a, b) || Number(b.canonical) - Number(a.canonical));
   return members[0]?.key ?? '';
 }
 
@@ -123,7 +133,7 @@ export function storedReview(runId: string | null): {
   policy: KeepPolicy;
   overrides: Record<string, GroupOverride>;
 } {
-  const empty = { policy: 'oldest' as KeepPolicy, overrides: {} };
+  const empty = { policy: DEFAULT_POLICY, overrides: {} };
   if (!runId) return empty;
   try {
     const raw = sessionStorage.getItem(`dow:duplicates:${runId}`);

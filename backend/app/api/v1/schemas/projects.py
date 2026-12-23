@@ -76,6 +76,15 @@ class ProjectOut(BaseModel):
     capture_owner: bool = Field(
         default=False, description="Los escaneos guardan la cuenta propietaria de cada fichero (1.5.0)"
     )
+    extension_in_output: bool = Field(
+        default=False, description="Las salidas conservan la extensión del original: acta.pdf.md (3.19.0)"
+    )
+    extension_in_output_pending: bool = Field(
+        default=False,
+        description=(
+            "Solo en el detalle: hay carpetas convertidas con el otro nombre; hace falta «Forzar reconversión» (3.19.0)"
+        ),
+    )
     ai_redact_credentials: bool = Field(
         default=True,
         description="Redactar credenciales de lo que sale hacia la IA y del sitio publicado (D7, W4; por defecto sí)",
@@ -175,7 +184,8 @@ class ProjectCreate(BaseModel):
 
 
 class ProjectUpdate(BaseModel):
-    """Edición parcial: renombrar (solo en la BD), descripción, carpetas de origen y si se guarda el propietario."""
+    """Edición parcial: renombrar (solo en la BD), descripción, carpetas de origen, si se guarda el propietario
+    y si las salidas conservan la extensión."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -187,6 +197,13 @@ class ProjectUpdate(BaseModel):
         description=(
             "Guardar la cuenta propietaria de cada fichero desde el siguiente escaneo (dato personal; desactivarlo la "
             "borra de la caché en el siguiente escaneo)"
+        ),
+    )
+    extension_in_output: bool | None = Field(
+        default=None,
+        description=(
+            "Conservar la extensión en el nombre de las salidas (acta.pdf.md), para que acta.pdf y acta.docx no "
+            "compartan una. Lo ya convertido no cambia hasta «Forzar reconversión» (3.19.0)"
         ),
     )
 

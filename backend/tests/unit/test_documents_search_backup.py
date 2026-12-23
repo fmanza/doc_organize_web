@@ -27,10 +27,22 @@ from app.domain.search.index import match_query
     ],
 )
 def test_output_paths_follow_doc_organize(folder: str, relative: str, markdown: str, images: str) -> None:
-    paths = output_paths(folder, relative)
+    paths = output_paths(folder, relative, include_extension=False)
 
     assert (paths.markdown, paths.images) == (markdown, images)
     assert paths.json == markdown[:-3] + ".json"
+
+
+def test_output_paths_can_keep_the_extension() -> None:
+    """3.19.0: ``acta.pdf`` y ``acta.docx`` de la misma carpeta tienen cada uno su salida."""
+    pdf, word = (output_paths("2024", f"sub/acta.{ext}", include_extension=True) for ext in ("pdf", "docx"))
+
+    assert (pdf.markdown, pdf.json, pdf.images) == (
+        "2024/sub/acta.pdf.md",
+        "2024/sub/acta.pdf.json",
+        "2024/sub/img/acta.pdf",
+    )
+    assert word.markdown == "2024/sub/acta.docx.md"
 
 
 def test_state_names_match_project_layout(tmp_path: Path) -> None:

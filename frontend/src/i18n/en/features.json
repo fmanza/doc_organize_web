@@ -607,7 +607,14 @@
       "title": "Edit project",
       "renameHint": "Changing the name does not rename the output folder.",
       "captureOwner": "Store the owner of each file",
-      "captureOwnerHint": "This is personal data: only project owners can see it. It applies from the next scan, and when disabled that scan removes it from the cache."
+      "captureOwnerHint": "This is personal data: only project owners can see it. It applies from the next scan, and when disabled that scan removes it from the cache.",
+      "extensionInOutput": "Keep the extension in output names",
+      "extensionInOutputHint": "“minutes.pdf” is saved as “minutes.pdf.md” and does not clash with “minutes.docx”. Documents already converted do not change until “Force reconversion”."
+    },
+    "extensionPending": {
+      "title": "Some outputs still have the previous name",
+      "body": "The “Keep the extension in output names” setting has changed, but some folders were already converted and stay as they were. To apply it, use “Force reconversion” in the scan: it deletes the outputs and converts every document again.",
+      "link": "Go to the scan"
     },
     "members": {
       "title": "Members",
@@ -995,6 +1002,9 @@
       "segments": "Segments",
       "excluded": "Excluded items to be deleted (excluded subfolder or pattern)",
       "excluded_cached": "Cached documents excluded from the scan",
+      "partial": "Partially converted",
+      "output_collisions": "Not converted: same output as another document",
+      "deleted": "No longer in the source",
       "sha256": "SHA-256",
       "zip_size_bytes": "ZIP size",
       "neutralized_items": "Third-party content neutralised",
@@ -1239,6 +1249,27 @@
     "total_other": "{{formatted}} documents.",
     "view": "View",
     "viewLabel": "View {{path}}",
+    "partial": "Partial",
+    "partialHint": "The conversion ended incomplete: there is an output, but pages are missing or there were errors.",
+    "partialOnly": "Only partially converted",
+    "deleted": "No longer in the source",
+    "incomplete": {
+      "show": "Documents with missing pages",
+      "hide": "Hide documents with missing pages",
+      "title": "Documents with missing pages",
+      "intro": "As of the last search update. A page without text may be blank or just an image; an unprocessed page is not in the conversion.",
+      "missing": "Not known yet: update the search to count them (it updates by itself when a scan ends).",
+      "building": "The search is being prepared. Try again in a while.",
+      "link": "Go to the search",
+      "empty": "No document has missing pages.",
+      "pages": "Pages of incomplete documents",
+      "unknown_one": "{{count}} unprocessed page",
+      "unknown_other": "{{count}} unprocessed pages",
+      "withoutText_one": "{{count}} page without text",
+      "withoutText_other": "{{count}} pages without text",
+      "of_one": "of {{count}} page",
+      "of_other": "of {{count}} pages"
+    },
     "metadata": {
       "created": "created {{date}}",
       "permissions": "permissions {{value}}",
@@ -1272,7 +1303,11 @@
       "generatedImage": "Automatic image description",
       "quoteFound": "The source quote is highlighted.",
       "quoteMissing": "The exact quote was not found in the document (common in tables).",
-      "quoteMissingSection": "The exact quote was not found (common in tables): its section is shown without highlighting."
+      "quoteMissingSection": "The exact quote was not found (common in tables): its section is shown without highlighting.",
+      "pagesUnknown_one": "{{count}} page of {{total}} was not processed: its content is not in this document. Check the original.",
+      "pagesUnknown_other": "{{count}} pages of {{total}} were not processed: their content is not in this document. Check the original.",
+      "pagesWithoutText_one": "{{count}} page of {{total}} has no text: it may be blank or just an image.",
+      "pagesWithoutText_other": "{{count}} pages of {{total}} have no text: they may be blank or just images."
     },
     "contentSearch": {
       "title": "Search the content",
@@ -1358,6 +1393,7 @@
     },
     "policy": {
       "label": "Keep by default",
+      "recommended": "Recommended: the newest version, otherwise the oldest",
       "oldest": "The oldest",
       "newest": "The newest",
       "shortest": "The shortest path"

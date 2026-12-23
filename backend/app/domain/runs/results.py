@@ -131,6 +131,10 @@ class ScanResult(RunResult):
     error_retries_capped: int | None = None
     io_errors: int | None = None
     excluded_cached: int | None = None
+    # 3.19.0 (doc_organize 3.6.0 y 3.7.0): solo si los hay.
+    partial: int | None = None
+    output_collisions: int | None = None
+    deleted: int | None = None
     duration_seconds: int | float | None = None
     discovery_duration_seconds: int | float | None = None
     total_conversion_seconds: int | float | None = None

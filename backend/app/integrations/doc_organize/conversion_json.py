@@ -64,6 +64,10 @@ class ConversionRecord:
     document_title: str | None = None
     #: Páginas del PDF o imagen según el inventario del formato 2 (``conversion.pages.total``).
     page_total: int | None = None
+    #: Páginas sin capa de texto ni texto de OCR (también las que están en blanco) y páginas que no se procesaron
+    #: (``conversion.pages.without_text`` y ``unknown``). ``None`` si el documento no lleva inventario.
+    pages_without_text: int | None = None
+    pages_unknown: int | None = None
 
     @property
     def format_number(self) -> int | None:
@@ -107,6 +111,12 @@ def _pages(value: object) -> tuple[int, ...]:
 
 def _positive(value: object) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else None
+
+
+def _page_count(pages: object, key: str) -> int | None:
+    """Cuántas páginas hay en una lista del inventario (``None`` si no está)."""
+    value = pages.get(key) if isinstance(pages, dict) else None
+    return len(_pages(value)) if isinstance(value, list) else None
 
 
 def _text(value: object) -> str | None:
@@ -158,6 +168,8 @@ def parse_conversion_json(payload: Any) -> ConversionRecord:
         converter_version=str(block["doc_organize"]) if block.get("doc_organize") is not None else None,
         document_title=_text(block.get("document_title")),
         page_total=_positive(raw_pages.get("total")) if isinstance(raw_pages, dict) else None,
+        pages_without_text=_page_count(raw_pages, "without_text"),
+        pages_unknown=_page_count(raw_pages, "unknown"),
     )
 
 

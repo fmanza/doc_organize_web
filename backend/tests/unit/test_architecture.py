@@ -80,7 +80,7 @@ def test_listing_documents_never_loads_docling(tmp_path: Path) -> None:
             "asyncio.run(make())",
             "root = pathlib.Path('/mnt/origen/2024')",
             "cache.count_documents(db, root=root); cache.documents_page(db, root=root, limit=1, offset=0)",
-            "cache.output_paths('2024', 'a/b.pdf')",
+            "cache.output_paths('2024', 'a/b.pdf', include_extension=True)",
             "print(sorted(m for m in sys.modules if m.split('.')[0] in {'docling', 'torch'}))",
         ]
     )

@@ -50,13 +50,26 @@ queda al menos un propietario.
 
 ## Editar
 
-«Editar» cambia el nombre, la descripción y «Guardar el propietario de cada fichero»
-([Usuarios y sesiones](usuarios_y_sesiones.md#propietario-de-los-ficheros)). **Cambiar el nombre no renombra la carpeta
+«Editar» cambia el nombre, la descripción, «Guardar el propietario de cada fichero»
+([Usuarios y sesiones](usuarios_y_sesiones.md#propietario-de-los-ficheros)) y el
+[nombre de las salidas](#nombre-de-las-salidas). **Cambiar el nombre no renombra la carpeta
 de salidas.** Las carpetas de origen se añaden y se quitan desde la pantalla de **Escanear**, sin ejecuciones en
 marcha.
 
 La tarjeta «Contexto e IA del proyecto» (propietarios y editores) tiene la redacción de credenciales, las versiones de
 un documento y la clasificación semántica ([Contexto](contexto.md)).
+
+### Nombre de las salidas
+
+Con **Conservar la extensión en el nombre de las salidas** (3.19.0), `acta.pdf` se convierte en `acta.pdf.md` y
+`acta.docx` en `acta.docx.md`. Sin él, los dos irían a `acta.md`: solo se convierte uno y el otro queda como error.
+
+- Está activado en los proyectos nuevos y desactivado en los anteriores a la 3.19.0. Lo cambia el propietario.
+- **Lo ya convertido no cambia de nombre.** Las carpetas ya escaneadas siguen con el que tienen, también para los
+  documentos nuevos, hasta que uses [«Forzar reconversión»](escaneo.md#forzar-reconversión). Mientras tanto, la página
+  del proyecto muestra un aviso al propietario. Las carpetas que se escanean por primera vez usan ya el ajuste.
+- Al forzar cambian las rutas de las salidas: los enlaces guardados a documentos convertidos dejan de valer, y el
+  contexto hay que reconstruirlo.
 
 ## Mover, vaciar y borrar (zona de peligro)
 

@@ -65,7 +65,6 @@ proyecto la vuelve a publicar con firmas nuevas, y Dependabot vigila `docker/`, 
 | `openpyxl` | Llega con `doc_organize[export]` | 5 |
 | `pyyaml` | Llega con `doc_organize[context]` | 7 |
 | `zensical` | Llega con `doc_organize[site]` (sitio de contexto, L-8). **Sin mkdocs** en ninguna imagen | 7 |
-| `python-magic` + `libmagic1` (sistema) | Detección de tipo, ya en doc_organize | 4 |
 | Opcional `ocr-gpu`: `torch`, `torchvision`, `opencv-python-headless`, `easyocr` | Variante GPU | 4 |
 | Opcional `av`: `docling[asr]` | Variante audio/vídeo | 4 |
 | dev: `pytest`, `pytest-cov`, `pytest-asyncio`, `httpx`, `ruff`, `mypy` | Calidad | 0 |
@@ -96,7 +95,6 @@ Nota: `python-multipart` solo si se aprueba la subida de documentos desde el nav
 | Paquete | Imagen | Para qué |
 |---|---|---|
 | `python:3.14.11-slim-bookworm` (etiqueta y digest) | runtime (CPU y GPU) | Base |
-| `libmagic1` | runtime | `python-magic` |
 | `libgl1`, `libglib2.0-0` | runtime | OpenCV/Docling (PENDIENTE DE VERIFICAR con `-headless`) |
 | `cifs-utils` / `nfs-common` | **host**, no imagen | Los montajes se hacen fuera del contenedor (ADR-007) |
 | `libreoffice-calc-nogui` | `WITH_LIBREOFFICE` | `.xls` legado |

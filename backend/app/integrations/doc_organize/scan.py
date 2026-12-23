@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
 
+from app.integrations.doc_organize.cache import COLLISION_PREFIX, web_message
 from app.integrations.doc_organize.models import artifacts_path
 from app.integrations.doc_organize.projects import DocOrganizeOperationError
 
@@ -52,6 +53,9 @@ class ScanRequest:
             Sin ``force``, lo ya convertido que cubren se conserva; con ``force``, se borra como si no existiera.
         capture_owner: Guardar en la caché la cuenta propietaria de cada fichero (doc_organize 1.5.0,
             ``ScanOptions.capture_owner``). Sin ella, la caché guarda ``None`` y borra el propietario que hubiera.
+        extension_in_output: La salida conserva la extensión (``acta.pdf.md``; doc_organize 3.6.0).
+        on_planned: Aviso de que el recorrido ha terminado (evento ``SCANNED``). Con ``force``, en ese momento ya se han
+            borrado las salidas anteriores y todavía no se ha escrito ninguna nueva.
     """
 
     folders: list[Path]
@@ -72,6 +76,8 @@ class ScanRequest:
     exclude_paths: list[Path] = field(default_factory=list)
     ignore_patterns: list[str] = field(default_factory=list)
     capture_owner: bool = False
+    extension_in_output: bool = False
+    on_planned: Callable[[], None] | None = field(default=None, compare=False, repr=False)
 
 
 @dataclass(frozen=True)
@@ -86,12 +92,14 @@ class ScanProgress:
 
 @dataclass(frozen=True)
 class ScanFailure:
-    """Documento que no se pudo convertir (``ScanErrorEntry``), con su ruta absoluta y el mensaje sin sanear."""
+    """Documento que no se pudo convertir (``ScanErrorEntry``), con su ruta absoluta y el mensaje sin sanear.
+    ``collision``: no se convirtió porque su salida es la de otro documento (doc_organize 3.6.0)."""
 
     path: str
     message: str
     retry_count: int
     capped: bool
+    collision: bool = False
 
 
 @dataclass
@@ -137,7 +145,7 @@ def _new_lines(path: Path, offset: int) -> list[str]:
 
 def _optional_options(request: ScanRequest) -> dict[str, Any]:
     """Opciones de ``ScanOptions`` que solo se pasan si se usan, para que sin ellas sean las de antes: exclusiones
-    (G41, doc_organize 1.3.0) y propietario (doc_organize 1.5.0)."""
+    (G41, doc_organize 1.3.0), propietario (doc_organize 1.5.0) y extensión en la salida (doc_organize 3.6.0)."""
     options: dict[str, Any] = {}
     if request.exclude_paths:
         options["exclude_paths"] = [str(path) for path in request.exclude_paths]
@@ -145,6 +153,8 @@ def _optional_options(request: ScanRequest) -> dict[str, Any]:
         options["ignore_patterns"] = list(request.ignore_patterns)
     if request.capture_owner:
         options["capture_owner"] = True
+    if request.extension_in_output:
+        options["extension_in_output"] = True
     return options
 
 
@@ -229,7 +239,9 @@ def run_scan(
         ):
             outcome.event_schema_version = event.schema_version
             if event.event == ScanEventType.SCANNED:
-                outcome.warnings.extend(str(w) for w in event.data.get("warnings") or [])
+                outcome.warnings.extend(web_message(str(w)) for w in event.data.get("warnings") or [])
+                if request.on_planned is not None:
+                    request.on_planned()
             elif event.event in (ScanEventType.COMPLETED, ScanEventType.CANCELLED):
                 outcome.summary = dict(event.data)
                 outcome.cancelled = event.event == ScanEventType.CANCELLED
@@ -262,7 +274,14 @@ def run_scan(
             outcome.warnings.append("Una línea del historial de errores no se pudo leer.")
             continue
         outcome.failures.extend(
-            ScanFailure(e.file_path, e.error_message, e.error_retry_count, e.capped) for e in report.entries
+            ScanFailure(
+                e.file_path,
+                web_message(e.error_message),
+                e.error_retry_count,
+                e.capped,
+                collision=e.error_message.startswith(COLLISION_PREFIX),
+            )
+            for e in report.entries
         )
     for line in _new_lines(history_log, history_offset):
         try:

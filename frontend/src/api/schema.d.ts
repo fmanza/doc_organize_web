@@ -1573,6 +1573,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/documents/incomplete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Documentos a los que les faltan páginas
+         * @description Documentos convertidos con páginas sin texto o sin procesar (3.19.0), según el inventario del último índice de
+         *     búsqueda. Es una ruta propia y no un filtro de la lista: los recuentos no están en la caché de doc_organize.
+         */
+        get: operations["list_incomplete_documents_api_v1_projects__project_id__documents_incomplete_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/documents/mime-types": {
         parameters: {
             query?: never;
@@ -1740,8 +1761,8 @@ export interface paths {
         };
         /**
          * Anotaciones de una salida para el visor
-         * @description Descripciones automáticas de imagen (para marcarlas en el visor: no son contenido del documento) y secciones,
-         *     leídas del JSON de conversión (3.9.0). Vacías si el Markdown no tiene JSON.
+         * @description Descripciones automáticas de imagen (para marcarlas en el visor: no son contenido del documento), secciones y
+         *     páginas que faltan (3.19.0), leídas del JSON de conversión (3.9.0). Vacías si el Markdown no tiene JSON.
          */
         get: operations["get_output_annotations_api_v1_projects__project_id__outputs_annotations_get"];
         put?: never;
@@ -5758,6 +5779,12 @@ export interface components {
              */
             owner_name?: string | null;
             /**
+             * Partial
+             * @description Convertido a medias: hay salida, pero faltan páginas o hubo errores (3.19.0)
+             * @default false
+             */
+            partial: boolean;
+            /**
              * Path
              * @description Ruta del documento relativa a su carpeta
              */
@@ -6671,6 +6698,59 @@ export interface components {
             workspace_purged: boolean;
         };
         /**
+         * IncompleteDocumentOut
+         * @description Documento convertido al que le faltan páginas (3.19.0).
+         */
+        IncompleteDocumentOut: {
+            /**
+             * Folder
+             * @description Carpeta de origen («» = la raíz de la ubicación)
+             */
+            folder: string;
+            /**
+             * Output Path
+             * @description Markdown relativo a Conversión/
+             */
+            output_path: string;
+            /** Pages Total */
+            pages_total: number | null;
+            /**
+             * Pages Unknown
+             * @description No se llegaron a procesar
+             */
+            pages_unknown: number;
+            /**
+             * Pages Without Text
+             * @description Sin texto: puede ser una página en blanco
+             */
+            pages_without_text: number;
+            /**
+             * Path
+             * @description Original, relativo a su carpeta; nulo si su conversión no lo dice
+             */
+            path: string | null;
+            /** Title */
+            title: string;
+        };
+        /**
+         * IncompleteDocumentPage
+         * @description Página de documentos incompletos, primero los que tienen más páginas sin procesar.
+         */
+        IncompleteDocumentPage: {
+            /**
+             * Index Status
+             * @description Como en la búsqueda: con missing hay que actualizar el índice para saberlo
+             * @enum {string}
+             */
+            index_status: "ready" | "missing" | "building";
+            /** Indexed At */
+            indexed_at: string | null;
+            /** Items */
+            items: components["schemas"]["IncompleteDocumentOut"][];
+            /** Total */
+            total: number;
+        };
+        /**
          * InstanceCapabilities
          * @description Ficha de capacidades publicada por los workers: ``pending`` mientras el worker vivo no las ha calculado;
          *     ``no_worker`` si no hay worker vivo (con las últimas conocidas, si las hay).
@@ -7336,13 +7416,33 @@ export interface components {
         /**
          * OutputAnnotations
          * @description Lo que el visor necesita para marcar un documento convertido: descripciones automáticas de imagen (no son
-         *     contenido del documento) y secciones.
+         *     contenido del documento), secciones y qué páginas faltan.
          */
         OutputAnnotations: {
             /** Image Descriptions */
             image_descriptions: string[];
+            /** @description Nulo si el documento no tiene páginas o se convirtió antes del formato 2 (3.19.0) */
+            pages?: components["schemas"]["OutputPages"] | null;
             /** Sections */
             sections: string[];
+        };
+        /**
+         * OutputPages
+         * @description Páginas de un documento convertido (3.19.0). Una página sin texto puede estar en blanco: no siempre es un fallo.
+         */
+        OutputPages: {
+            /** Total */
+            total: number;
+            /**
+             * Unknown
+             * @description No se llegaron a procesar: su contenido no está en la conversión
+             */
+            unknown: number;
+            /**
+             * Without Text
+             * @description Sin capa de texto ni texto de OCR
+             */
+            without_text: number;
         };
         /**
          * PasswordChange
@@ -7845,6 +7945,18 @@ export interface components {
             destination_location: components["schemas"]["LocationRef"];
             /** Destination Subpath */
             destination_subpath: string;
+            /**
+             * Extension In Output
+             * @description Las salidas conservan la extensión del original: acta.pdf.md (3.19.0)
+             * @default false
+             */
+            extension_in_output: boolean;
+            /**
+             * Extension In Output Pending
+             * @description Solo en el detalle: hay carpetas convertidas con el otro nombre; hace falta «Forzar reconversión» (3.19.0)
+             * @default false
+             */
+            extension_in_output_pending: boolean;
             /** Id */
             id: number;
             last_run?: components["schemas"]["RunBrief"] | null;
@@ -7899,7 +8011,8 @@ export interface components {
         };
         /**
          * ProjectUpdate
-         * @description Edición parcial: renombrar (solo en la BD), descripción, carpetas de origen y si se guarda el propietario.
+         * @description Edición parcial: renombrar (solo en la BD), descripción, carpetas de origen, si se guarda el propietario
+         *     y si las salidas conservan la extensión.
          */
         ProjectUpdate: {
             /**
@@ -7909,6 +8022,11 @@ export interface components {
             capture_owner?: boolean | null;
             /** Description */
             description?: string | null;
+            /**
+             * Extension In Output
+             * @description Conservar la extensión en el nombre de las salidas (acta.pdf.md), para que acta.pdf y acta.docx no compartan una. Lo ya convertido no cambia hasta «Forzar reconversión» (3.19.0)
+             */
+            extension_in_output?: boolean | null;
             /** Name */
             name?: string | null;
             /** Source Subpaths */
@@ -8387,6 +8505,12 @@ export interface components {
                 [key: string]: string[];
             };
             /**
+             * Extension In Output
+             * @description Ajuste del proyecto al encolar: las salidas conservan la extensión (3.19.0)
+             * @default false
+             */
+            extension_in_output: boolean;
+            /**
              * Extract Images
              * @default false
              */
@@ -8444,6 +8568,8 @@ export interface components {
             conversion_errors?: number | null;
             /** Converted */
             converted?: number | null;
+            /** Deleted */
+            deleted?: number | null;
             /** Discovery Duration Seconds */
             discovery_duration_seconds?: number | null;
             /** Duration Seconds */
@@ -8480,8 +8606,12 @@ export interface components {
             orphaned?: number | null;
             /** Output Bytes */
             output_bytes?: number | null;
+            /** Output Collisions */
+            output_collisions?: number | null;
             /** Output Files */
             output_files?: number | null;
+            /** Partial */
+            partial?: number | null;
             /** Scanned */
             scanned?: number | null;
             /** Search Indexed */
@@ -15203,6 +15333,8 @@ export interface operations {
                 mime_type?: string[] | null;
                 /** @description Solo esta subcarpeta de la carpeta de origen y lo que cuelga de ella (3.4.0) */
                 subfolder?: string | null;
+                /** @description Solo los convertidos a medias (o, con false, solo los demás; 3.19.0) */
+                partial?: boolean | null;
             };
             header?: never;
             path: {
@@ -15243,6 +15375,54 @@ export interface operations {
                 content?: never;
             };
             /** @description La carpeta no es de origen del proyecto (folder_not_saved) o la subcarpeta no vale (subfolder_invalid) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_incomplete_documents_api_v1_projects__project_id__documents_incomplete_get: {
+        parameters: {
+            query?: {
+                /** @description Solo esta carpeta de origen */
+                folder?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncompleteDocumentPage"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proyecto no encontrado (o sin acceso) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description La carpeta no es de origen del proyecto (folder_not_saved) */
             422: {
                 headers: {
                     [name: string]: unknown;

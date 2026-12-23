@@ -37,6 +37,7 @@ import { ApplyModal } from './ApplyModal';
 import { CompareModal } from './CompareModal';
 import {
   decision,
+  DEFAULT_POLICY,
   type DuplicateGroup,
   type DuplicateReason,
   type GroupOverride,
@@ -304,9 +305,10 @@ export function DuplicatesPage() {
               <Select
                 label={t('duplicates.policy.label')}
                 value={policy}
-                onChange={(value) => updateReview({ policy: (value as KeepPolicy | null) ?? 'oldest' })}
+                onChange={(value) => updateReview({ policy: (value as KeepPolicy | null) ?? DEFAULT_POLICY })}
                 allowDeselect={false}
-                data={(['oldest', 'newest', 'shortest'] as const).map((value) => ({
+                w={320}
+                data={(['recommended', 'oldest', 'newest', 'shortest'] as const).map((value) => ({
                   value,
                   label: t(`duplicates.policy.${value}`),
                 }))}

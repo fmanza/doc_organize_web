@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -18,7 +20,7 @@ from app.domain.passages.build import (
     triplets,
 )
 from app.domain.passages.model import Chunk
-from app.domain.passages.query import compile_query, search_passages
+from app.domain.passages.query import compile_query, incomplete_documents, search_passages
 from app.domain.passages.store import (
     BUILDING_MARK,
     LEGACY_SEARCH_DB,
@@ -110,6 +112,17 @@ def test_parse_conversion_json_reads_the_conversion_block() -> None:
     assert record.degraded is None
     assert record.chunks[0].page_numbers == (1, 2)
     assert (record.format_version, record.converter_version) == ("2", "2.16.0")
+
+
+def test_parse_conversion_json_counts_the_pages_that_are_missing() -> None:
+    def record(pages: object) -> tuple[int | None, int | None]:
+        parsed = parse_conversion_json({"source_path": "a.pdf", "chunks": [], "conversion": {"pages": pages}})
+        return parsed.pages_without_text, parsed.pages_unknown
+
+    assert record({"total": 5, "native_text": [1], "ocr": [2], "without_text": [3], "unknown": [4, 5]}) == (1, 2)
+    assert record({"total": 1, "native_text": [1], "ocr": [], "without_text": [], "unknown": []}) == (0, 0)
+    assert record(None) == (None, None)  # un documento sin páginas (Office)
+    assert record({"total": 2}) == (None, None)
 
 
 def test_parse_conversion_json_rejects_other_shapes() -> None:
@@ -379,6 +392,62 @@ def test_missing_and_building_index(tmp_path: Path) -> None:
     passages_dir(tmp_path).mkdir(parents=True)
     (passages_dir(tmp_path) / BUILDING_MARK).write_text("g1.db", encoding="utf-8")
     assert search_passages(tmp_path, "x", limit=5, offset=0).status == "building"
+
+
+def _paged(conversion: Path, stem: str, *, without_text: list[int], unknown: list[int]) -> None:
+    folder = conversion / "c"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{stem}.md").write_text(f"# {stem}\n\nTexto de {stem}.\n", encoding="utf-8")
+    payload = {
+        "source_path": f"{stem}.pdf",
+        "title": stem,
+        "chunks": [{"text": f"Texto de {stem}.", "headings": [], "page_numbers": [1]}],
+        "conversion": {
+            "format_version": 2,
+            "pages": {"total": 5, "native_text": [1], "ocr": [], "without_text": without_text, "unknown": unknown},
+        },
+    }
+    (folder / f"{stem}.json").write_text(json.dumps(payload), encoding="utf-8")
+
+
+def test_incomplete_documents_come_from_the_page_inventory(tmp_path: Path) -> None:
+    """3.19.0: primero las que tienen más páginas sin procesar; las completas no salen."""
+    conversion, state = tmp_path / "Conversión", tmp_path / "state"
+    _paged(conversion, "completo", without_text=[], unknown=[])
+    _paged(conversion, "blanco", without_text=[2, 3, 4], unknown=[])
+    _paged(conversion, "cortado", without_text=[], unknown=[4, 5])
+    update(state, conversion, folders=["c"], read_json=read_conversion_json)
+
+    found = incomplete_documents(state, limit=10, offset=0)
+    page = incomplete_documents(state, limit=1, offset=1)
+    hidden = incomplete_documents(state, visible=lambda output, *_: "blanco" not in output, limit=10, offset=0)
+
+    assert found.status == "ready" and found.total == 2 and found.built_at is not None
+    assert [(d.output, d.source, d.pages_total, d.pages_without_text, d.pages_unknown) for d in found.documents] == [
+        ("c/cortado.md", "cortado.pdf", 5, 0, 2),
+        ("c/blanco.md", "blanco.pdf", 5, 3, 0),
+    ]
+    assert page.total == 2 and [d.output for d in page.documents] == ["c/blanco.md"]
+    assert hidden.total == 1 and [d.output for d in hidden.documents] == ["c/cortado.md"]
+
+
+def test_an_older_index_does_not_say_that_nothing_is_missing(tmp_path: Path) -> None:
+    conversion, state = tmp_path / "Conversión", tmp_path / "state"
+    _paged(conversion, "cortado", without_text=[], unknown=[5])
+    update(state, conversion, folders=["c"], read_json=read_conversion_json)
+    published = current_generation(state)
+    assert published is not None
+    with closing(sqlite3.connect(published)) as conn, conn:
+        conn.execute("ALTER TABLE documents DROP COLUMN pages_unknown")
+        conn.execute("ALTER TABLE documents DROP COLUMN pages_without_text")
+        conn.execute("UPDATE meta SET value = '1.1' WHERE key = 'index_version'")
+
+    old = incomplete_documents(state, limit=10, offset=0)
+    assert (old.status, old.total) == ("missing", 0)
+    assert search_passages(state, "texto", limit=5, offset=0).status == "ready"  # se sigue pudiendo buscar
+
+    update(state, conversion, folders=["c"], read_json=read_conversion_json)
+    assert incomplete_documents(state, limit=10, offset=0).total == 1
 
 
 def test_pointer_outside_the_directory_is_ignored(tmp_path: Path) -> None:

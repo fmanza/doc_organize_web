@@ -25,7 +25,7 @@ from app.domain.documents.errors import (
     OwnerOrderForbiddenError,
     SubfolderInvalidError,
 )
-from app.domain.documents.outputs import output_paths
+from app.domain.documents.outputs import ProjectOutputs
 from app.domain.documents.paths import DocumentNamer, folder_roots
 from app.domain.listing import ListQuery
 from app.domain.locations.errors import FolderNotFoundError
@@ -62,6 +62,7 @@ class DocumentRow:
         created_at: Fecha de creación del fichero; ``None`` si el servidor no la da (Linux) o aún no se escaneó.
         file_permissions: Permisos POSIX en octal; ``None`` en Windows o sin escanear.
         owner_name: Cuenta propietaria; solo si el proyecto la guarda y quien pregunta es ``owner`` (o admin).
+        partial: Convertido a medias: hay salida, pero faltan páginas o hubo errores (doc_organize 3.6.0).
     """
 
     folder: str
@@ -76,6 +77,7 @@ class DocumentRow:
     created_at: datetime | None = None
     file_permissions: str | None = None
     owner_name: str | None = None
+    partial: bool = False
 
 
 def select_folders(project: Project, folder: str | None) -> list[str]:
@@ -169,6 +171,7 @@ def list_documents(
     mime_type: list[str] | None = None,
     subfolder: str | None = None,
     exclusion: EffectiveExclusion | None = None,
+    partial: bool | None = None,
 ) -> tuple[list[DocumentRow], int]:
     """Página de documentos del proyecto (o de una carpeta) y el total, con búsqueda en la ruta relativa a su carpeta,
     filtro por estado de conversión y orden (web 1.3.0, doc_organize 1.2.0).
@@ -177,7 +180,8 @@ def list_documents(
     tampoco se puede ordenar por ella. ``mime_type`` (1.6.0, G43) deja solo los documentos de alguno de esos tipos.
     ``subfolder`` (3.4.0) deja una subcarpeta de la carpeta de origen y lo que cuelga de ella.
     Con ``exclusion`` (la efectiva del proyecto, ADR-017) lo excluido que siga en la caché ni se lista ni cuenta
-    (doc_organize 3.2.0, G47: lo filtra la caché en SQL).
+    (doc_organize 3.2.0, G47: lo filtra la caché en SQL). ``partial`` (3.19.0) deja solo los convertidos a medias, o
+    solo los demás.
 
     Sin orden, o con una sola carpeta, cada caché da su página ya ordenada y se encadenan por carpeta (como siempre).
     Con varias carpetas y otro orden, cada caché da sus ``offset + limit`` primeros y se mezclan: una página profunda
@@ -215,6 +219,7 @@ def list_documents(
                 subfolder=subfolder,
                 excluded=excluded[subpath],
                 patterns=patterns,
+                partial=partial,
             ),
         )
         for subpath, folder_root in roots.items()
@@ -235,6 +240,7 @@ def list_documents(
             subfolder=subfolder,
             excluded=excluded[subpath],
             patterns=patterns,
+            partial=partial,
         )
 
     picked: list[tuple[str, library_cache.CachedDocument]] = []
@@ -257,7 +263,8 @@ def list_documents(
             picked.extend((subpath, entry) for entry in page)
 
     namers = {subpath: DocumentNamer([(subpath, roots[subpath])], source.name) for subpath in roots}
-    rows = [_row(subpath, entry, namers[subpath], include_owner=include_owner) for subpath, entry in picked]
+    outputs = ProjectOutputs(state)
+    rows = [_row(subpath, entry, namers[subpath], outputs, include_owner=include_owner) for subpath, entry in picked]
     return rows, total
 
 
@@ -345,7 +352,12 @@ def _excluded(exclusion: EffectiveExclusion | None, folder: str, root: Path) -> 
 
 
 def _row(
-    subpath: str, entry: library_cache.CachedDocument, namer: DocumentNamer, *, include_owner: bool
+    subpath: str,
+    entry: library_cache.CachedDocument,
+    namer: DocumentNamer,
+    outputs: ProjectOutputs,
+    *,
+    include_owner: bool,
 ) -> DocumentRow:
     """Fila de ``entry`` con su ruta relativa a ``subpath`` y los mensajes sin rutas del servidor."""
     parts = namer.split(entry.path)
@@ -359,11 +371,12 @@ def _row(
         error_message=namer.text(entry.error_message)[:MAX_ERROR_MESSAGE] if entry.error_message else None,
         error_retry_count=entry.error_retry_count,
         updated_at=datetime.fromtimestamp(entry.updated_at, UTC),
-        output_path=output_paths(subpath, relative).markdown if converted else None,
+        output_path=outputs.paths(subpath, relative).markdown if converted else None,
         mime_type=entry.mime_type,
         created_at=datetime.fromtimestamp(entry.created_time, UTC) if entry.created_time is not None else None,
         file_permissions=entry.file_permissions,
         owner_name=entry.owner_name if include_owner else None,
+        partial=entry.partial,
     )
 
 
@@ -532,10 +545,14 @@ def image_for_markdown(settings: Settings, project: Project, markdown: str, refe
 
 @dataclass(frozen=True)
 class OutputAnnotations:
-    """Descripciones automáticas de imagen y secciones de una salida, del JSON de conversión."""
+    """Descripciones automáticas de imagen, secciones e inventario de páginas de una salida, del JSON de conversión.
+
+    ``pages``: ``(total, sin texto, sin procesar)``; ``None`` si el documento no tiene páginas o su JSON no las cuenta.
+    """
 
     image_descriptions: list[str]
     sections: list[str]
+    pages: tuple[int, int, int] | None = None
 
 
 def output_annotations(settings: Settings, project: Project, markdown: str) -> OutputAnnotations:
@@ -557,4 +574,7 @@ def output_annotations(settings: Settings, project: Project, markdown: str) -> O
         return OutputAnnotations(image_descriptions=[], sections=[])
     descriptions = list(dict.fromkeys(d for chunk in record.chunks for d in chunk.image_descriptions))
     sections = list(dict.fromkeys(h for chunk in record.chunks for h in chunk.headings))
-    return OutputAnnotations(image_descriptions=descriptions, sections=sections)
+    pages = None
+    if record.page_total is not None and record.pages_without_text is not None and record.pages_unknown is not None:
+        pages = (record.page_total, record.pages_without_text, record.pages_unknown)
+    return OutputAnnotations(image_descriptions=descriptions, sections=sections, pages=pages)

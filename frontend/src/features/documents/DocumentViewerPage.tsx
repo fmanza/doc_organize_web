@@ -58,6 +58,7 @@ export function DocumentViewerPage() {
   const markdown = useOutputText(projectId, path || null);
   const json = useOutputText(projectId, tab === 'json' && hasJson ? jsonPath : null);
   const annotations = useOutputAnnotations(projectId, hasJson ? path : null);
+  const pages = annotations.data?.pages;
   const generatedLabel = t('documents.viewer.generatedImage');
 
   const view = useMemo(
@@ -113,6 +114,16 @@ export function DocumentViewerPage() {
           )}
         </Group>
       </Group>
+      {pages && pages.unknown > 0 && (
+        <Alert color="yellow">
+          {t('documents.viewer.pagesUnknown', { count: pages.unknown, total: pages.total })}
+        </Alert>
+      )}
+      {pages && pages.without_text > 0 && (
+        <Text size="sm" c="dimmed">
+          {t('documents.viewer.pagesWithoutText', { count: pages.without_text, total: pages.total })}
+        </Text>
+      )}
       <Tabs value={tab} onChange={setTab}>
         <Tabs.List>
           <Tabs.Tab value="markdown">{t('documents.viewer.markdown')}</Tabs.Tab>

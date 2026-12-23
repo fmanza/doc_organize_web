@@ -607,7 +607,14 @@
       "title": "Editar proyecto",
       "renameHint": "Cambiar el nombre no renombra la carpeta de salidas.",
       "captureOwner": "Guardar el propietario de cada fichero",
-      "captureOwnerHint": "Es un dato personal: solo lo ven los propietarios del proyecto. Se aplica desde el siguiente escaneo, y al desactivarlo ese escaneo lo borra de la caché."
+      "captureOwnerHint": "Es un dato personal: solo lo ven los propietarios del proyecto. Se aplica desde el siguiente escaneo, y al desactivarlo ese escaneo lo borra de la caché.",
+      "extensionInOutput": "Conservar la extensión en el nombre de las salidas",
+      "extensionInOutputHint": "«acta.pdf» se guarda como «acta.pdf.md» y no choca con «acta.docx». Lo ya convertido no cambia hasta «Forzar reconversión»."
+    },
+    "extensionPending": {
+      "title": "Hay salidas con el nombre anterior",
+      "body": "El ajuste «Conservar la extensión en el nombre de las salidas» ha cambiado, pero algunas carpetas ya estaban convertidas y siguen como estaban. Para aplicarlo, usa «Forzar reconversión» en el escaneo: borra las salidas y vuelve a convertir todos los documentos.",
+      "link": "Ir al escaneo"
     },
     "members": {
       "title": "Miembros",
@@ -995,6 +1002,9 @@
       "segments": "Tramos",
       "excluded": "Excluidos que se borrarán (subcarpeta excluida o patrón)",
       "excluded_cached": "Documentos de la caché excluidos del escaneo",
+      "partial": "Convertidos a medias",
+      "output_collisions": "Sin convertir por coincidir su salida con la de otro",
+      "deleted": "Ya no están en el origen",
       "sha256": "SHA-256",
       "zip_size_bytes": "Tamaño del ZIP",
       "neutralized_items": "Contenido de terceros neutralizado",
@@ -1239,6 +1249,27 @@
     "total_other": "{{formatted}} documentos.",
     "view": "Ver",
     "viewLabel": "Ver {{path}}",
+    "partial": "A medias",
+    "partialHint": "La conversión terminó incompleta: hay salida, pero faltan páginas o hubo errores.",
+    "partialOnly": "Solo convertidos a medias",
+    "deleted": "Ya no está en el origen",
+    "incomplete": {
+      "show": "Documentos con páginas que faltan",
+      "hide": "Ocultar documentos con páginas que faltan",
+      "title": "Documentos con páginas que faltan",
+      "intro": "Según la última actualización de la búsqueda. Una página sin texto puede estar en blanco o ser solo una imagen; una página sin procesar no está en la conversión.",
+      "missing": "Aún no se sabe: actualiza la búsqueda para contarlas (se actualiza sola al terminar un escaneo).",
+      "building": "La búsqueda se está preparando. Vuelve a intentarlo en un rato.",
+      "link": "Ir a la búsqueda",
+      "empty": "A ningún documento le faltan páginas.",
+      "pages": "Páginas de documentos incompletos",
+      "unknown_one": "{{count}} página sin procesar",
+      "unknown_other": "{{count}} páginas sin procesar",
+      "withoutText_one": "{{count}} página sin texto",
+      "withoutText_other": "{{count}} páginas sin texto",
+      "of_one": "de {{count}} página",
+      "of_other": "de {{count}} páginas"
+    },
     "metadata": {
       "created": "creado {{date}}",
       "permissions": "permisos {{value}}",
@@ -1272,7 +1303,11 @@
       "generatedImage": "Descripción automática de imagen",
       "quoteFound": "La cita de la fuente está resaltada.",
       "quoteMissing": "No se ha encontrado la cita exacta en el documento (pasa a menudo en tablas).",
-      "quoteMissingSection": "No se ha encontrado la cita exacta (pasa a menudo en tablas): se muestra su sección sin resaltar."
+      "quoteMissingSection": "No se ha encontrado la cita exacta (pasa a menudo en tablas): se muestra su sección sin resaltar.",
+      "pagesUnknown_one": "{{count}} página de {{total}} no se llegó a procesar: su contenido no está en este documento. Consulta el original.",
+      "pagesUnknown_other": "{{count}} páginas de {{total}} no se llegaron a procesar: su contenido no está en este documento. Consulta el original.",
+      "pagesWithoutText_one": "{{count}} página de {{total}} no tiene texto: puede estar en blanco o ser solo una imagen.",
+      "pagesWithoutText_other": "{{count}} páginas de {{total}} no tienen texto: pueden estar en blanco o ser solo imágenes."
     },
     "contentSearch": {
       "title": "Buscar en el contenido",
@@ -1358,6 +1393,7 @@
     },
     "policy": {
       "label": "Conservar por defecto",
+      "recommended": "Recomendado: la versión más reciente y, si no, el más antiguo",
       "oldest": "El más antiguo",
       "newest": "El más reciente",
       "shortest": "La ruta más corta"

@@ -31,7 +31,8 @@ POINTER: Final = "current"
 BUILDING_MARK: Final = "building"
 #: Índice por documento de la 3.8.0 y anteriores: se borra al publicar la primera generación.
 LEGACY_SEARCH_DB: Final = "search.db"
-SCHEMA_VERSION: Final = 1
+#: 2 (3.19.0): páginas sin texto y sin procesar de cada documento.
+SCHEMA_VERSION: Final = 2
 #: Versión del índice: esquema y reglas de construcción. Si cambia, la generación nueva se construye desde cero.
 INDEX_VERSION: Final = f"{SCHEMA_VERSION}.{BUILD_VERSION}"
 BATCH: Final = 100
@@ -42,7 +43,8 @@ _SCHEMA: Final = (
     "CREATE TABLE documents (doc_id INTEGER PRIMARY KEY, output TEXT NOT NULL UNIQUE, folder TEXT NOT NULL, "
     "source TEXT, context_key TEXT, title TEXT NOT NULL, md_mtime_ns INTEGER NOT NULL, md_size INTEGER NOT NULL, "
     "json_mtime_ns INTEGER, json_size INTEGER, sha256 TEXT, format_version TEXT, converter_version TEXT, "
-    "page_count INTEGER, pages_seen INTEGER NOT NULL DEFAULT 0, coverage TEXT NOT NULL, "
+    "page_count INTEGER, pages_seen INTEGER NOT NULL DEFAULT 0, pages_without_text INTEGER, pages_unknown INTEGER, "
+    "coverage TEXT NOT NULL, "
     "truncated INTEGER NOT NULL DEFAULT 0, degraded TEXT, reason TEXT, passages INTEGER NOT NULL DEFAULT 0)",
     "CREATE INDEX ix_documents_reason ON documents (reason)",
     "CREATE TABLE passage_rows (rowid INTEGER PRIMARY KEY, doc_id INTEGER NOT NULL, passage_id TEXT NOT NULL, "
@@ -238,6 +240,8 @@ def _index_document(
                 converter_version=record.converter_version,
                 page_count=page_count,
                 pages_seen=len(built.pages_seen),
+                pages_without_text=record.pages_without_text,
+                pages_unknown=record.pages_unknown,
                 coverage=_coverage(record.source_path, built.pages_seen, page_count),
                 truncated=int(built.truncated),
                 degraded=record.degraded,

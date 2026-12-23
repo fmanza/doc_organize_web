@@ -12,7 +12,8 @@ from pathlib import Path
 import pytest
 from PIL import Image, ImageDraw
 
-from app.integrations.doc_organize import ScanProgress, ScanRequest, run_scan
+from app.domain.documents.outputs import output_paths
+from app.integrations.doc_organize import ScanOutcome, ScanProgress, ScanRequest, run_scan
 
 pytestmark = pytest.mark.integration
 
@@ -148,3 +149,45 @@ def test_max_conversions_splits_a_long_scan_into_segments(
     assert all(s.summary["converted"] == 5 and s.summary["remaining"] > 0 for s in segments[:-1])
     assert segments[-1].summary["stopped_reason"] is None
     assert len(list((tmp_path / "salidas").rglob("nota*.md"))) == documents
+
+
+def test_two_formats_with_the_same_name(tmp_path: Path, models_dir: Path) -> None:
+    """web 3.19.0 (doc_organize 3.6.0 y 3.7.0): sin la extensión, el segundo documento no se convierte y el error dice qué
+    hacer en la web; al forzar con ella, cada uno tiene su salida, la anterior desaparece y las rutas que calcula la web
+    son las del disco. Un original que se borra queda marcado y conserva su conversión."""
+    source, conversion = tmp_path / "origen", tmp_path / "salidas" / "Conversión"
+    source.mkdir()
+    for name in ("acta.html", "acta.htm"):
+        (source / name).write_text(f"<html><body><p>Documento {name}</p></body></html>", encoding="utf-8")
+    (tmp_path / "salidas").mkdir()
+    planned: list[list[Path]] = []
+
+    def scan(**options: bool) -> ScanOutcome:
+        request = ScanRequest(
+            folders=[source],
+            output_root=tmp_path / "salidas",
+            state_root=tmp_path / "estado",
+            models_dir=models_dir,
+            use_ocr=False,
+            on_planned=lambda: planned.append(sorted(conversion.rglob("*.md"))),
+            **options,
+        )
+        return run_scan(request, on_progress=lambda _: None, is_cancelled=lambda: False)
+
+    first = scan()
+    assert first.summary["converted"] == 1 and first.summary["output_collisions"] == 1
+    assert [f.collision for f in first.failures] == [True]
+    assert "«Conservar la extensión en el nombre de las salidas»" in first.failures[0].message
+    assert [p.name for p in conversion.rglob("*.md")] == ["acta.md"]
+
+    forced = scan(force=True, extension_in_output=True)
+    assert planned[-1] == []  # al avisar, las salidas con el nombre anterior ya no están
+    assert forced.summary["converted"] == 2 and forced.summary["output_collisions"] == 0 and not forced.failures
+    expected = {output_paths("", name, include_extension=True).markdown for name in ("acta.html", "acta.htm")}
+    assert {p.relative_to(conversion).as_posix() for p in conversion.rglob("*.md")} == expected
+
+    (source / "acta.htm").unlink()
+    after = scan(extension_in_output=True)
+    assert after.summary["deleted"] == 1 and after.summary["converted"] == 0
+    assert (conversion / "acta.htm.md").is_file()
+    assert scan(extension_in_output=True).summary["deleted"] == 0  # solo cuenta los que marca este escaneo

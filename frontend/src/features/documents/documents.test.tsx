@@ -316,6 +316,105 @@ describe('DocumentViewerPage', () => {
     );
   });
 
+  it('dice en el visor qué páginas faltan, sin llamar error a una página sin texto (3.19.0)', async () => {
+    stubWithOutput(
+      {
+        ...session(USER),
+        ...PROJECT_ROUTES,
+        'GET /api/v1/projects/7/outputs/annotations': {
+          body: { image_descriptions: [], sections: [], pages: { total: 9, without_text: 1, unknown: 2 } },
+        },
+      },
+      '# Acta',
+    );
+
+    renderRoute(`/projects/7/documents/view?path=${encodeURIComponent('2024/acta.pdf.md')}`);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('2 páginas de 9 no se llegaron a procesar');
+    expect(screen.getByText(/1 página de 9 no tiene texto: puede estar en blanco/)).toBeInTheDocument();
+  });
+
+  it('marca lo convertido a medias y lo que ya no está, y filtra lo primero en el servidor (3.19.0)', async () => {
+    const row = {
+      folder: '2024',
+      conversion_status: 'success',
+      error_message: null,
+      error_retry_count: 0,
+      updated_at: '2026-11-01T08:00:00Z',
+      output_path: null,
+    };
+    const fetchMock = stubApi({
+      ...session(USER),
+      ...PROJECT_ROUTES,
+      'GET /api/v1/projects/7/documents': {
+        body: {
+          items: [
+            { ...row, path: 'medias.pdf', status: 'new', partial: true },
+            { ...row, path: 'borrado.pdf', status: 'deleted', partial: false },
+          ],
+          total: 2,
+        },
+      },
+    });
+    const user = userEvent.setup();
+
+    renderRoute('/projects/7/documents');
+
+    expect(await screen.findByText('A medias')).toBeInTheDocument();
+    expect(screen.getByText('Ya no está en el origen')).toBeInTheDocument();
+    await user.click(screen.getByRole('switch', { name: 'Solo convertidos a medias' }));
+    await waitFor(() =>
+      expect(
+        callsTo(fetchMock, 'GET', '/api/v1/projects/7/documents').some(
+          (request) => new URL(request.url).searchParams.get('partial') === 'true',
+        ),
+      ).toBe(true),
+    );
+  });
+
+  it.each([
+    ['missing', /Aún no se sabe/],
+    ['ready', /cortado\.pdf/],
+  ])('lista los documentos con páginas que faltan (índice %s, 3.19.0)', async (status, expected) => {
+    const items =
+      status === 'ready'
+        ? [
+            {
+              output_path: '2024/cortado.pdf.md',
+              title: 'Cortado',
+              folder: '2024',
+              path: 'cortado.pdf',
+              pages_total: 9,
+              pages_without_text: 1,
+              pages_unknown: 2,
+            },
+          ]
+        : [];
+    stubApi({
+      ...session(USER),
+      ...PROJECT_ROUTES,
+      'GET /api/v1/projects/7/documents': { body: { items: [], total: 0 } },
+      'GET /api/v1/projects/7/documents/incomplete': {
+        body: { items, total: items.length, indexed_at: null, index_status: status },
+      },
+    });
+    const user = userEvent.setup();
+
+    renderRoute('/projects/7/documents');
+    await user.click(await screen.findByRole('button', { name: 'Documentos con páginas que faltan' }));
+
+    expect(await screen.findByText(expected)).toBeInTheDocument();
+    if (status === 'ready') {
+      expect(
+        screen.getByText('2 páginas sin procesar · 1 página sin texto de 9 páginas'),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: '2024/cortado.pdf' })).toHaveAttribute(
+        'href',
+        '/projects/7/documents/view?path=2024%2Fcortado.pdf.md',
+      );
+    }
+  });
+
   it('si no encuentra la cita, abre la sección y lo dice', async () => {
     stubWithOutput(
       { ...session(USER), ...PROJECT_ROUTES },

@@ -26,11 +26,15 @@ doc_organize 3.2.0 (G47) añade ``CacheExclusions.build(*, roots=(), exclude_pat
 (solo por nombre, también en solo lectura) en ``count_entries``, ``load_cache_page``, ``list_mime_types`` y
 ``list_subfolders``: lo excluido se filtra en SQLite sin leer la caché entera. Aquí se construye con
 ``cache_exclusions`` a partir de rutas absolutas y patrones, para que el dominio no dependa de tipos de doc_organize.
+
+doc_organize 3.6.0 añade ``CacheEntry.partial`` (``bool | None``), el filtro ``partial`` en ``count_entries`` y
+``load_cache_page`` (no en ``list_mime_types`` ni ``list_subfolders``) e ``include_extension`` en ``resolve_output_paths``.
 """
 
 from __future__ import annotations
 
 import asyncio
+import re
 import unicodedata
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
@@ -80,6 +84,7 @@ class CachedDocument:
         created_time: Marca Unix de creación del fichero (``st_birthtime``); ``None`` en Linux o en entradas anteriores.
         file_permissions: Permisos POSIX en octal; ``None`` en Windows o en entradas anteriores.
         owner_name: Cuenta propietaria, solo si el proyecto la guarda (``capture_owner``).
+        partial: La conversión tiene salida, pero incompleta (doc_organize 3.6.0); ``False`` en entradas anteriores.
     """
 
     path: str
@@ -92,6 +97,27 @@ class CachedDocument:
     created_time: float | None = None
     file_permissions: str | None = None
     owner_name: str | None = None
+    partial: bool = False
+
+
+#: Comienzo del error de un documento cuya salida ya es de otro (doc_organize 3.6.0, ``_output_collisions``).
+COLLISION_PREFIX: Final = "No se convierte porque iría a la misma salida que "
+#: Consejos de doc_organize que nombran una opción suya, y lo que hay que hacer en la web.
+_HINTS: Final = (
+    (
+        re.compile(r"Activa `extension_in_output`[^.]*\."),
+        "Activa «Conservar la extensión en el nombre de las salidas» en el proyecto y fuerza la reconversión, o cambia "
+        "el nombre de uno de ellos.",
+    ),
+    (re.compile(r"escanea con `allow_empty_roots`\."), "usa «Vaciar histórico» y vuelve a escanear."),
+)
+
+
+def web_message(message: str) -> str:
+    """Mensaje de doc_organize con sus consejos en términos de la web (las opciones se llaman de otra forma aquí)."""
+    for pattern, advice in _HINTS:
+        message = pattern.sub(advice, message)
+    return message
 
 
 class PathMatcher(Protocol):
@@ -138,10 +164,12 @@ def count_documents(
     subfolder: str | None = None,
     excluded: Sequence[Path] = (),
     patterns: Sequence[str] = (),
+    partial: bool | None = None,
 ) -> int:
     """Entradas de ``cache_db`` bajo ``root`` (0 si la caché aún no existe), filtradas por ``search`` en la ruta relativa
     a ``root``, por estado de conversión y por tipo MIME (alguno de ``mime_type``, 1.6.0). Sin las cubiertas por
-    ``excluded`` (rutas absolutas) y ``patterns`` (3.2.0, G47)."""
+    ``excluded`` (rutas absolutas) y ``patterns`` (3.2.0, G47). ``partial``: solo las que tienen (o no) la salida
+    incompleta (3.6.0)."""
     from doc_organize import CacheManager, CacheNotFoundError
 
     exclude = _exclude(root, excluded, patterns)
@@ -156,6 +184,7 @@ def count_documents(
                     mime_type=list(mime_type) if mime_type else None,
                     folder=subfolder or None,
                     exclude=exclude,
+                    partial=partial,
                 )
             )
 
@@ -179,6 +208,7 @@ def documents_page(
     subfolder: str | None = None,
     excluded: Sequence[Path] = (),
     patterns: Sequence[str] = (),
+    partial: bool | None = None,
 ) -> list[CachedDocument]:
     """Página de ``cache_db`` (vacía si la caché aún no existe), con los mismos filtros, ordenada por ``order_by``
     (por ruta si no se dice otra cosa; empates por ruta y los vacíos al final)."""
@@ -201,19 +231,21 @@ def documents_page(
                 mime_type=list(mime_type) if mime_type else None,
                 folder=subfolder or None,
                 exclude=exclude,
+                partial=partial,
             )
         return [
             CachedDocument(
                 path=entry.file_path,
                 status=entry.status.value,
                 conversion_status=entry.conversion_status.value if entry.conversion_status else None,
-                error_message=entry.error_message,
+                error_message=web_message(entry.error_message) if entry.error_message else entry.error_message,
                 error_retry_count=entry.error_retry_count,
                 updated_at=entry.timestamp,
                 mime_type=entry.mime_type,
                 created_time=entry.created_time,
                 file_permissions=entry.file_permissions,
                 owner_name=entry.owner_name,
+                partial=entry.partial is True,
             )
             for entry in entries
         ]
@@ -335,18 +367,21 @@ def normalize_subfolder(value: str) -> str:
     return str(normalize_cache_folder(value))
 
 
-def output_paths(folder: str, relative: str) -> tuple[str, str, str]:
+def output_paths(folder: str, relative: str, *, include_extension: bool) -> tuple[str, str, str]:
     """``(markdown, json, imágenes)`` de un documento, relativos a ``Conversión/`` (G20, resuelto en 0.12.0).
 
     Usa ``resolve_output_paths``/``resolve_images_dir`` de ``doc_organize.projects.layout`` (sin Docling) sobre una raíz
-    ficticia: solo importa la ruta relativa del documento dentro de su carpeta de origen.
+    ficticia: solo importa la ruta relativa del documento dentro de su carpeta de origen. ``include_extension``: la
+    salida conserva la extensión (``acta.pdf.md``, doc_organize 3.6.0).
     """
     from doc_organize import resolve_images_dir, resolve_output_paths
 
     root = Path("/dow-source")
     output = Path("/dow-output")
     target = output / folder if folder else output
-    markdown, json_path = resolve_output_paths(str(root / relative), target, [str(root)])
+    markdown, json_path = resolve_output_paths(
+        str(root / relative), target, [str(root)], include_extension=include_extension
+    )
     images = resolve_images_dir(markdown)
     markdown_rel, json_rel, images_rel = (p.relative_to(output).as_posix() for p in (markdown, json_path, images))
     return markdown_rel, json_rel, images_rel

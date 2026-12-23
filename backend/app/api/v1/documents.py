@@ -16,6 +16,8 @@ from app.api.v1.listing import DocumentSort, LimitQuery, OffsetQuery, OrderQuery
 from app.api.v1.schemas import (
     DocumentOut,
     DocumentPage,
+    IncompleteDocumentOut,
+    IncompleteDocumentPage,
     MimeTypeList,
     MimeTypeOut,
     SearchHitOut,
@@ -23,9 +25,9 @@ from app.api.v1.schemas import (
     SubfolderList,
     SubfolderOut,
 )
-from app.api.v1.schemas.chat import OutputAnnotations
+from app.api.v1.schemas.chat import OutputAnnotations, OutputPages
 from app.domain.documents import service as documents
-from app.domain.passages.query import VisibleFn, search_passages
+from app.domain.passages.query import VisibleFn, incomplete_documents, search_passages
 from app.domain.passages.store import folder_of, in_project
 from app.domain.projects import exclusions
 from app.domain.projects import service as projects
@@ -95,6 +97,9 @@ def list_documents(
         ),
     ] = None,
     subfolder: SubfolderQuery = None,
+    partial: Annotated[
+        bool | None, Query(description="Solo los convertidos a medias (o, con false, solo los demás; 3.19.0)")
+    ] = None,
 ) -> DocumentPage:
     """Documentos de la caché de doc_organize (por carpeta de origen y ruta si no se pide otro orden), con su estado
     de conversión. La búsqueda mira la ruta relativa a la carpeta, nunca la del servidor. Lo excluido del proyecto que
@@ -114,8 +119,57 @@ def list_documents(
         mime_type=mime_type,
         subfolder=subfolder,
         exclusion=exclusions.effective(db, access.project),
+        partial=partial,
     )
     return DocumentPage(items=[DocumentOut.model_validate(row) for row in rows], total=total)
+
+
+@router.get(
+    "/{project_id}/documents/incomplete",
+    response_model=IncompleteDocumentPage,
+    summary="Documentos a los que les faltan páginas",
+    responses={**_ERRORS, 422: {"description": "La carpeta no es de origen del proyecto (folder_not_saved)"}},
+)
+def list_incomplete_documents(
+    project_id: int,
+    user: CurrentUser,
+    db: DbSession,
+    settings: SettingsDep,
+    folder: Annotated[str | None, Query(max_length=4096, description="Solo esta carpeta de origen")] = None,
+    limit: LimitQuery = 50,
+    offset: OffsetQuery = 0,
+) -> IncompleteDocumentPage:
+    """Documentos convertidos con páginas sin texto o sin procesar (3.19.0), según el inventario del último índice de
+    búsqueda. Es una ruta propia y no un filtro de la lista: los recuentos no están en la caché de doc_organize."""
+    access = projects.get_access(db, project_id, user)
+    project = access.project
+    found = incomplete_documents(
+        state_dir(settings, project.id),
+        visible=output_visibility(
+            project.source_subpaths,
+            documents.select_folders(project, folder),
+            OutputExclusion(project.source_subpaths, exclusions.effective(db, project)),
+        ),
+        limit=limit,
+        offset=offset,
+    )
+    return IncompleteDocumentPage(
+        items=[
+            IncompleteDocumentOut(
+                output_path=d.output,
+                title=d.title,
+                folder=d.folder,
+                path=d.source,
+                pages_total=d.pages_total,
+                pages_without_text=d.pages_without_text,
+                pages_unknown=d.pages_unknown,
+            )
+            for d in found.documents
+        ],
+        total=found.total,
+        indexed_at=found.built_at,
+        index_status=found.status,
+    )
 
 
 @router.get(
@@ -284,11 +338,14 @@ def get_output_annotations(
     settings: SettingsDep,
     path: Annotated[str, Query(max_length=4096, description="Markdown relativo a Conversión/")],
 ) -> OutputAnnotations:
-    """Descripciones automáticas de imagen (para marcarlas en el visor: no son contenido del documento) y secciones,
-    leídas del JSON de conversión (3.9.0). Vacías si el Markdown no tiene JSON."""
+    """Descripciones automáticas de imagen (para marcarlas en el visor: no son contenido del documento), secciones y
+    páginas que faltan (3.19.0), leídas del JSON de conversión (3.9.0). Vacías si el Markdown no tiene JSON."""
     access = projects.get_access(db, project_id, user)
     found = documents.output_annotations(settings, access.project, path)
-    return OutputAnnotations(image_descriptions=found.image_descriptions, sections=found.sections)
+    pages = (
+        OutputPages(total=found.pages[0], without_text=found.pages[1], unknown=found.pages[2]) if found.pages else None
+    )
+    return OutputAnnotations(image_descriptions=found.image_descriptions, sections=found.sections, pages=pages)
 
 
 @router.get(

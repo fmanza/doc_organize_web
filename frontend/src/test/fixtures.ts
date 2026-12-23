@@ -17,6 +17,8 @@ export const PROJECT = {
   last_run: null,
   active_run: false,
   capture_owner: false,
+  extension_in_output: true,
+  extension_in_output_pending: false,
   ai_redact_credentials: true,
   context_versions: 'mark',
   context_versions_across_extensions: false,

@@ -592,3 +592,51 @@ def candidate_documents(
         )
         for o, t, s, tr, cov, n, c in rows
     ]
+
+
+@dataclass(frozen=True)
+class IncompleteDocument:
+    """Documento convertido con páginas sin texto o sin procesar, según el inventario de su conversión."""
+
+    output: str
+    title: str
+    folder: str
+    source: str | None
+    pages_total: int | None
+    pages_without_text: int
+    pages_unknown: int
+
+
+@dataclass(frozen=True)
+class IncompleteDocuments:
+    status: IndexStatus
+    built_at: datetime | None
+    documents: list[IncompleteDocument]
+    total: int
+
+
+def incomplete_documents(
+    project_state: Path, *, visible: VisibleFn | None = None, limit: int, offset: int
+) -> IncompleteDocuments:
+    """Página de documentos a los que les falta alguna página, primero los que tienen más sin procesar (3.19.0).
+
+    Un índice anterior a la 3.19.0 no guarda esos recuentos: cuenta como si no lo hubiera (``missing``) hasta que se
+    actualice, para no decir que no falta nada.
+    """
+    status, path = _status(project_state)
+    if path is None:
+        return IncompleteDocuments(status, None, [], 0)
+    with closing(_open(path, visible)) as conn:
+        columns = {row[1] for row in conn.execute("PRAGMA table_info(documents)")}
+        if "pages_unknown" not in columns:
+            return IncompleteDocuments("building" if is_building(project_state) else "missing", None, [], 0)
+        _, built_at = _meta(conn)
+        where = "(pages_unknown > 0 OR pages_without_text > 0) AND dow_visible(output, source, context_key)"
+        total = int(conn.execute(f"SELECT count(*) FROM documents WHERE {where}").fetchone()[0])  # noqa: S608
+        rows = conn.execute(
+            "SELECT output, title, folder, source, page_count, coalesce(pages_without_text, 0), "  # noqa: S608
+            f"coalesce(pages_unknown, 0) FROM documents WHERE {where} "
+            "ORDER BY coalesce(pages_unknown, 0) DESC, coalesce(pages_without_text, 0) DESC, output LIMIT ? OFFSET ?",
+            (limit, offset),
+        ).fetchall()
+    return IncompleteDocuments("ready", built_at, [IncompleteDocument(*row) for row in rows], total)

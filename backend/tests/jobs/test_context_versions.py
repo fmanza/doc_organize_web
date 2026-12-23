@@ -39,7 +39,7 @@ def versioned(project: Project, migrated: Settings, user_client: TestClient, adm
     conversion = migrated.locations_root / "salidas" / "Proyecto A" / CONVERSION_DIR
     for folder, relative, title, text in VERSIONS:
         (source / folder / relative).write_text(text, encoding="utf-8")
-        paths = output_paths(folder, relative)
+        paths = output_paths(folder, relative, include_extension=False)
         (conversion / paths.markdown).parent.mkdir(parents=True, exist_ok=True)
         (conversion / paths.markdown).write_text(f"# {title}\n\n{text}\n", encoding="utf-8")
         (conversion / paths.json).write_text(json.dumps({"title": title, "chunks": [{"text": text}]}), encoding="utf-8")
@@ -159,7 +159,7 @@ def test_versions_across_formats_when_the_project_asks(
     source = (migrated.locations_root / "origen").resolve()
     conversion = migrated.locations_root / "salidas" / "Proyecto A" / CONVERSION_DIR
     (source / "2024" / "plan v3.docx").write_text("plan de obra tercera", encoding="utf-8")
-    paths = output_paths("2024", "plan v3.docx")
+    paths = output_paths("2024", "plan v3.docx", include_extension=False)
     (conversion / paths.markdown).write_text("# Plan de obra v3\n\nplan de obra tercera\n", encoding="utf-8")
     (conversion / paths.json).write_text(
         json.dumps({"title": "Plan de obra v3", "chunks": [{"text": "plan"}]}), encoding="utf-8"

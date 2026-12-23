@@ -8856,6 +8856,12 @@
             "description": "Cuenta propietaria (1.5.0): solo si el proyecto la guarda y quien pregunta es owner o admin",
             "title": "Owner Name"
           },
+          "partial": {
+            "default": false,
+            "description": "Convertido a medias: hay salida, pero faltan páginas o hubo errores (3.19.0)",
+            "title": "Partial",
+            "type": "boolean"
+          },
           "path": {
             "description": "Ruta del documento relativa a su carpeta",
             "title": "Path",
@@ -11272,6 +11278,115 @@
         "title": "HistoryClearRunOut",
         "type": "object"
       },
+      "IncompleteDocumentOut": {
+        "description": "Documento convertido al que le faltan páginas (3.19.0).",
+        "properties": {
+          "folder": {
+            "description": "Carpeta de origen («» = la raíz de la ubicación)",
+            "title": "Folder",
+            "type": "string"
+          },
+          "output_path": {
+            "description": "Markdown relativo a Conversión/",
+            "title": "Output Path",
+            "type": "string"
+          },
+          "pages_total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages Total"
+          },
+          "pages_unknown": {
+            "description": "No se llegaron a procesar",
+            "title": "Pages Unknown",
+            "type": "integer"
+          },
+          "pages_without_text": {
+            "description": "Sin texto: puede ser una página en blanco",
+            "title": "Pages Without Text",
+            "type": "integer"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Original, relativo a su carpeta; nulo si su conversión no lo dice",
+            "title": "Path"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "output_path",
+          "title",
+          "folder",
+          "path",
+          "pages_total",
+          "pages_without_text",
+          "pages_unknown"
+        ],
+        "title": "IncompleteDocumentOut",
+        "type": "object"
+      },
+      "IncompleteDocumentPage": {
+        "description": "Página de documentos incompletos, primero los que tienen más páginas sin procesar.",
+        "properties": {
+          "index_status": {
+            "description": "Como en la búsqueda: con missing hay que actualizar el índice para saberlo",
+            "enum": [
+              "ready",
+              "missing",
+              "building"
+            ],
+            "title": "Index Status",
+            "type": "string"
+          },
+          "indexed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Indexed At"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/IncompleteDocumentOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "indexed_at",
+          "index_status"
+        ],
+        "title": "IncompleteDocumentPage",
+        "type": "object"
+      },
       "InstanceCapabilities": {
         "description": "Ficha de capacidades publicada por los workers: ``pending`` mientras el worker vivo no las ha calculado;\n``no_worker`` si no hay worker vivo (con las últimas conocidas, si las hay).",
         "properties": {
@@ -12962,7 +13077,7 @@
         "type": "object"
       },
       "OutputAnnotations": {
-        "description": "Lo que el visor necesita para marcar un documento convertido: descripciones automáticas de imagen (no son\ncontenido del documento) y secciones.",
+        "description": "Lo que el visor necesita para marcar un documento convertido: descripciones automáticas de imagen (no son\ncontenido del documento), secciones y qué páginas faltan.",
         "properties": {
           "image_descriptions": {
             "items": {
@@ -12970,6 +13085,17 @@
             },
             "title": "Image Descriptions",
             "type": "array"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutputPages"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nulo si el documento no tiene páginas o se convirtió antes del formato 2 (3.19.0)"
           },
           "sections": {
             "items": {
@@ -12984,6 +13110,32 @@
           "sections"
         ],
         "title": "OutputAnnotations",
+        "type": "object"
+      },
+      "OutputPages": {
+        "description": "Páginas de un documento convertido (3.19.0). Una página sin texto puede estar en blanco: no siempre es un fallo.",
+        "properties": {
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "unknown": {
+            "description": "No se llegaron a procesar: su contenido no está en la conversión",
+            "title": "Unknown",
+            "type": "integer"
+          },
+          "without_text": {
+            "description": "Sin capa de texto ni texto de OCR",
+            "title": "Without Text",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "without_text",
+          "unknown"
+        ],
+        "title": "OutputPages",
         "type": "object"
       },
       "PasswordChange": {
@@ -14269,6 +14421,18 @@
             "title": "Destination Subpath",
             "type": "string"
           },
+          "extension_in_output": {
+            "default": false,
+            "description": "Las salidas conservan la extensión del original: acta.pdf.md (3.19.0)",
+            "title": "Extension In Output",
+            "type": "boolean"
+          },
+          "extension_in_output_pending": {
+            "default": false,
+            "description": "Solo en el detalle: hay carpetas convertidas con el otro nombre; hace falta «Forzar reconversión» (3.19.0)",
+            "title": "Extension In Output Pending",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -14404,7 +14568,7 @@
       },
       "ProjectUpdate": {
         "additionalProperties": false,
-        "description": "Edición parcial: renombrar (solo en la BD), descripción, carpetas de origen y si se guarda el propietario.",
+        "description": "Edición parcial: renombrar (solo en la BD), descripción, carpetas de origen, si se guarda el propietario\ny si las salidas conservan la extensión.",
         "properties": {
           "capture_owner": {
             "anyOf": [
@@ -14429,6 +14593,18 @@
               }
             ],
             "title": "Description"
+          },
+          "extension_in_output": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Conservar la extensión en el nombre de las salidas (acta.pdf.md), para que acta.pdf y acta.docx no compartan una. Lo ya convertido no cambia hasta «Forzar reconversión» (3.19.0)",
+            "title": "Extension In Output"
           },
           "name": {
             "anyOf": [
@@ -15806,6 +15982,12 @@
             "title": "Exclusions",
             "type": "object"
           },
+          "extension_in_output": {
+            "default": false,
+            "description": "Ajuste del proyecto al encolar: las salidas conservan la extensión (3.19.0)",
+            "title": "Extension In Output",
+            "type": "boolean"
+          },
           "extract_images": {
             "default": false,
             "title": "Extract Images",
@@ -15913,6 +16095,17 @@
               }
             ],
             "title": "Converted"
+          },
+          "deleted": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted"
           },
           "discovery_duration_seconds": {
             "anyOf": [
@@ -16118,6 +16311,17 @@
             ],
             "title": "Output Bytes"
           },
+          "output_collisions": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Collisions"
+          },
           "output_files": {
             "anyOf": [
               {
@@ -16128,6 +16332,17 @@
               }
             ],
             "title": "Output Files"
+          },
+          "partial": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partial"
           },
           "scanned": {
             "anyOf": [
@@ -20963,7 +21178,7 @@
   },
   "info": {
     "title": "doc_organize_web",
-    "version": "3.18.8"
+    "version": "3.19.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -27073,6 +27288,24 @@
               "description": "Solo esta subcarpeta de la carpeta de origen y lo que cuelga de ella (3.4.0)",
               "title": "Subfolder"
             }
+          },
+          {
+            "description": "Solo los convertidos a medias (o, con false, solo los demás; 3.19.0)",
+            "in": "query",
+            "name": "partial",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Solo los convertidos a medias (o, con false, solo los demás; 3.19.0)",
+              "title": "Partial"
+            }
           }
         ],
         "responses": {
@@ -27100,6 +27333,90 @@
           }
         },
         "summary": "Documentos del proyecto",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/documents/incomplete": {
+      "get": {
+        "description": "Documentos convertidos con páginas sin texto o sin procesar (3.19.0), según el inventario del último índice de\nbúsqueda. Es una ruta propia y no un filtro de la lista: los recuentos no están en la caché de doc_organize.",
+        "operationId": "list_incomplete_documents_api_v1_projects__project_id__documents_incomplete_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Solo esta carpeta de origen",
+            "in": "query",
+            "name": "folder",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 4096,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Solo esta carpeta de origen",
+              "title": "Folder"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncompleteDocumentPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "404": {
+            "description": "Proyecto no encontrado (o sin acceso)"
+          },
+          "422": {
+            "description": "La carpeta no es de origen del proyecto (folder_not_saved)"
+          }
+        },
+        "summary": "Documentos a los que les faltan páginas",
         "tags": [
           "documents"
         ]
@@ -27850,7 +28167,7 @@
     },
     "/api/v1/projects/{project_id}/outputs/annotations": {
       "get": {
-        "description": "Descripciones automáticas de imagen (para marcarlas en el visor: no son contenido del documento) y secciones,\nleídas del JSON de conversión (3.9.0). Vacías si el Markdown no tiene JSON.",
+        "description": "Descripciones automáticas de imagen (para marcarlas en el visor: no son contenido del documento), secciones y\npáginas que faltan (3.19.0), leídas del JSON de conversión (3.9.0). Vacías si el Markdown no tiene JSON.",
         "operationId": "get_output_annotations_api_v1_projects__project_id__outputs_annotations_get",
         "parameters": [
           {

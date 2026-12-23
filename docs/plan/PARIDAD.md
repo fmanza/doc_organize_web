@@ -89,6 +89,7 @@ ejecuciones encoladas con progreso por SSE (ADR-008): el run sobrevive al cierre
 |---|---|
 | Escaneo que se cancela al cerrar la pestaña (WebSocket) | Sustituido a propósito: el run sigue en el worker (ADR-008) |
 | Deduplicar dentro del escaneo moviendo en el origen | Sustituido por vista previa + aplicar grupos confirmados (ADR-009, G6) |
+| Nombre de las salidas sin la extensión (`acta.md`) | Por proyecto, con la extensión (`acta.pdf.md`) en los nuevos: dos formatos del mismo documento no comparten salida (web 3.19) |
 | Quitar de la lista una carpeta ya escaneada (prohibido en la web integrada) | Permitido al propietario con aviso: sus salidas siguen en el destino (decisión de la Fase 4) |
 | Carpetas guardadas libres (cualquier subcarpeta del origen) | Las carpetas guardadas son las carpetas de origen del proyecto, sin anidar: la ruta de cada salida depende de la carpeta escaneada (Fase 4) |
 | Rutas libres desde `Path.home()` en el explorador | Sustituido por ubicaciones registradas por un admin (ADR-007) |

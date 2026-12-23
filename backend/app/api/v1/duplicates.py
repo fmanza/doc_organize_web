@@ -10,7 +10,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query
 
-from app.api.deps import CurrentUser, DbSession
+from app.api.deps import CurrentUser, DbSession, SettingsDep
 from app.api.v1.listing import GroupSort, LimitQuery, OffsetQuery, OrderQuery, SearchQuery, listing
 from app.api.v1.schemas import (
     DuplicateGroupOut,
@@ -20,7 +20,7 @@ from app.api.v1.schemas import (
     RunBrief,
 )
 from app.db.models import DuplicateGroupRow
-from app.domain.documents.outputs import output_paths
+from app.domain.documents.outputs import ProjectOutputs
 from app.domain.duplicates import service as duplicates
 from app.domain.duplicates.service import member_key
 from app.domain.projects import service as projects
@@ -34,7 +34,7 @@ _ERRORS: dict[int | str, dict[str, Any]] = {
 }
 
 
-def _group_out(row: DuplicateGroupRow) -> DuplicateGroupOut:
+def _group_out(row: DuplicateGroupRow, outputs: ProjectOutputs) -> DuplicateGroupOut:
     return DuplicateGroupOut(
         group_id=row.group_id,
         reason=row.reason,
@@ -50,7 +50,7 @@ def _group_out(row: DuplicateGroupRow) -> DuplicateGroupOut:
                 modified_at=datetime.fromtimestamp(float(m["modified_time"]), UTC),
                 sha256=m["sha256"],
                 canonical=m["canonical"],
-                output_path=output_paths(m["folder"], m["path"]).markdown,
+                output_path=outputs.paths(m["folder"], m["path"]).markdown,
             )
             for m in row.members
         ],
@@ -67,6 +67,7 @@ def list_duplicate_groups(
     run_id: str,
     user: CurrentUser,
     db: DbSession,
+    settings: SettingsDep,
     reason: Annotated[
         Literal["exact_duplicate", "version_conflict", "fuzzy_name_match", "same_content", "semantic_content_match"]
         | None,
@@ -83,7 +84,10 @@ def list_duplicate_groups(
     rows, total = duplicates.list_groups(
         db, run.id, reason=reason, limit=limit, offset=offset, listing=listing(q, sort, order)
     )
-    return DuplicateGroupPage(run=RunBrief.model_validate(run), items=[_group_out(r) for r in rows], total=total)
+    outputs = ProjectOutputs(projects.state_dir(settings, run.project_id or 0))
+    return DuplicateGroupPage(
+        run=RunBrief.model_validate(run), items=[_group_out(r, outputs) for r in rows], total=total
+    )
 
 
 @router.get(
