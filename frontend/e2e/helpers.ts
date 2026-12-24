@@ -44,7 +44,13 @@ export async function ensureLocation(
   if (options.rw) {
     await dialog.getByText('Lectura y escritura', { exact: true }).click();
   }
+  // Sin esperar la respuesta, una alerta que ya estuviera en el diálogo hacía recargar con el alta a medias.
+  const answered = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/v1/locations',
+  );
   await dialog.getByRole('button', { name: 'Registrar ubicación' }).click();
+  await answered;
   const available = page.getByRole('row', { name: new RegExp(name) }).getByText('Disponible');
   // Con varios workers, otro pudo registrarla a la vez: este recibe «nombre repetido» y su lista no se refresca. El
   // diálogo puede mostrar más de una alerta (o verse a la vez la fila): basta con el primero.

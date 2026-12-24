@@ -6,6 +6,8 @@
   modelo de clasificar, alcance de la IA o un perfil sin guardar) con ``dry_run_classify``, **sin guardar nada**, y lo
   compara con la evaluación del contexto actual. Con IA, ``max_documents`` acota los documentos enviados; se cancela
   entre documentos. Se audita, porque el contenido puede salir hacia la IA.
+- **Comparar palabras clave** (``context_keyword_compare``, 3.20.0): todos los documentos con las dos formas de buscar
+  las palabras clave, sin IA y sin guardar nada.
 """
 
 from __future__ import annotations
@@ -14,13 +16,13 @@ from dataclasses import replace
 
 from app.db.models import Project
 from app.domain.context import quality
-from app.domain.context.errors import GoldNotFoundError
+from app.domain.context.errors import DECISIONS_UNREADABLE, GoldNotFoundError
 from app.domain.identity import audit
 from app.domain.identity.audit import AuditAction
-from app.domain.runs.operations import ContextDryRunParams, ContextEvaluateParams
-from app.domain.runs.results import ContextDryRunResult, ContextEvaluateResult
+from app.domain.runs.operations import ContextDryRunParams, ContextEvaluateParams, ContextKeywordCompareParams
+from app.domain.runs.results import ContextDryRunResult, ContextEvaluateResult, ContextKeywordCompareResult
 from app.integrations.doc_organize import evaluation as library
-from app.integrations.doc_organize.context import TemplateInvalidError
+from app.integrations.doc_organize.context import DecisionsUnreadableError, TemplateInvalidError
 from app.integrations.doc_organize.projects import DocOrganizeOperationError
 from app.jobs.context import JobCancelled, JobContext, JobFailed
 from app.jobs.operations.common import WORKER_CONTEXT, require_project
@@ -45,6 +47,8 @@ def run_evaluate(ctx: JobContext, params: ContextEvaluateParams, project: Projec
         report = library.evaluate(output, folders, spec, name=project.name, created_at=project.created_at)
     except library.GoldInvalidError as exc:
         raise JobFailed("gold_invalid", f"La referencia no sirve: {exc}") from None
+    except DecisionsUnreadableError:
+        raise JobFailed("decisions_unreadable", DECISIONS_UNREADABLE) from None
     except DocOrganizeOperationError as exc:
         raise JobFailed("context_failed", str(exc)) from None
     ctx.progress("done", 1, 1)
@@ -77,6 +81,7 @@ def run_dry_run(ctx: JobContext, params: ContextDryRunParams, project: Project |
         profile_markdown=params.profile_markdown,
         versions=project.context_versions,
         version_across_extensions=project.context_versions_across_extensions,
+        keyword_match=project.keyword_match,
     )
 
     def on_progress(phase: str, processed: int, total: int | None) -> None:
@@ -91,6 +96,8 @@ def run_dry_run(ctx: JobContext, params: ContextDryRunParams, project: Project |
         raise JobFailed(
             "template_invalid", f"La plantilla o el manifiesto no son válidos: {namer.text(str(exc))}"
         ) from None
+    except DecisionsUnreadableError:
+        raise JobFailed("decisions_unreadable", DECISIONS_UNREADABLE) from None
     except DocOrganizeOperationError as exc:
         raise JobFailed("context_failed", str(exc)) from None
     if comparison is None:
@@ -126,3 +133,54 @@ def run_dry_run(ctx: JobContext, params: ContextDryRunParams, project: Project |
         db.commit()
     ctx.progress("done", 1, 1)
     return result
+
+
+def run_keyword_compare(
+    ctx: JobContext, params: ContextKeywordCompareParams, project: Project | None
+) -> ContextKeywordCompareResult:
+    """Clasifica con las dos formas de buscar las palabras clave y dice qué documentos cambiarían. No guarda nada."""
+    project = require_project(project)
+    output, folders, namer = context_folders(ctx, project)
+    gold = None
+    if quality.read_gold(ctx.settings, project) is not None:  # con Excel subido, además se mide cuánto acierta cada una
+        gold = _gold(ctx, project, "xlsx")
+    request = library.KeywordCompareRequest(
+        name=project.name,
+        created_at=project.created_at,
+        output_root=output,
+        folders=folders,
+        manifest_markdown=params.template_markdown,
+        template_name=params.template_name,
+        candidate_domains=params.domains if params.catalog == "domains" else None,
+        threshold=params.threshold,
+        versions=project.context_versions,
+        version_across_extensions=project.context_versions_across_extensions,
+        gold=gold,
+    )
+    ctx.check_cancelled()
+    try:
+        comparison = library.compare_keyword_match(
+            request,
+            on_progress=lambda phase, processed, total: ctx.progress(phase, processed, total),
+            is_cancelled=lambda: ctx.cancelled,
+        )
+    except library.GoldInvalidError as exc:
+        raise JobFailed("gold_invalid", f"La referencia no sirve: {exc}") from None
+    except TemplateInvalidError as exc:
+        raise JobFailed("template_invalid", f"El catálogo no es válido: {namer.text(str(exc))}") from None
+    except DecisionsUnreadableError:
+        raise JobFailed("decisions_unreadable", DECISIONS_UNREADABLE) from None
+    except DocOrganizeOperationError as exc:
+        raise JobFailed("context_failed", str(exc)) from None
+    if comparison is None:
+        raise JobCancelled()
+    ctx.progress("done", 1, 1)
+    return ContextKeywordCompareResult.model_validate(
+        comparison
+        | {
+            "current": project.keyword_match,
+            "catalog": params.catalog,
+            "template_name": params.template_name,
+            "threshold": params.threshold,
+        }
+    )

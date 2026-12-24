@@ -262,3 +262,57 @@ def test_3004_downgrade_with_ai_turns_and_chat_runs(settings: Settings) -> None:
         assert conn.exec_driver_sql("SELECT run_id FROM ai_usage").scalars().all() == [None]
         assert conn.exec_driver_sql("PRAGMA foreign_key_check").all() == []
     command.upgrade(config, "head")
+
+
+def test_3012_keeps_the_projects_and_what_hangs_from_them(settings: Settings) -> None:
+    """``3012`` rehace la tabla ``projects`` (SQLite no añade un ``CHECK`` de otra forma): ni la subida ni la bajada
+    pueden llevarse en cascada los miembros o las ejecuciones, y los proyectos que había quedan con ``substring``."""
+    from sqlalchemy import text
+    from sqlalchemy.exc import IntegrityError
+    from sqlalchemy.orm import Session
+
+    from app.db import models
+
+    config = _config()
+    command.upgrade(config, "head")
+    with Session(get_engine()) as db:
+        role_id = db.execute(text("SELECT id FROM roles LIMIT 1")).scalar_one()
+        user = models.User(username="ana", display_name="Ana", password_hash="x", role_id=role_id)
+        project = models.Project(
+            tenant_id=1,
+            name="Proyecto",
+            source_subpaths=[],
+            destination_subpath="",
+            status="deleted",
+            keyword_match="word",
+        )
+        db.add_all([user, project])
+        db.flush()
+        db.add(models.ProjectMember(project_id=project.id, user_id=user.id, role="owner"))
+        db.add(models.Run(id="r-1", project_id=project.id, operation="noop", queue="cpu", params={}))
+        db.commit()
+
+    def _related() -> tuple[int, int, int]:
+        with get_engine().connect() as conn:
+            projects, members, runs = (
+                conn.exec_driver_sql(sql).scalar_one()
+                for sql in (
+                    "SELECT count(*) FROM projects WHERE name = 'Proyecto'",
+                    "SELECT count(*) FROM project_members m JOIN projects p ON p.id = m.project_id",
+                    "SELECT count(*) FROM runs r JOIN projects p ON p.id = r.project_id",
+                )
+            )
+            return projects, members, runs
+
+    assert _related() == (1, 1, 1)
+    command.downgrade(config, "3011")
+    assert _related() == (1, 1, 1)
+    assert "keyword_match" not in _columns("projects")
+
+    command.upgrade(config, "head")
+    assert _related() == (1, 1, 1)
+    with get_engine().connect() as conn:
+        assert conn.exec_driver_sql("SELECT keyword_match FROM projects").scalar_one() == "substring"
+        with pytest.raises(IntegrityError):
+            conn.exec_driver_sql("UPDATE projects SET keyword_match = 'otra'")
+        conn.rollback()

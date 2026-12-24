@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import logging
 import os
 import tempfile
 from dataclasses import dataclass
@@ -18,21 +19,26 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
 
+from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.db.models import Project, User
+from app.db.models import Project, ProjectContext, Run, User
 from app.domain.context.errors import GoldInvalidError, GoldNotFoundError
 from app.domain.identity import audit
 from app.domain.identity.audit import AuditAction, RequestContext
 from app.domain.projects.service import state_dir
 from app.domain.runs.operations import (
+    ContextBuildParams,
     ContextDryRunParams,
     ContextEvaluateParams,
+    ContextKeywordCompareParams,
     TaxonomyAgentParams,
     TaxonomyCheckParams,
 )
 from app.integrations.doc_organize import evaluation as library
+
+logger = logging.getLogger(__name__)
 
 #: Tamaño máximo del Excel de referencia.
 MAX_GOLD_BYTES: Final = 5 * 1024 * 1024
@@ -81,12 +87,30 @@ def gold_spec(settings: Settings, project: Project, source: library.GoldSource) 
 
 
 def read_gold(settings: Settings, project: Project) -> Gold | None:
-    """La referencia subida, o ``None``."""
+    """La referencia subida, o ``None`` (también si ``gold.json`` está dañado: basta con volver a subirla)."""
     meta = _folder(settings, project) / GOLD_META
     if not meta.is_file() or not (_folder(settings, project) / GOLD_FILE).is_file():
         return None
-    data: dict[str, Any] = json.loads(meta.read_text(encoding="utf-8"))
-    return Gold(**data)
+    try:
+        data: dict[str, Any] = json.loads(meta.read_text(encoding="utf-8"))
+        return Gold(**data)
+    except (ValueError, TypeError) as exc:
+        logger.warning(
+            "La configuración de la referencia no se puede leer: se trata como si no hubiera",
+            extra={"project_id": project.id, "error": type(exc).__name__},
+        )
+        return None
+
+
+def _write_atomic(path: Path, text: str) -> None:
+    descriptor, temporary = tempfile.mkstemp(dir=path.parent, prefix=".gold-", suffix=".json")
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        os.replace(temporary, path)
+    finally:
+        with contextlib.suppress(OSError):
+            os.unlink(temporary)
 
 
 def upload_gold(
@@ -144,7 +168,7 @@ def upload_gold(
         uploaded_at=datetime.now(UTC).isoformat(timespec="seconds"),
         uploaded_by=actor.username,
     )
-    (folder / GOLD_META).write_text(json.dumps(gold.__dict__, ensure_ascii=False), encoding="utf-8")
+    _write_atomic(folder / GOLD_META, json.dumps(gold.__dict__, ensure_ascii=False))
     audit.record(
         db,
         action=AuditAction.PROJECT_GOLD_UPLOAD,
@@ -287,3 +311,57 @@ def validate_audit(db: Session, project: Project) -> None:
     from app.domain.context.service import get_context
 
     get_context(db, project)
+
+
+def _last_build(db: Session, project: Project, row: ProjectContext) -> ContextBuildParams | None:
+    """Los parámetros de la construcción del contexto actual; ``None`` si el run ya no está o no se pueden leer."""
+    run = db.get(Run, row.built_by_run_id) if row.built_by_run_id else None
+    if run is None or run.project_id != project.id or run.operation != "context_build":
+        return None
+    try:
+        return ContextBuildParams.model_validate(run.params)
+    except ValidationError:
+        return None
+
+
+def validate_keyword_compare(
+    db: Session, settings: Settings, project: Project, *, actor: User
+) -> ContextKeywordCompareParams:
+    """Al encolar la comparación de palabras clave: el catálogo y el umbral con los que se construyó el contexto. Si su
+    ejecución ya no está, los vigentes, con el umbral por defecto.
+
+    Raises:
+        ContextNotFoundError: Sin contexto.
+        InvalidContextBuildError: «Por carpetas» no usa palabras clave, o ya no está la plantilla o el manifiesto.
+    """
+    from app.domain.context import templates
+    from app.domain.context.errors import InvalidContextBuildError, TemplateNotFoundError
+    from app.domain.context.service import get_context, read_manifest
+
+    row = get_context(db, project)
+    if row.catalog_kind == "discover":
+        raise InvalidContextBuildError("El contexto está construido «Por carpetas», que no usa palabras clave.")
+    build = _last_build(db, project, row)
+    threshold = build.threshold if build is not None else 0.5
+    if row.catalog_kind == "domains":
+        names = build.domains if build is not None else [str(domain["name"]) for domain in row.domains]
+        return ContextKeywordCompareParams(catalog="domains", domains=names, threshold=threshold)
+    markdown = build.template_markdown if build is not None else None
+    if row.catalog_kind == "template" and row.taxonomy_template_name is not None:
+        if markdown is None:
+            try:
+                markdown = templates.template_markdown(db, actor, row.taxonomy_template_name)
+            except TemplateNotFoundError:
+                raise InvalidContextBuildError(f"No existe la plantilla «{row.taxonomy_template_name}».") from None
+        return ContextKeywordCompareParams(
+            catalog="template",
+            template_name=row.taxonomy_template_name,
+            threshold=threshold,
+            template_markdown=markdown,
+        )
+    if markdown is None:
+        manifest = read_manifest(settings, project)
+        if manifest.markdown is None or manifest.error:
+            raise InvalidContextBuildError(manifest.error or "El proyecto no tiene manifiesto de taxonomía.")
+        markdown = manifest.markdown
+    return ContextKeywordCompareParams(catalog="manifest", threshold=threshold, template_markdown=markdown)

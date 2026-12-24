@@ -89,13 +89,28 @@ distintos**. Conviene conocer los dos, porque una buena palabra clave en uno pue
 
 1. Los **términos** de un valor son las palabras de su `slug` más cada una de sus `keywords`.
 2. Se busca cada término como texto, sin distinguir mayúsculas ni tildes, en el **nombre del fichero y todo su texto
-   convertido**. Se encuentra también dentro de otras palabras: «riesgo» está en «riesgos».
+   convertido**. Por defecto se encuentra también dentro de otras palabras: «riesgo» está en «riesgos»
+   ([se puede cambiar](#dentro-de-otras-palabras-o-completas)).
 3. **Puntuación = términos encontrados ÷ términos del valor.** En el dominio se suman 0,25 si la carpeta inmediata
    del documento se llama como el `slug`.
 4. Gana el valor con más puntuación, si llega al **umbral** de la construcción (0,5 por defecto). Si dos empatan, gana
    el primero del catálogo. Si ninguno llega, el eje queda «sin-clasificar».
 
-Por ejemplo, con este valor:
+#### Dentro de otras palabras o completas
+
+Desde la 3.20.0 cada proyecto elige cómo se buscan los términos en estos dos ejes:
+
+| Forma | Qué encuentra | Inconveniente |
+|---|---|---|
+| **También dentro de otras palabras** (por defecto) | `acta` en «acta» y en «contacta»; `riesgo` en «riesgos» | Encuentra palabras que no tienen que ver |
+| **Solo palabras y frases completas** | `acta` en «acta», no en «contacta» | `riesgo` no encuentra «riesgos»: hay que añadir cada variante, y cada término añadido sube el listón |
+
+La forma de siempre se mantiene por defecto porque las plantillas están escritas para ella: con palabras completas,
+algunos documentos bien clasificados pueden dejar de estarlo. Antes de cambiarla, compara las dos con tus documentos en
+[Calidad](contexto.md#calidad). La cambia el propietario en
+[«Editar» del proyecto](proyectos.md#palabras-clave-del-catálogo) y se aplica en la siguiente construcción.
+
+Con las dos formas, por ejemplo, con este valor:
 
 ```yaml
 - slug: continuidad
@@ -120,7 +135,7 @@ De ahí salen las reglas para escribir valores de dominio y tipo que funcionen:
 - **Evita las palabras que salen en casi todos los documentos** de la colección, como «seguridad», «gestión»,
   «norma», «plan», «política» o «procedimiento». Puntúan en todos los valores y producen empates. En una colección real
   de un sistema de gestión, «seguridad» aparecía en el 77 % de los documentos y «política» en el 51 %.
-- **Cuidado con las palabras cortas**, porque se encuentran dentro de otras: «acta» en «contacta», «norma» en
+- **Cuidado con las palabras cortas**, porque por defecto se encuentran dentro de otras: «acta» en «contacta», «norma» en
   «normal», «plan» en «plantilla», «ley» en «leyenda». Prefiere frases.
 - **Las palabras del slug también cuentan.** `compromiso-mejora-continua` son tres términos. Un prefijo numérico como
   `01-gobernanza` añade el término «01», que está en cualquier fecha. Usa slugs de una o dos palabras con significado.
@@ -152,7 +167,8 @@ documento recibe hasta 5 valores. Con `rules: false`, el eje no se rellena por r
 **Comprobar manifiesto**, en el bloque del manifiesto, clasifica por reglas todos los documentos convertidos con el
 texto del editor (aunque no esté guardado), sin IA, sin guardar nada y con el umbral 0,5. **Comprobar plantilla**, con
 el catálogo «Plantilla», hace lo mismo con la plantilla elegida, sin copiarla al manifiesto. Los dos necesitan permiso
-para construir el contexto.
+para construir el contexto. Buscan las palabras clave como diga el
+[ajuste del proyecto](proyectos.md#palabras-clave-del-catálogo).
 
 El resultado da, por eje:
 

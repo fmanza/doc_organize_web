@@ -262,7 +262,7 @@ describe('ContextPage', () => {
     expect(within(below).getByText('Reglas: facturas (40 %)')).toBeInTheDocument();
     expect(within(below).getByText('Autor: Luis · Idioma: es')).toBeInTheDocument();
     const missing = screen.getByText('2024/b.pdf').closest('tr') as HTMLElement;
-    expect(within(missing).getByText('Sin convertir')).toBeInTheDocument();
+    expect(within(missing).getByText('Conversión incompleta')).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Motivo' })).toBeInTheDocument();
     expect(screen.queryByText(/Reconstruye el contexto para ver por qué/)).not.toBeInTheDocument();
   });

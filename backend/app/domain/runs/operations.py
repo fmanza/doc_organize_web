@@ -388,6 +388,20 @@ class ContextAuditParams(_Params):
     operation: Literal["context_audit"] = "context_audit"
 
 
+class ContextKeywordCompareParams(_Params):
+    """Comparar las dos formas de buscar las palabras clave (3.20.0, ``keyword_match``): clasifica todos los documentos
+    con ``substring`` y con ``word``, sin IA y **sin guardar nada**, con el catálogo de la última construcción.
+
+    El catálogo y el umbral los fija la API al encolar (los valores del cliente se descartan)."""
+
+    operation: Literal["context_keyword_compare"] = "context_keyword_compare"
+    catalog: Literal["domains", "template", "manifest"] = "manifest"
+    template_name: TemplateName | None = None
+    domains: list[Annotated[str, Field(min_length=1, max_length=128)]] = Field(default_factory=list, max_length=100)
+    threshold: float = Field(default=0.5, ge=0, le=1)
+    template_markdown: str | None = Field(default=None, max_length=MAX_TEMPLATE_BYTES)
+
+
 class ChatAnswerParams(_Params):
     """Turno del chat con IA (fase 13, cola ``chat``): pregunta, resumen o comparación. **No se encola por** ``POST
     /runs``: lo crea ``POST …/conversations/{cid}/turns`` y no lleva texto (lo lee el worker del turno, privado de su
@@ -428,7 +442,8 @@ RunParams = Annotated[
     | TaxonomyAgentParams
     | TaxonomyCheckParams
     | ContextReviewAgentParams
-    | ContextAuditParams,
+    | ContextAuditParams
+    | ContextKeywordCompareParams,
     Field(discriminator="operation"),
 ]
 #: Lo que ejecuta el worker: ``RunParams`` y las operaciones internas (los turnos del chat con IA).
@@ -454,6 +469,7 @@ JobParams = Annotated[
     | TaxonomyCheckParams
     | ContextReviewAgentParams
     | ContextAuditParams
+    | ContextKeywordCompareParams
     | ChatAnswerParams
     | UploadCheckParams,
     Field(discriminator="operation"),
@@ -518,6 +534,7 @@ OPERATIONS: Final[dict[str, OperationSpec]] = {
     "taxonomy_check": OperationSpec(min_role="editor"),
     "context_review_agent": OperationSpec(min_role="editor"),
     "context_audit": OperationSpec(min_role="viewer"),
+    "context_keyword_compare": OperationSpec(min_role="editor"),
     # Chat con IA (fase 13): cualquier miembro, en su propia cola (``worker-chat`` sin Docling); solo por el chat.
     "chat_answer": OperationSpec(min_role="viewer", queue="chat"),
     # Subidas (web 3.17): solo por ``…/uploads/{batch_id}/check``; publica con un renombrado atómico, sin bloqueo.
@@ -584,4 +601,5 @@ HIDDEN_PARAMS: Final[dict[str, tuple[str, ...]]] = {
     "context_dry_run": ("template_markdown", "profile_markdown"),
     "taxonomy_agent": ("template_markdown",),
     "taxonomy_check": ("markdown",),
+    "context_keyword_compare": ("template_markdown",),
 }

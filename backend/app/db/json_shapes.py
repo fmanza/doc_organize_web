@@ -48,12 +48,18 @@ class ProvenanceSummary(TypedDict):
 
 
 class DecisionIssueSummary(TypedDict):
-    """Una decisión obsoleta o huérfana (``DecisionIssue``)."""
+    """Una decisión que hay que revisar (``DecisionIssue``): desfasada o huérfana.
+
+    ``still_excluded`` (3.20.0): es una exclusión cuyo original cambió; el documento sigue fuera del contexto.
+    ``source_sha256`` es entonces la huella actual del original, para poder mantener la exclusión con ella.
+    """
 
     decision_id: str
     document_key: str
     reason: str
     detail: str | None
+    still_excluded: NotRequired[bool]
+    source_sha256: NotRequired[str | None]
 
 
 class VersionGroupSummary(TypedDict):

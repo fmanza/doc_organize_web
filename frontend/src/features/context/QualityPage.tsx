@@ -8,6 +8,7 @@ import { CompareCard } from './CompareCard';
 import { ContextNav } from './ContextNav';
 import { EvaluationCard } from './EvaluationCard';
 import { GoldCard } from './GoldCard';
+import { KeywordCompareCard } from './KeywordCompareCard';
 import { AuditCard } from './QualityAuditCard';
 import { type GoldSource } from './qualityReport';
 import { useQuality } from './useQuality';
@@ -61,6 +62,7 @@ export function QualityPage() {
       </Card>
       <EvaluationCard projectId={projectId} quality={data} source={source} ready={ready && editable} />
       <CompareCard projectId={projectId} quality={data} source={source} ready={ready && editable} />
+      <KeywordCompareCard project={project.data} quality={data} editable={editable} />
       <AuditCard projectId={projectId} quality={data} />
     </Stack>
   );

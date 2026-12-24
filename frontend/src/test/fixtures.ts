@@ -19,6 +19,7 @@ export const PROJECT = {
   capture_owner: false,
   extension_in_output: true,
   extension_in_output_pending: false,
+  keyword_match: 'substring',
   ai_redact_credentials: true,
   context_versions: 'mark',
   context_versions_across_extensions: false,

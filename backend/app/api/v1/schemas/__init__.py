@@ -151,6 +151,7 @@ from app.api.v1.schemas.quality import (
     QualityAuditOut,
     QualityDryRunOut,
     QualityEvaluationOut,
+    QualityKeywordCompareOut,
     QualityOut,
 )
 from app.api.v1.schemas.review import (
@@ -349,6 +350,7 @@ __all__ = [
     "QualityAuditOut",
     "QualityDryRunOut",
     "QualityEvaluationOut",
+    "QualityKeywordCompareOut",
     "RelativePath",
     "ReviewDocumentOut",
     "ReviewItemOut",

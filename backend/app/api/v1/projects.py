@@ -83,6 +83,7 @@ def project_out(
         ai_redact_credentials=p.ai_redact_credentials,
         context_versions=p.context_versions,
         context_versions_across_extensions=p.context_versions_across_extensions,
+        keyword_match=p.keyword_match,
         context_semantic=p.context_semantic,
         context_semantic_threshold=p.context_semantic_threshold,
         ai_external_allowed=p.ai_external_allowed,
@@ -172,8 +173,8 @@ def get_project(project_id: int, user: CurrentUser, db: DbSession, settings: Set
 def update_project(
     project_id: int, body: ProjectUpdate, user: CurrentUser, db: DbSession, settings: SettingsDep, ctx: Context
 ) -> ProjectOut:
-    """Renombra (solo en la BD), cambia la descripción, las carpetas de origen o si se guarda el propietario de los
-    ficheros (``owner``)."""
+    """Renombra (solo en la BD), cambia la descripción, las carpetas de origen, si se guarda el propietario de los
+    ficheros, el nombre de las salidas o cómo buscan las reglas las palabras clave (``owner``)."""
     access = service.get_access(db, project_id, user, min_role="owner")
     changes = ProjectChanges(**body.model_dump(exclude_unset=True))
     service.update_project(db, access, changes, settings=settings, actor=user, ctx=ctx)

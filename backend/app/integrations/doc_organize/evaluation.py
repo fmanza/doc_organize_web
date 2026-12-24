@@ -6,7 +6,9 @@ Firmas verificadas en el tag ``v2.0.0rc2``::
     gold_from_decisions(decisions) -> GoldStandard
     evaluate_classification(context, gold, *, roots=None) -> EvaluationReport
     dry_run_classify(project, documents, *, gold=None, only_gold=True, roots=None, builder=None, ai_cache=False,
-        **build_options) -> DryRunResult(context, evaluation, documents)
+        baseline=None, **build_options) -> DryRunResult(context, evaluation, documents, changes)
+
+``keyword_match`` (doc_organize 4.1.0) es una de las ``build_options``: ``substring`` o ``word``.
 
 Las claves de los documentos son las de las decisiones: ruta relativa a la raíz de la ubicación de origen
 (``scan_roots``). La evaluación y la clasificación de prueba solo se llaman desde el subproceso de un job; leer el
@@ -28,6 +30,8 @@ from app.integrations.doc_organize.ai import AiConnection, build_limits, llm_cli
 from app.integrations.doc_organize.context import (
     CANCEL_POLL_SECONDS,
     TEMPLATE_SOURCE,
+    DecisionsUnreadableError,
+    KeywordMatch,
     SourceFolder,
     TemplateInvalidError,
     converted_documents,
@@ -66,9 +70,15 @@ class GoldSummary:
 
 def _load_gold(spec: GoldSpec, output_root: Path) -> Any:
     from doc_organize import ClassificationDecisionStore, gold_from_decisions, load_gold_xlsx
+    from doc_organize import DecisionsUnreadableError as LibraryUnreadableError
 
     if spec.source == "decisions":
-        return gold_from_decisions(asyncio.run(ClassificationDecisionStore(output_root).load()))
+        try:
+            return gold_from_decisions(asyncio.run(ClassificationDecisionStore(output_root).load()))
+        except LibraryUnreadableError as exc:
+            raise DecisionsUnreadableError() from exc
+        except OSError as exc:
+            raise DocOrganizeOperationError("No se pudieron leer las decisiones del proyecto.") from exc
     if spec.path is None:
         raise GoldInvalidError("No hay referencia en Excel.")
     try:
@@ -108,6 +118,7 @@ def evaluate(
 
     Raises:
         GoldInvalidError: La referencia no se puede leer o está vacía.
+        DecisionsUnreadableError: La referencia son las decisiones y ``decisions.json`` está dañado.
         DocOrganizeOperationError: No hay contexto o no se pudo leer.
     """
     from doc_organize import ContextError, ContextRegistry, DocOrganizeError, evaluate_classification
@@ -147,10 +158,26 @@ class DryRunRequest:
     profile_markdown: str | None = None
     versions: str = "all"
     version_across_extensions: bool = False
+    keyword_match: KeywordMatch = "substring"
 
 
 #: Cambios por documento que se guardan en el resultado del run (el total va aparte).
 MAX_CHANGES = 200
+
+
+def _changes(changes: list[Any]) -> list[dict[str, Any]]:
+    """Los primeros ``MAX_CHANGES`` cambios (``DocumentChange``) en JSON."""
+    return [
+        {
+            "document_key": change.document_key,
+            "axis": change.axis,
+            "before": list(change.before),
+            "after": list(change.after),
+            "before_by": change.before_by,
+            "after_by": change.after_by,
+        }
+        for change in changes[:MAX_CHANGES]
+    ]
 
 
 def dry_run(
@@ -163,7 +190,7 @@ def dry_run(
     evaluación del contexto actual. ``None`` si se canceló.
 
     Raises:
-        GoldInvalidError, TemplateInvalidError, DocOrganizeOperationError.
+        GoldInvalidError, TemplateInvalidError, DecisionsUnreadableError, DocOrganizeOperationError.
     """
     from doc_organize import (
         CancelToken,
@@ -178,6 +205,7 @@ def dry_run(
         evaluate_classification,
         parse_taxonomy_template,
     )
+    from doc_organize import DecisionsUnreadableError as LibraryUnreadableError
 
     gold = _load_gold(request.gold, request.output_root)
     if not gold.labels:
@@ -225,6 +253,7 @@ def dry_run(
             "taxonomy_template_name": request.template_name if manifest is not None else None,
             "versions": request.versions,
             "version_across_extensions": request.version_across_extensions,
+            "keyword_match": request.keyword_match,
             "cancel_token": token,
             "on_progress": _ai_progress,
         }
@@ -245,6 +274,8 @@ def dry_run(
         result = asyncio.run(_run())
     except OperationCancelledError:
         return None
+    except LibraryUnreadableError as exc:
+        raise DecisionsUnreadableError() from exc
     except (DocOrganizeError, OSError) as exc:
         raise DocOrganizeOperationError("doc_organize no pudo hacer la clasificación de prueba.") from exc
     finally:
@@ -254,17 +285,7 @@ def dry_run(
     return {
         "baseline": baseline,
         "changes_total": len(changes),
-        "changes": [
-            {
-                "document_key": change.document_key,
-                "axis": change.axis,
-                "before": list(change.before),
-                "after": list(change.after),
-                "before_by": change.before_by,
-                "after_by": change.after_by,
-            }
-            for change in changes[:MAX_CHANGES]
-        ],
+        "changes": _changes(changes),
         "candidate": _report(result.evaluation) if result.evaluation is not None else None,
         "documents": int(result.documents),
         "ai": {
@@ -277,4 +298,145 @@ def dry_run(
             "completion_tokens": int(stats.completion_tokens),
             "model": result.context.model_for_task("classify"),
         },
+    }
+
+
+@dataclass(frozen=True)
+class KeywordCompareRequest:
+    """Comparar las dos formas de buscar las palabras clave con el catálogo de la última construcción.
+
+    Attributes:
+        gold: Referencia en Excel contra la que medir las dos, o ``None``. Las decisiones no sirven de referencia: un
+            documento decidido queda igual con las dos formas.
+    """
+
+    name: str
+    created_at: datetime
+    output_root: Path
+    folders: list[SourceFolder]
+    manifest_markdown: str | None = None
+    template_name: str | None = None
+    candidate_domains: list[str] | None = None
+    threshold: float = 0.5
+    versions: str = "all"
+    version_across_extensions: bool = False
+    gold: GoldSpec | None = None
+
+
+def _with_value(context: Any) -> dict[str, int]:
+    """Documentos con algún valor, por eje."""
+    counts: dict[str, int] = {}
+    for domain in context.domains:
+        for document in domain.documents:
+            for axis, values in document.classification.axes.items():
+                if values:
+                    counts[axis] = counts.get(axis, 0) + 1
+    return counts
+
+
+def _axes_compared(context: Any, before: dict[str, int], after: dict[str, int], changes: list[Any]) -> list[Any]:
+    """Por eje: documentos con valor con cada forma y cuántos lo pierden, lo ganan o lo cambian por otro."""
+    names = {axis.key: axis.name for axis in context.taxonomy_axes}
+    found = {
+        key: {
+            "axis": key,
+            "name": names.get(key, key),
+            "substring": before.get(key, 0),
+            "word": after.get(key, 0),
+            "lost": 0,
+            "gained": 0,
+            "changed": 0,
+        }
+        for key in dict.fromkeys([*names, *before, *after])
+    }
+    for change in changes:
+        kind = "changed" if change.before and change.after else "lost" if change.before else "gained"
+        if change.axis in found:
+            found[change.axis][kind] += 1
+    return list(found.values())
+
+
+def compare_keyword_match(
+    request: KeywordCompareRequest,
+    *,
+    on_progress: Callable[[str, int, int | None], None],
+    is_cancelled: Callable[[], bool],
+) -> dict[str, Any] | None:
+    """Clasifica todos los documentos con ``substring`` y con ``word``, sin IA ni semántica y sin guardar nada, y dice
+    qué cambia. ``None`` si se canceló.
+
+    Raises:
+        GoldInvalidError, TemplateInvalidError, DecisionsUnreadableError, DocOrganizeOperationError.
+    """
+    from doc_organize import (
+        CancelToken,
+        DocOrganizeError,
+        OperationCancelledError,
+        TaxonomyTemplateError,
+        dry_run_classify,
+        parse_taxonomy_template,
+    )
+    from doc_organize import DecisionsUnreadableError as LibraryUnreadableError
+
+    gold = _load_gold(request.gold, request.output_root) if request.gold is not None else None
+    manifest = None
+    if request.manifest_markdown is not None:
+        try:
+            manifest = parse_taxonomy_template(request.manifest_markdown, source=TEMPLATE_SOURCE)
+        except TaxonomyTemplateError as exc:
+            raise TemplateInvalidError(str(exc)) from None
+    project = _project(request.name, request.output_root, request.created_at)
+    documents, _ = converted_documents(request.folders)
+    options: dict[str, Any] = {
+        "gold": gold,
+        "only_gold": False,  # la referencia solo mide: se comparan todos los documentos
+        "roots": scan_roots(request.folders),
+        "candidate_domains": request.candidate_domains,
+        "threshold": request.threshold,
+        "taxonomy_manifest": manifest,
+        "taxonomy_template_name": request.template_name if manifest is not None else None,
+        "versions": request.versions,
+        "version_across_extensions": request.version_across_extensions,
+    }
+    token = CancelToken()
+    stop = threading.Event()
+
+    def _bridge() -> None:
+        while not stop.wait(CANCEL_POLL_SECONDS):
+            if is_cancelled():
+                token.cancel()
+                return
+
+    async def _run() -> tuple[Any, Any]:
+        on_progress("quality_classify", 0, 2)
+        substring = await dry_run_classify(project, documents, keyword_match="substring", cancel_token=token, **options)
+        on_progress("quality_classify", 1, 2)
+        word = await dry_run_classify(
+            project, documents, keyword_match="word", cancel_token=token, baseline=substring.context, **options
+        )
+        on_progress("quality_classify", 2, 2)
+        return substring, word
+
+    watcher = threading.Thread(target=_bridge, name="dow-keyword-compare-cancel", daemon=True)
+    watcher.start()
+    try:
+        substring, word = asyncio.run(_run())
+    except OperationCancelledError:
+        return None
+    except LibraryUnreadableError as exc:
+        raise DecisionsUnreadableError() from exc
+    except (DocOrganizeError, OSError) as exc:
+        raise DocOrganizeOperationError("doc_organize no pudo comparar las dos formas de buscar palabras.") from exc
+    finally:
+        stop.set()
+    changes = list(word.changes)
+    return {
+        # Sin los excluidos por una decisión, que se leen pero no se clasifican.
+        "documents": int(word.documents) - len(word.context.excluded_documents),
+        "axes": _axes_compared(word.context, _with_value(substring.context), _with_value(word.context), changes),
+        "changed_documents": len({change.document_key for change in changes}),
+        "changes_total": len(changes),
+        "changes": _changes(changes),
+        "substring_report": _report(substring.evaluation) if substring.evaluation is not None else None,
+        "word_report": _report(word.evaluation) if word.evaluation is not None else None,
     }

@@ -17,6 +17,7 @@ from app.domain.runs.operations import (
     ContextDeleteParams,
     ContextDryRunParams,
     ContextEvaluateParams,
+    ContextKeywordCompareParams,
     ContextReviewAgentParams,
     DedupPreviewParams,
     ExclusionSnapshot,
@@ -41,6 +42,7 @@ from app.domain.runs.results import (
     ContextDeleteResult,
     ContextDryRunResult,
     ContextEvaluateResult,
+    ContextKeywordCompareResult,
     ContextReviewAgentResult,
     DedupApplyResult,
     DedupPreviewResult,
@@ -225,6 +227,12 @@ class ContextAuditParamsOut(ContextAuditParams):
     model_config = _OUT_CONFIG
 
 
+class ContextKeywordCompareParamsOut(ContextKeywordCompareParams):
+    model_config = _OUT_CONFIG
+
+    template_markdown: _Hidden = None
+
+
 class ChatAnswerParamsOut(ChatAnswerParams):
     """Parámetros de un turno del chat con IA (fase 13): solo los ids; el texto es privado del autor del turno."""
 
@@ -260,6 +268,7 @@ PARAMS_OUT_MODELS: Final[dict[str, type[BaseModel]]] = {
     "taxonomy_check": TaxonomyCheckParamsOut,
     "context_review_agent": ContextReviewAgentParamsOut,
     "context_audit": ContextAuditParamsOut,
+    "context_keyword_compare": ContextKeywordCompareParamsOut,
     "chat_answer": ChatAnswerParamsOut,
     "upload_check": UploadCheckParamsOut,
 }
@@ -421,6 +430,12 @@ class ContextAuditRunOut(_RunOutBase):
     result: ContextAuditResult | None
 
 
+class ContextKeywordCompareRunOut(_RunOutBase):
+    operation: Literal["context_keyword_compare"]
+    params: ContextKeywordCompareParamsOut
+    result: ContextKeywordCompareResult | None
+
+
 class ChatAnswerRunOut(_RunOutBase):
     operation: Literal["chat_answer"]
     params: ChatAnswerParamsOut
@@ -456,6 +471,7 @@ RUN_OUT_MODELS: Final[dict[str, type[_RunOutBase]]] = {
     "taxonomy_check": TaxonomyCheckRunOut,
     "context_review_agent": ContextReviewAgentRunOut,
     "context_audit": ContextAuditRunOut,
+    "context_keyword_compare": ContextKeywordCompareRunOut,
     "chat_answer": ChatAnswerRunOut,
     "upload_check": UploadCheckRunOut,
 }
@@ -482,6 +498,7 @@ RunOutVariant = Annotated[
     | TaxonomyCheckRunOut
     | ContextReviewAgentRunOut
     | ContextAuditRunOut
+    | ContextKeywordCompareRunOut
     | ChatAnswerRunOut
     | UploadCheckRunOut,
     Field(discriminator="operation"),

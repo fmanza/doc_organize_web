@@ -5,7 +5,7 @@ set -eu
 root="${1:-dev-data}"
 e2e="$root/e2e"
 mkdir -p "$e2e/expedientes/2024" "$e2e/expedientes/2025" "$e2e/proyectos/2024" "$e2e/proyectos/duplicados" \
-  "$e2e/w9" "$root/e2e-out"
+  "$e2e/w9" "$e2e/exclusiones" "$root/e2e-out"
 echo "documento sintético" > "$e2e/proyectos/2024/factura.txt"
 echo "<html><body><h1>Nota sintética</h1><p>Escaneo E2E.</p></body></html>" > "$e2e/proyectos/2024/nota.html"
 echo "acta sintética de la reunión" > "$e2e/proyectos/duplicados/acta.txt"

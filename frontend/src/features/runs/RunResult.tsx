@@ -66,6 +66,12 @@ const COUNTS = new Set([
   'domains',
   'unclassified',
   'missing_originals',
+  'excluded_by_decision',
+  'excluded_changed',
+  'reexcluded',
+  'unreadable_json',
+  'changed_documents',
+  'changes_total',
   'calls',
   'classified',
   'replaced',
@@ -89,7 +95,14 @@ const COUNTS = new Set([
   'completion_tokens',
 ]);
 /** Datos que se muestran traducidos (`runs.result.values.<clave>.<valor>`). */
-const TRANSLATED = new Set(['mode', 'ai.stopped', 'ai_enrichment.stopped', 'ai.scope']);
+const TRANSLATED = new Set([
+  'mode',
+  'keyword_match',
+  'current',
+  'ai.stopped',
+  'ai_enrichment.stopped',
+  'ai.scope',
+]);
 const SECONDS = new Set(['duration_seconds', 'discovery_duration_seconds', 'total_conversion_seconds']);
 /**
  * Datos técnicos que no aportan al usuario (o que se muestran en otra pantalla, como el borrador del manifiesto).
@@ -102,6 +115,11 @@ const HIDDEN = new Set([
   'manifest_markdown',
   'segments',
   'collisions',
+  // Se ven en «Calidad»: listas de objetos e informes por eje.
+  'axes',
+  'changes',
+  'substring_report',
+  'word_report',
 ]);
 
 /** Aplana un nivel de objetos anidados (`ai.calls`) para mostrarlos como datos sueltos. */
@@ -125,7 +143,7 @@ function itemText(item: unknown): string {
 export function RunResult({ result }: { result: Record<string, unknown> }) {
   const { t } = useTranslation();
   const entries = flatten(result).filter(
-    ([key, value]) => value !== null && value !== undefined && !HIDDEN.has(key),
+    ([key, value]) => value !== null && value !== undefined && !HIDDEN.has(key.split('.')[0] ?? key),
   );
   if (entries.length === 0) {
     return null;

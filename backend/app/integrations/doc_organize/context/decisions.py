@@ -6,7 +6,7 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
-from app.integrations.doc_organize.context.requests import DecisionInvalidError
+from app.integrations.doc_organize.context.requests import DecisionInvalidError, DecisionsUnreadableError
 
 
 def decisions_file(output_root: Path) -> Path:
@@ -21,17 +21,21 @@ def _decision_dict(decision: Any) -> dict[str, Any]:
 
 
 def load_decisions(output_root: Path) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Decisiones vigentes y el historial de revocadas (``ClassificationDecisionStore``)."""
+    """Decisiones vigentes y el historial de revocadas (``ClassificationDecisionStore``).
+
+    Raises:
+        DecisionsUnreadableError: El fichero está dañado o no es un fichero normal.
+        OSError: No se puede abrir.
+    """
     from doc_organize import ClassificationDecisionStore
+    from doc_organize import DecisionsUnreadableError as LibraryUnreadableError
 
     store = ClassificationDecisionStore(output_root)
     try:
         active = asyncio.run(store.load())
         revoked = asyncio.run(store.revoked())
-    except (AttributeError, TypeError) as exc:
-        # ``ClassificationDecisionStore`` hace ``json.loads(...).get(...)``: un ``decisions.json`` que no es un objeto
-        # (``[]``, ``null``) da AttributeError/TypeError. Se trata como fichero no válido, igual que un JSON roto.
-        raise ValueError("decisions.json no es un objeto JSON") from exc
+    except LibraryUnreadableError as exc:
+        raise DecisionsUnreadableError() from exc
     return [_decision_dict(d) for d in active], [_decision_dict(d) for d in revoked]
 
 
@@ -50,8 +54,10 @@ def add_decision(
 
     Raises:
         DecisionInvalidError: doc_organize no la acepta (p. ej. ``set_axis`` con más de un eje).
+        DecisionsUnreadableError: El fichero está dañado o no es un fichero normal: no se escribe encima.
     """
     from doc_organize import ClassificationDecision, ClassificationDecisionStore
+    from doc_organize import DecisionsUnreadableError as LibraryUnreadableError
     from pydantic import ValidationError
 
     try:
@@ -65,11 +71,23 @@ def add_decision(
         )
     except ValidationError as exc:
         raise DecisionInvalidError(str(exc.errors()[0].get("msg", "decisión no válida"))) from None
-    return _decision_dict(asyncio.run(ClassificationDecisionStore(output_root).add(decision)))
+    try:
+        return _decision_dict(asyncio.run(ClassificationDecisionStore(output_root).add(decision)))
+    except LibraryUnreadableError as exc:
+        raise DecisionsUnreadableError() from exc
 
 
 def revoke_decision(output_root: Path, decision_id: str, *, author: str, reason: str | None) -> bool:
-    """Revoca una decisión vigente (pasa al historial); ``False`` si no existe."""
-    from doc_organize import ClassificationDecisionStore
+    """Revoca una decisión vigente (pasa al historial); ``False`` si no existe.
 
-    return bool(asyncio.run(ClassificationDecisionStore(output_root).revoke(decision_id, author=author, reason=reason)))
+    Raises:
+        DecisionsUnreadableError: El fichero está dañado o no es un fichero normal.
+    """
+    from doc_organize import ClassificationDecisionStore
+    from doc_organize import DecisionsUnreadableError as LibraryUnreadableError
+
+    store = ClassificationDecisionStore(output_root)
+    try:
+        return bool(asyncio.run(store.revoke(decision_id, author=author, reason=reason)))
+    except LibraryUnreadableError as exc:
+        raise DecisionsUnreadableError() from exc

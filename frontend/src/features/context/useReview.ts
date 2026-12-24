@@ -29,8 +29,9 @@ export function useReview(projectId: number, reason: ReviewReason | null, q: str
   });
 }
 
-export function useDecisions(projectId: number) {
+export function useDecisions(projectId: number, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: [...reviewKey(projectId), 'decisions'],
     queryFn: async () =>
       unwrap(

@@ -37,7 +37,7 @@ _DECISION_ERRORS: dict[int | str, dict[str, Any]] = {
     **ERRORS,
     403: {"description": "Rol insuficiente (editor)"},
     404: {"description": "Sin contexto, sin el documento o sin la decisión"},
-    409: {"description": "Escritura en curso (write_locked) o carpeta .doc_organize que no es normal"},
+    409: {"description": "Escritura en curso (write_locked) o decisions.json ilegible (decisions_unreadable)"},
     422: {"description": "Decisión no válida (decision_invalid) o destino de solo lectura"},
     503: {"description": "Ubicación no disponible"},
 }
@@ -72,10 +72,12 @@ def get_review(
     active = {d["document_key"]: d for d in decisions_service.load(db, settings, access.project).active}
     axes = context.document_axes(db, access.project.id, [doc.seq for _, doc in rows if doc is not None])
     outputs = ProjectOutputs(projects.state_dir(settings, access.project.id))
+    stored = decisions_service.get_context_row(db, access.project)
     items = []
     for item, doc in rows:
         document = review_document_out(doc, outputs, axes.get(doc.seq)) if doc is not None else None
         decision = active.get(item.document_key)
+        issue = decisions_service.review_issue(stored, item)
         items.append(
             ReviewItemOut(
                 id=item.id,
@@ -86,6 +88,7 @@ def get_review(
                 value=item.value,
                 confidence=item.confidence,
                 detail=item.detail,
+                issue=DecisionIssueOut.model_validate(issue) if issue else None,
                 document=document,
                 decision=_decision_out(decision) if decision else None,
             )
@@ -100,8 +103,8 @@ def get_review(
     responses=ERRORS,
 )
 def get_decisions(project_id: int, user: CurrentUser, db: DbSession, settings: SettingsDep) -> DecisionsOut:
-    """Vigentes (``.doc_organize/decisions.json``), historial de revocadas y las que la última construcción no aplicó
-    (desfasadas y huérfanas)."""
+    """Vigentes (``.doc_organize/decisions.json``), historial de revocadas y las que la última construcción dejó por
+    revisar (desfasadas y huérfanas); una exclusión cuyo original cambió sigue aplicándose (``still_excluded``)."""
     access = projects.get_access(db, project_id, user)
     found = decisions_service.load(db, settings, access.project)
     return DecisionsOut(
@@ -110,6 +113,7 @@ def get_decisions(project_id: int, user: CurrentUser, db: DbSession, settings: S
         stale=[DecisionIssueOut.model_validate(i) for i in found.stale],
         orphan=[DecisionIssueOut.model_validate(i) for i in found.orphan],
         applied=found.applied,
+        reexcluded=found.reexcluded,
     )
 
 
@@ -124,7 +128,7 @@ def post_decision(
     project_id: int, body: DecisionIn, user: CurrentUser, db: DbSession, settings: SettingsDep, ctx: Context
 ) -> DecisionOut:
     """Confirmar la clasificación, fijar los valores de un eje (del catálogo), sacar el documento del contexto o
-    marcarlo como versión vigente. Se aplica en la siguiente construcción; propietario o editor; auditado."""
+    marcarlo como versión vigente. Un documento ya excluido cuyo original cambió se puede volver a excluir. Se aplica en la siguiente construcción; propietario o editor; auditado."""
     access = projects.get_access(db, project_id, user, min_role="editor")
     saved = decisions_service.decide(
         db,

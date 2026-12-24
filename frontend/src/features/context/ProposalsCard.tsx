@@ -169,6 +169,11 @@ export function ProposalsCard({
                     <Text size="sm" fw={500}>
                       {describe(proposal)}
                     </Text>
+                    {proposal.action === 'exclude' && (
+                      <Text size="xs" c="dimmed">
+                        {t('review.exclude.scope')}
+                      </Text>
+                    )}
                     {proposal.rationale && <Text size="xs">{proposal.rationale}</Text>}
                     {proposal.evidence && (
                       <Text size="xs" c="dimmed">

@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, Literal
 
 from app.db.json_shapes import AxisSummary, DecisionIssueSummary, DomainSummary, ProvenanceSummary, VersionGroupSummary
 
@@ -19,6 +19,10 @@ MAX_ERROR_CHARS: Final = 500
 
 
 TEMPLATE_SOURCE: Final = "plantilla"
+
+
+#: Dentro de otras palabras (``substring``, como siempre) o solo palabras y frases completas (``word``).
+KeywordMatch = Literal["substring", "word"]
 
 
 CANCEL_POLL_SECONDS: Final = 1.0
@@ -106,6 +110,8 @@ class ContextRequest:
     semantic: bool = False
     semantic_threshold: float = 0.75
     versions: str = "all"
+    #: doc_organize 4.1.0 (``build(keyword_match=)``): cómo se buscan las palabras clave de los ejes que organizan.
+    keyword_match: KeywordMatch = "substring"
     #: doc_organize 2.5.0 (``build(version_across_extensions=)``): agrupar versiones aunque cambie el formato.
     version_across_extensions: bool = False
     #: Redactar credenciales en el sitio publicado (``SiteGenerator.generate(redact_credentials=)``, D7); lo que va a
@@ -208,6 +214,8 @@ class ContextOutcome:
     #: W5: cola de revisión (``review_queue``) y decisiones aplicadas y no aplicadas de la construcción.
     review: list[dict[str, Any]] = field(default_factory=list)
     decisions_applied: int = 0
+    #: Documentos que una persona excluyó y han quedado fuera (``Context.excluded_documents``).
+    excluded: int = 0
     stale_decisions: list[DecisionIssueSummary] = field(default_factory=list)
     orphan_decisions: list[DecisionIssueSummary] = field(default_factory=list)
     #: W6 (G4): recuento de la sub-fase semántica (``ai_stats.semantic_classification``), o ``None`` sin ella.
@@ -222,6 +230,13 @@ class ContextOutcome:
 
 class DecisionInvalidError(Exception):
     """La decisión no es válida para doc_organize (``ClassificationDecision``); el mensaje dice por qué."""
+
+
+class DecisionsUnreadableError(Exception):
+    """``decisions.json`` está dañado o no es un fichero normal (``DecisionsUnreadableError`` de doc_organize 4.1.0).
+
+    Sin mensaje: el de doc_organize lleva la ruta del contenedor.
+    """
 
 
 def _project(name: str, output_root: Path, created_at: datetime) -> Any:

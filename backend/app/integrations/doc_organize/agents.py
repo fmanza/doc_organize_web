@@ -6,9 +6,9 @@ doc_organize se importa dentro de cada función (G15).
 Firmas verificadas en el tag ``v2.0.0rc2``::
 
     RulesCorpus.load(documents, *, roots=None) -> RulesCorpus
-    check_taxonomy_rules(manifest, corpus, *, threshold=0.5) -> TaxonomyRulesReport (axes, documents, unreadable;
+    check_taxonomy_rules(manifest, corpus, *, threshold=0.5, keyword_match="substring") -> TaxonomyRulesReport (axes, documents, unreadable;
         to_markdown(), improves_on(base))
-    TaxonomyDesignAgent(llm, *, prompts=None, limits=None, threshold=0.5).propose(documents | corpus, *, base=None,
+    TaxonomyDesignAgent(llm, *, prompts=None, limits=None, threshold=0.5, keyword_match="substring").propose(documents | corpus, *, base=None,
         instructions="", roots=None, cancel_token=None) -> TaxonomyDesignProposal (manifest, rationale, report,
         base_report, run, draft, edits, best, best_report; improves, markdown(body=""))
     AgentLimits(max_steps=12, max_tokens=80_000, max_tool_calls=40, max_tool_result_chars=8_000, answer_retries=1,
@@ -32,6 +32,7 @@ from app.integrations.doc_organize.ai import AiConnection, llm_client
 from app.integrations.doc_organize.context import (
     CANCEL_POLL_SECONDS,
     TEMPLATE_SOURCE,
+    KeywordMatch,
     SourceFolder,
     TemplateInvalidError,
     converted_documents,
@@ -76,7 +77,13 @@ def _corpus(folders: list[SourceFolder]) -> Any:
     return corpus
 
 
-def check_rules(markdown: str, folders: list[SourceFolder], *, threshold: float = 0.5) -> dict[str, Any]:
+def check_rules(
+    markdown: str,
+    folders: list[SourceFolder],
+    *,
+    threshold: float = 0.5,
+    keyword_match: KeywordMatch = "substring",
+) -> dict[str, Any]:
     """Comprueba un manifiesto por reglas contra todos los documentos convertidos (``check_taxonomy_rules``), sin IA y
     sin guardar nada: cobertura, conflictos, entradas vacías, términos compartidos y palabras clave sin uso.
 
@@ -87,7 +94,7 @@ def check_rules(markdown: str, folders: list[SourceFolder], *, threshold: float 
     from doc_organize import check_taxonomy_rules
 
     manifest = _manifest(markdown)
-    report = _report(check_taxonomy_rules(manifest, _corpus(folders), threshold=threshold))
+    report = _report(check_taxonomy_rules(manifest, _corpus(folders), threshold=threshold, keyword_match=keyword_match))
     assert report is not None  # noqa: S101 - check_taxonomy_rules siempre da informe
     return report
 
@@ -103,6 +110,7 @@ class DesignRequest:
     instructions: str = ""
     max_steps: int = DEFAULT_DESIGN_STEPS
     threshold: float = 0.5
+    keyword_match: KeywordMatch = "substring"
 
 
 def _run_stats(run: Any) -> dict[str, Any]:
@@ -168,7 +176,11 @@ def design_taxonomy(
     async def _run() -> Any:
         async with llm_client(request.connection) as llm:
             agent = TaxonomyDesignAgent(
-                llm, prompts=PromptRegistry(str(request.output_root)), limits=limits, threshold=request.threshold
+                llm,
+                prompts=PromptRegistry(str(request.output_root)),
+                limits=limits,
+                threshold=request.threshold,
+                keyword_match=request.keyword_match,
             )
             return await agent.propose(
                 corpus,

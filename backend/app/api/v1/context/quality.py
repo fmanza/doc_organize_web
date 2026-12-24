@@ -15,6 +15,7 @@ from app.api.v1.schemas import (
     QualityAuditOut,
     QualityDryRunOut,
     QualityEvaluationOut,
+    QualityKeywordCompareOut,
     QualityOut,
 )
 from app.core.errors import AppError
@@ -27,6 +28,7 @@ from app.domain.runs.results import (
     ContextAuditResult,
     ContextDryRunResult,
     ContextEvaluateResult,
+    ContextKeywordCompareResult,
     RunResult,
     parse_result_as,
 )
@@ -74,6 +76,13 @@ def _audit(db: DbSession, project_id: int) -> QualityAuditOut | None:
     return QualityAuditOut(run_id=latest[0].id, finished_at=latest[0].finished_at, result=latest[1]) if latest else None
 
 
+def _keyword_compare(db: DbSession, project_id: int) -> QualityKeywordCompareOut | None:
+    latest = _latest(db, project_id, "context_keyword_compare", ContextKeywordCompareResult)
+    if latest is None:
+        return None
+    return QualityKeywordCompareOut(run_id=latest[0].id, finished_at=latest[0].finished_at, result=latest[1])
+
+
 @router.get(
     "/projects/{project_id}/context/quality",
     response_model=QualityOut,
@@ -94,6 +103,7 @@ def get_quality(project_id: int, user: CurrentUser, db: DbSession, settings: Set
         evaluation=_evaluation(db, project_id),
         dry_run=_dry_run(db, project_id),
         audit=_audit(db, project_id),
+        keyword_compare=_keyword_compare(db, project_id),
     )
 
 

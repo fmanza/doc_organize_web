@@ -4,7 +4,7 @@ import { ErrorAlert } from '../../components/ErrorAlert';
 import { formatDateTime } from '../../components/format';
 import { type Decision, useDecisions, useRevoke } from './useReview';
 
-/** Decisiones vigentes (con «Revocar»), las que la última construcción no aplicó y el historial. */
+/** Decisiones vigentes (con «Revocar»), las que la última construcción dejó por revisar y el historial. */
 export function DecisionsCard({ projectId, editable }: { projectId: number; editable: boolean }) {
   const { t } = useTranslation();
   const decisions = useDecisions(projectId);
@@ -21,6 +21,8 @@ export function DecisionsCard({ projectId, editable }: { projectId: number; edit
       t(`review.actions.${decision.action}`),
       ...Object.entries(decision.axes).map(([axis, values]) => `${axis}: ${values.join(', ') || '—'}`),
     ].join(' · ');
+  const kept = data.stale.filter((issue) => issue.still_excluded);
+  const notApplied = [...data.stale.filter((issue) => !issue.still_excluded), ...data.orphan];
   return (
     <Card withBorder component="section" aria-label={t('review.decisionsTitle')}>
       <Title order={3} size="h4" mb="xs">
@@ -29,10 +31,27 @@ export function DecisionsCard({ projectId, editable }: { projectId: number; edit
       <Text size="sm" c="dimmed" mb="xs">
         {t('review.decisionsIntro', { applied: data.applied })}
       </Text>
-      {[...data.stale, ...data.orphan].length > 0 && (
+      {data.reexcluded > 0 && (
+        <Alert color="yellow" mb="xs">
+          {t('review.reexcluded', { count: data.reexcluded })}
+        </Alert>
+      )}
+      {kept.length > 0 && (
+        <Alert color="yellow" mb="xs" title={t('review.keptTitle')}>
+          <Text size="xs">{t('review.keptHelp')}</Text>
+          <Stack gap={0} mt={4}>
+            {kept.map((issue) => (
+              <Text key={issue.decision_id} size="xs">
+                {issue.document_key}
+              </Text>
+            ))}
+          </Stack>
+        </Alert>
+      )}
+      {notApplied.length > 0 && (
         <Alert color="orange" mb="xs" title={t('review.notApplied')}>
           <Stack gap={0}>
-            {[...data.stale, ...data.orphan].map((issue) => (
+            {notApplied.map((issue) => (
               <Text key={issue.decision_id} size="xs">
                 {issue.document_key}: {t(`review.issues.${issue.reason}`, { defaultValue: issue.reason })}
               </Text>

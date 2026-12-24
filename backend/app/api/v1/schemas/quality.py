@@ -6,7 +6,12 @@ from typing import Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
-from app.domain.runs.results import ContextAuditResult, ContextDryRunResult, ContextEvaluateResult
+from app.domain.runs.results import (
+    ContextAuditResult,
+    ContextDryRunResult,
+    ContextEvaluateResult,
+    ContextKeywordCompareResult,
+)
 
 
 class GoldOut(BaseModel):
@@ -47,6 +52,12 @@ class QualityAuditOut(_QualityRunOut):
     result: ContextAuditResult
 
 
+class QualityKeywordCompareOut(_QualityRunOut):
+    """La última comparación de las dos formas de buscar palabras clave (``context_keyword_compare``)."""
+
+    result: ContextKeywordCompareResult
+
+
 class QualityOut(BaseModel):
     """Calidad de la clasificación del proyecto: la referencia y la última evaluación y comparación terminadas."""
 
@@ -55,6 +66,9 @@ class QualityOut(BaseModel):
     evaluation: QualityEvaluationOut | None = None
     dry_run: QualityDryRunOut | None = None
     audit: QualityAuditOut | None = Field(default=None, description="Último informe del auditor (W7)")
+    keyword_compare: QualityKeywordCompareOut | None = Field(
+        default=None, description="Última comparación de las dos formas de buscar palabras clave (3.20.0)"
+    )
 
 
 class DiagnosticsIn(BaseModel):

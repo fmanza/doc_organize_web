@@ -56,13 +56,20 @@ function EditProjectModal({ project, onClose }: { project: ProjectOut; onClose: 
   const [description, setDescription] = useState(project.description ?? '');
   const [captureOwner, setCaptureOwner] = useState(project.capture_owner);
   const [extension, setExtension] = useState(project.extension_in_output);
+  const [keywordMatch, setKeywordMatch] = useState(project.keyword_match);
   return (
     <Modal opened onClose={onClose} title={t('projects.edit.title')}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
           update.mutate(
-            { name: name.trim(), description, capture_owner: captureOwner, extension_in_output: extension },
+            {
+              name: name.trim(),
+              description,
+              capture_owner: captureOwner,
+              extension_in_output: extension,
+              keyword_match: keywordMatch,
+            },
             { onSuccess: onClose },
           );
         }}
@@ -97,6 +104,23 @@ function EditProjectModal({ project, onClose }: { project: ProjectOut; onClose: 
             checked={extension}
             onChange={(event) => setExtension(event.currentTarget.checked)}
           />
+          {/* web 3.20.0 (doc_organize 4.1.0): cambia cómo clasifican las reglas; por eso lo elige el owner. */}
+          <Select
+            label={t('projects.keywordMatch.label')}
+            description={t('projects.keywordMatch.help')}
+            value={keywordMatch}
+            allowDeselect={false}
+            data={(['substring', 'word'] as const).map((value) => ({
+              value,
+              label: t(`projects.keywordMatch.${value}`),
+            }))}
+            onChange={(value) => value && setKeywordMatch(value as ProjectOut['keyword_match'])}
+          />
+          {keywordMatch !== project.keyword_match && (
+            <Alert color="yellow" role="status">
+              {t('projects.keywordMatch.warning')}
+            </Alert>
+          )}
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>
               {t('common.cancel')}

@@ -262,6 +262,7 @@
       "preview_required": "Se necesita una vista previa confirmada",
       "profile_changed": "El perfil ha cambiado",
       "profile_invalid": "Perfil demasiado grande",
+      "decisions_unreadable": "No se pueden leer las decisiones",
       "profile_replaced": "El perfil no es un fichero normal",
       "prompt_preview_invalid": "Vista previa del prompt no disponible",
       "proposal_not_found": "Propuesta no encontrada",

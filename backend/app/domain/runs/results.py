@@ -302,6 +302,15 @@ class ContextBuildResult(RunResult):
     ai: AiPhaseResult | None = None
     ai_enrichment: AiPhaseResult | None = None
     semantic: SemanticResult | None = None
+    #: 3.20.0 (doc_organize 4.1.0): cómo se buscaron las palabras clave, exclusiones de personas y cuántas se mantienen
+    #: aunque cambió el original (``reexcluded``: los que estaban en el contexto anterior y vuelven a quedar fuera), y
+    #: documentos cuyo ``.json`` de conversión no se puede leer (la lista, recortada; el total va en el recuento).
+    keyword_match: str | None = None
+    excluded_by_decision: int | None = None
+    excluded_changed: int | None = None
+    reexcluded: int | None = None
+    unreadable_json: int | None = None
+    unreadable_json_paths: list[str] | None = None
 
 
 class ContextDeleteResult(RunResult):
@@ -422,6 +431,34 @@ class ContextDryRunResult(RunResult):
     template_name: str | None = None
     ai_scope: str | None = None
     profile_changed: bool | None = None
+
+
+class KeywordAxisComparison(_Report):
+    """Un eje en las dos formas de buscar: documentos con valor y cuántos lo pierden, lo ganan o lo cambian."""
+
+    axis: str
+    name: str
+    substring: int = 0
+    word: int = 0
+    lost: int = 0
+    gained: int = 0
+    changed: int = 0
+
+
+class ContextKeywordCompareResult(RunResult):
+    """Comparación de las dos formas de buscar las palabras clave (3.20.0), sin guardar el contexto."""
+
+    current: str | None = None
+    catalog: str | None = None
+    template_name: str | None = None
+    threshold: float | None = None
+    documents: int | None = None
+    axes: list[KeywordAxisComparison] | None = None
+    changed_documents: int | None = None
+    changes_total: int | None = None
+    changes: list[DocumentChange] | None = None
+    substring_report: EvaluationReport | None = None
+    word_report: EvaluationReport | None = None
 
 
 # --- agentes ---------------------------------------------------------------------------------------------------------
@@ -611,6 +648,7 @@ RESULT_MODELS: Final[dict[str, type[RunResult]]] = {
     "taxonomy_check": TaxonomyCheckResult,
     "context_review_agent": ContextReviewAgentResult,
     "context_audit": ContextAuditResult,
+    "context_keyword_compare": ContextKeywordCompareResult,
     "chat_answer": ChatAnswerResult,
     "upload_check": UploadCheckResult,
 }

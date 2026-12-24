@@ -758,6 +758,13 @@
         "skipped_busy": "Last time ({{when}}): skipped because another write was running.",
         "failed": "Last time ({{when}}): could not start:"
       }
+    },
+    "keywordMatch": {
+      "label": "Search for catalogue keywords",
+      "help": "How the rules decide the domain and the material type. Label-only axes already search for whole words.",
+      "substring": "Also inside other words",
+      "word": "Whole words and phrases only",
+      "warning": "This changes how documents are classified from the next context build. Before rebuilding, you can see what would change in “Quality” → “Keywords”."
     }
   },
   "runs": {
@@ -819,7 +826,8 @@
       "context_review_agent": "Reviewer proposals (AI)",
       "context_audit": "Auditor report",
       "chat_answer": "AI chat answer",
-      "upload_check": "Check upload"
+      "upload_check": "Check upload",
+      "context_keyword_compare": "Compare keywords"
     },
     "phases": {
       "noop": "Test",
@@ -962,6 +970,14 @@
             "connection": "no connection",
             "budget": "per-run maximum"
           }
+        },
+        "keyword_match": {
+          "substring": "Also inside other words",
+          "word": "Whole words only"
+        },
+        "current": {
+          "substring": "Also inside other words",
+          "word": "Whole words only"
         }
       },
       "output_folder_name": "Reorganised folder",
@@ -1050,7 +1066,19 @@
       "rejected": "Rejected",
       "pending": "In quarantine",
       "scan_run_id": "Scan started",
-      "scan_skipped": "Scan not started"
+      "scan_skipped": "Scan not started",
+      "keyword_match": "Keywords",
+      "excluded_by_decision": "Excluded by a person",
+      "excluded_changed": "Still excluded although the original changed",
+      "reexcluded": "Were in the context and are now left out",
+      "unreadable_json": "With an unreadable conversion",
+      "unreadable_json_paths": "Unreadable conversions",
+      "current": "Project setting",
+      "catalog": "Catalogue",
+      "threshold": "Threshold",
+      "template_name": "Template",
+      "changed_documents": "Documents that change",
+      "changes_total": "Value changes"
     },
     "errors": {
       "internal": "Internal error while running the operation.",
@@ -1532,7 +1560,8 @@
         "template": "Choose a template in the Taxonomy step.",
         "unsavedManifest": "The manifest has unsaved changes: save them before building."
       },
-      "folderLeftover": "It is built in the folder “{{folder}}”, which was left half-finished: its contents are replaced."
+      "folderLeftover": "It is built in the folder “{{folder}}”, which was left half-finished: its contents are replaced.",
+      "keywordMatch": "Keywords: {{mode}}. The owner changes this in the project’s “Edit”."
     },
     "domains": {
       "title": "Domains",
@@ -1720,8 +1749,8 @@
     },
     "unclassified": {
       "reason": "Reason",
-      "incomplete_artifacts": "Not converted",
-      "incomplete_artifactsHelp": "Its Markdown or JSON is missing: scan the folder again.",
+      "incomplete_artifacts": "Incomplete conversion",
+      "incomplete_artifactsHelp": "The conversion failed, or its Markdown or JSON is missing or cannot be read. If it failed, scan again; if it is the file, restore it from a copy or use “Force reconversion”: a normal scan does not create it again.",
       "below_threshold": "Below threshold",
       "below_thresholdHelp": "The rules did not reach the threshold and the AI did not assign a domain. “How it was classified” shows what they proposed.",
       "rebuild": "Rebuild the context to see why they were not classified and their properties (context older than 1.6)."
@@ -2279,6 +2308,21 @@
       "discardLabel": "Discard the proposal for {{key}}",
       "evidence": "Quote: “{{evidence}}”",
       "noDocument": "The document is no longer in the context."
+    },
+    "stillExcluded": "Excluded, the original changed",
+    "stillExcludedHelp": "The document is still out of the context. Keep the exclusion if it also applies to the new original, or revoke the decision to bring it back on rebuild.",
+    "keepExcluded": "Keep excluded",
+    "keepExcludedLabel": "Keep {{key}} excluded",
+    "keptTitle": "Still excluded, although the original changed",
+    "keptHelp": "The last build left them out. Keep the exclusion in the review queue or revoke the decision.",
+    "reexcluded_one": "{{count}} excluded document came back to the context when its original changed. In this version exclusions hold: rebuilding with a template or manifest will leave it out again. If you want it in, revoke its decision first.",
+    "reexcluded_other": "{{count}} excluded documents came back to the context when their originals changed. In this version exclusions hold: rebuilding with a template or manifest will leave them out again. If you want them in, revoke their decisions first.",
+    "exclude": {
+      "title": "Exclude from the context",
+      "message": "“{{key}}” will be left out of the context from the next build, even if the original changes, until the decision is revoked.",
+      "scope": "Chat and search with the “All converted” scope ignore these decisions and will still find it.",
+      "projectLink": "To leave it out of everything, use the project exclusions.",
+      "reason": "Reason (optional)"
     }
   },
   "quality": {
@@ -2362,7 +2406,26 @@
     "allWarning": "With «Every document» each reference document is one call, up to the maximum of documents with AI.",
     "tagAxes": "Also the empty label axes",
     "replaced": "{{count}} axes replaced",
-    "majority": "Always the most frequent"
+    "majority": "Always the most frequent",
+    "keywords": {
+      "title": "Keywords: inside other words or whole",
+      "start": "Compare both ways",
+      "intro": "Classifies all documents with the catalogue of the last build, searching for keywords both ways, and shows which ones would change. No AI or semantics, and the context is not saved.",
+      "current": "The project uses: {{mode}}.",
+      "none": "No comparison yet.",
+      "changed_one": "{{formatted}} document of {{total}} changes",
+      "changed_other": "{{formatted}} documents of {{total}} change",
+      "withSubstring": "Inside others",
+      "withWord": "Whole words",
+      "lost": "Lose the value",
+      "gained": "Gain a value",
+      "moved": "Change value",
+      "accuracySubstring": "Accuracy: inside others",
+      "accuracyWord": "Accuracy: whole words",
+      "noGold": "With an Excel reference, the comparison also shows how accurate each way is.",
+      "changesTitle": "Documents that change with the keywords",
+      "shown": "Showing {{shown}} of {{total}} changes."
+    }
   },
   "diagnostics": {
     "title": "Diagnostics",
@@ -2459,7 +2522,7 @@
       "corpus": "Documents",
       "context": "Organized context",
       "all": "All converted",
-      "allHint": "Includes converted documents that are not in the organized context.",
+      "allHint": "Includes converted documents that are not in the organized context, also those excluded in “Review classification”.",
       "versions": "Versions",
       "current": "Current",
       "historical": "Current and historical",

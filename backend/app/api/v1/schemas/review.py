@@ -52,6 +52,20 @@ class DecisionOut(BaseModel):
     revoke_reason: str | None = None
 
 
+class DecisionIssueOut(BaseModel):
+    """Una decisión que la última construcción dejó por revisar, y por qué. No se aplicó, salvo con
+    ``still_excluded``."""
+
+    decision_id: str
+    document_key: str
+    reason: str
+    detail: str | None = None
+    still_excluded: bool = Field(
+        default=False,
+        description="El original cambió desde la exclusión y el documento sigue fuera del contexto (3.20.0)",
+    )
+
+
 class ReviewItemOut(BaseModel):
     """Un motivo para revisar un documento (``review_queue``), con el documento y su decisión vigente, si la hay."""
 
@@ -63,6 +77,9 @@ class ReviewItemOut(BaseModel):
     value: str | None = None
     confidence: float | None = None
     detail: str | None = None
+    issue: DecisionIssueOut | None = Field(
+        default=None, description="Con ``stale_decision``, la incidencia de la decisión (3.20.0)"
+    )
     document: ReviewDocumentOut | None = None
     decision: DecisionOut | None = Field(
         default=None, description="Decisión vigente del documento (se aplica en la siguiente construcción)"
@@ -75,23 +92,21 @@ class ReviewPage(BaseModel):
     counts: dict[str, int] = Field(default_factory=dict, description="Motivos de revisión → cuántos hay")
 
 
-class DecisionIssueOut(BaseModel):
-    """Una decisión que la última construcción no aplicó, y por qué."""
-
-    decision_id: str
-    document_key: str
-    reason: str
-    detail: str | None = None
-
-
 class DecisionsOut(BaseModel):
-    """Decisiones del proyecto: vigentes, historial y las no aplicadas en la última construcción."""
+    """Decisiones del proyecto: vigentes, historial y las que la última construcción dejó por revisar."""
 
     decisions: list[DecisionOut]
     revoked: list[DecisionOut]
     stale: list[DecisionIssueOut] = []
     orphan: list[DecisionIssueOut] = []
     applied: int = 0
+    reexcluded: int = Field(
+        default=0,
+        description=(
+            "Documentos del contexto con una exclusión vigente que dejó de aplicarse porque cambió el original: "
+            "quedarán fuera al reconstruir (3.20.0)"
+        ),
+    )
 
 
 class DecisionIn(BaseModel):

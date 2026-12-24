@@ -58,6 +58,7 @@ from app.domain.runs.operations import (
     ContextBuildParams,
     ContextDryRunParams,
     ContextEvaluateParams,
+    ContextKeywordCompareParams,
     ContextReviewAgentParams,
     DedupApplyParams,
     DedupPreviewParams,
@@ -289,6 +290,8 @@ def enqueue(
         quality.validate_review_agent(db, settings, project)
     if isinstance(params, ContextAuditParams):
         quality.validate_audit(db, project)
+    if isinstance(params, ContextKeywordCompareParams):
+        params = quality.validate_keyword_compare(db, settings, project, actor=actor)
     if needs_preview(params):
         _check_preview(db, project, params)
     run = Run(
