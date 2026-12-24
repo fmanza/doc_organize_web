@@ -195,6 +195,7 @@
     "deleteBody": "The tenant “{{name}}” and its roles will be deleted. Its audit log moves to the default tenant.",
     "notEmpty": "It can only be deleted if it has no users, projects, locations or templates.",
     "switch": "Active tenant",
+    "switchFailed": "Could not switch tenant",
     "current": "Tenant: {{name}}",
     "pages": "Tenant pages",
     "search": "Search tenants"

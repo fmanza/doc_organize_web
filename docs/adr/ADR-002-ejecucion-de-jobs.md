@@ -82,8 +82,9 @@ perfil `worker`.
   parada llega antes del siguiente documento.
 - **`run.log` descargable**: el handler del subproceso solo guarda los registros de `app.*` y los avisos o errores de
   las librerías, sin rutas del contenedor (`app/core/redact.py`) ni trazas (solo el tipo de excepción), y rota a 20 MB.
-  Los mensajes de error de conversión que se guardan en `scan_errors` pasan por el mismo enmascarado (máx. 10 000 por
-  run).
+  Incluye también los avisos del run (`JobContext.log`), que no van al log del contenedor porque pueden llevar nombres
+  de documentos. Los mensajes de error de conversión que se guardan en `scan_errors` pasan por el mismo enmascarado
+  (máx. 10 000 por run).
 
 ## Turno entre proyectos y cancelación del contexto (3.21.0)
 

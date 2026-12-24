@@ -814,6 +814,8 @@
     "announceNoTotal": "{{phase}}: {{processed}} procesados",
     "resultTitle": "Resultado",
     "logTitle": "Avisos",
+    "logTrimmed": "Se guardan solo los últimos {{kept}} avisos.",
+    "logDownload": "Descargar el registro ({{name}})",
     "artifactsTitle": "Ficheros",
     "noArtifacts": "Esta ejecución no ha dejado ficheros.",
     "purged": "Los ficheros se borraron al cumplirse la retención.",

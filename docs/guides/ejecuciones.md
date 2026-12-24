@@ -54,7 +54,8 @@ previas ni de las ejecuciones canceladas. Quien administra la instancia recibe a
 - **Progreso**: fase, elementos procesados (de un total, si se conoce) y elemento actual. Se actualiza solo; los
   lectores de pantalla anuncian los cambios de fase y cada 10 %.
 - **Avisos**: mensajes de la operación (p. ej. «Cancelación solicitada»). Se ven los 200 últimos; «Ver los N avisos
-  anteriores» muestra el resto.
+  anteriores» muestra el resto. La página guarda como mucho los 1000 últimos; al terminar, los que dejó la operación
+  están también en `run.log`, que se descarga desde «Ficheros».
 - **Resultado**: recuentos al terminar (ficheros, tamaños, documentos convertidos…). En un escaneo, enlace a los
   documentos con errores ([Escaneo](escaneo.md)); en una exportación, ficheros y tamaño ([Documentos](documentos.md)).
 - **Consumo de IA** (2.1): en las ejecuciones que usan IA, por tarea, el modelo, los documentos enviados, los resueltos

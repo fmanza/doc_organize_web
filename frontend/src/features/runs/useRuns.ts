@@ -69,10 +69,50 @@ export function useCancelRun() {
 }
 
 export interface RunLogEntry {
-  id: string;
+  /** Número del evento en el SSE: solo crece dentro de cada run. */
+  id: number;
   level: string;
   message: string;
   ts: string;
+}
+
+/** Avisos en vivo que se guardan en memoria: un run largo deja decenas de miles. */
+export const LOG_KEPT = 1000;
+
+export interface LiveRun {
+  runId: string;
+  progress: RunProgress | null;
+  /** Los últimos `LOG_KEPT` avisos, del más antiguo al más reciente. */
+  log: RunLogEntry[];
+  /** Si ya se han descartado avisos antiguos. */
+  logTrimmed: boolean;
+}
+
+function emptyLive(runId: string): LiveRun {
+  return { runId, progress: null, log: [], logTrimmed: false };
+}
+
+/** Cada cuánto se pintan los avisos recibidos: al abrir un run largo llegan miles seguidos. */
+export const LOG_FLUSH_MS = 100;
+
+/**
+ * Añade avisos. Al reconectar, el servidor puede reenviar líneas ya vistas: como su número solo crece, basta con
+ * descartar lo que no sea mayor que el último, sin recorrer las anteriores.
+ */
+export function appendLog(live: LiveRun, entries: readonly RunLogEntry[]): LiveRun {
+  let last = live.log.at(-1)?.id ?? 0;
+  const fresh = entries.filter(({ id }) => {
+    const isNew = id > last;
+    if (isNew) {
+      last = id;
+    }
+    return isNew;
+  });
+  if (fresh.length === 0) {
+    return live;
+  }
+  const log = [...live.log, ...fresh];
+  return { ...live, log: log.slice(-LOG_KEPT), logTrimmed: live.logTrimmed || log.length > LOG_KEPT };
 }
 
 /**
@@ -84,38 +124,42 @@ export interface RunLogEntry {
  */
 export function useRunEvents(runId: string, enabled: boolean, active: boolean) {
   const queryClient = useQueryClient();
-  const [state, setState] = useState<{
-    runId: string;
-    progress: RunProgress | null;
-    log: RunLogEntry[];
-  }>({ runId, progress: null, log: [] });
+  const [state, setState] = useState(() => emptyLive(runId));
   const activeRef = useRef(active);
   useEffect(() => {
     activeRef.current = active;
   }, [active]);
   // Al pasar a otro run (misma página, otra ruta) se descarta lo recibido del anterior.
-  const current = state.runId === runId ? state : { runId, progress: null, log: [] };
+  const current = state.runId === runId ? state : emptyLive(runId);
 
   useEffect(() => {
     if (!enabled || typeof EventSource === 'undefined') {
       return undefined;
     }
     const source = new EventSource(`/api/v1/runs/${encodeURIComponent(runId)}/events`);
+    // La numeración empieza de nuevo en cada run: lo recibido del anterior no se puede mezclar.
+    const update = (change: (live: LiveRun) => LiveRun) =>
+      setState((previous) => change(previous.runId === runId ? previous : emptyLive(runId)));
+    let pending: RunLogEntry[] = [];
+    let flushTimer: ReturnType<typeof setTimeout> | undefined;
+    const flushLog = () => {
+      const received = pending;
+      pending = [];
+      flushTimer = undefined;
+      update((live) => appendLog(live, received));
+    };
     const refresh = () => {
       void queryClient.invalidateQueries({ queryKey: ['runs', runId] });
     };
     source.addEventListener('progress', (event) => {
       const progress = JSON.parse((event as MessageEvent<string>).data) as RunProgress;
-      setState((previous) => ({ ...previous, runId, progress }));
+      update((live) => ({ ...live, progress }));
     });
     source.addEventListener('log', (event) => {
       const message = event as MessageEvent<string>;
       const data = JSON.parse(message.data) as { level: string; message: string; ts: string };
-      setState((previous) =>
-        previous.log.some((entry) => entry.id === message.lastEventId)
-          ? previous
-          : { ...previous, runId, log: [...previous.log, { id: message.lastEventId, ...data }] },
-      );
+      pending.push({ ...data, id: Number(message.lastEventId) });
+      flushTimer ??= setTimeout(flushLog, LOG_FLUSH_MS);
     });
     source.addEventListener('error', () => {
       if (!activeRef.current) {
@@ -132,10 +176,13 @@ export function useRunEvents(runId: string, enabled: boolean, active: boolean) {
       void queryClient.invalidateQueries({ queryKey: ['scan-errors'] });
       source.close();
     });
-    return () => source.close();
+    return () => {
+      clearTimeout(flushTimer);
+      source.close();
+    };
   }, [runId, enabled, queryClient]);
 
-  return { progress: current.progress, log: current.log };
+  return { progress: current.progress, log: current.log, logTrimmed: current.logTrimmed };
 }
 
 export function artifactUrl(runId: string, artifactId: number): string {
