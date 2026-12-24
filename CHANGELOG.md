@@ -10,6 +10,12 @@ ROADMAP (`0.<fase+1>.0`).
 - **La imagen pasa de Debian 12 a Debian 13**, con la misma versión de Python: Debian 12 dejó su soporte normal en julio de 2026. Con las
   opciones de la imagen, ffmpeg pasa de la 5.1 a la 7.1 y LibreOffice de la 7.4 a la 26.8. No cambian los volúmenes ni los datos.
 
+### Fixed
+
+- **Registrar a la vez dos ubicaciones con el mismo nombre o la misma carpeta** daba a una de las dos peticiones un error 500; ahora
+  recibe el aviso de siempre (409). Tampoco se pueden registrar ya a la vez dos carpetas una dentro de otra, ni dos nombres que
+  solo cambian en las mayúsculas. Al cambiar el nombre a la vez, el mismo aviso.
+
 ## [3.23.0] - 2026-12-24
 
 Sin migraciones. API ampliada y compatible. La opción nueva del escaneo viene apagada.

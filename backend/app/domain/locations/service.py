@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Literal
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
@@ -18,6 +19,7 @@ from app.db.models import (
     User,
     utcnow,
 )
+from app.db.session import begin_immediate
 from app.domain.identity import audit
 from app.domain.identity.audit import AuditAction, RequestContext
 from app.domain.listing import ListQuery, apply_search, apply_sort
@@ -172,18 +174,12 @@ def get_location(db: Session, location_id: int, *, tenant_id: int) -> Location:
     return location
 
 
-def _validate_container_path(
-    db: Session, relative_to_root: str, settings: Settings, *, tenant_id: int, usage: LocationUsage
-) -> Path:
-    """Carpeta bajo ``DOW_LOCATIONS_ROOT`` para una ubicación nueva de ``tenant_id``, resuelta y sin solapes.
-
-    Los errores de solape dicen con qué ubicación choca la carpeta y cómo (1.4.4); de las de otro tenant no dan el
-    nombre. Nunca incluyen la ruta del contenedor.
+def _resolve_container_path(relative_to_root: str, settings: Settings) -> Path:
+    """Carpeta bajo ``DOW_LOCATIONS_ROOT`` para una ubicación nueva, resuelta. Mira el disco, no las demás ubicaciones.
 
     Raises:
-        InvalidLocationPathError: Fuera de la raíz, inexistente, la propia raíz, dentro de ``data``/``workspace`` o
-            solapada con otra ubicación.
-        LocationConflictError: Otra ubicación ya usa esa misma carpeta.
+        InvalidLocationPathError: Fuera de la raíz, inexistente, la propia raíz o dentro de ``data``/``workspace``. El
+            mensaje nunca incluye la ruta del contenedor.
     """
     try:
         resolved = resolve_within(
@@ -200,6 +196,21 @@ def _validate_container_path(
         base = Path(reserved).resolve()
         if path.is_relative_to(base) or base.is_relative_to(path):
             raise InvalidLocationPathError("La carpeta no puede incluir los volúmenes de datos de la aplicación.")
+    return path
+
+
+def _check_free(db: Session, name: str, path: Path, *, tenant_id: int, usage: LocationUsage) -> None:
+    """Comprueba que el nombre está libre en el tenant y que ``path`` no se solapa con ninguna ubicación.
+
+    Los errores de solape dicen con qué ubicación choca la carpeta y cómo (1.4.4); de las de otro tenant no dan el
+    nombre. Nunca incluyen la ruta del contenedor. Solo lee la base de datos.
+
+    Raises:
+        InvalidLocationPathError: La carpeta se solapa con otra ubicación.
+        LocationConflictError: Otra ubicación ya usa ese nombre o esa misma carpeta.
+    """
+    if _name_taken(db, tenant_id, name):
+        raise LocationConflictError(_NAME_TAKEN)
     contained: list[str] = []
     contained_elsewhere = 0
     for other_path_text, other_tenant, other_name, other_usage in db.execute(
@@ -227,9 +238,9 @@ def _validate_container_path(
                 contained_elsewhere += 1
     if contained or contained_elsewhere:
         raise InvalidLocationPathError(_contains_message(sorted(contained, key=str.lower), contained_elsewhere))
-    return path
 
 
+_NAME_TAKEN = "Ya hay una ubicación con ese nombre."
 _MAX_NAMED_LOCATIONS = 3
 
 
@@ -316,9 +327,10 @@ def create_location(
     patterns = check_ignore_patterns(ignore_patterns or [])
     if patterns and usage == "destination":
         raise InvalidIgnorePatternsError("Los patrones solo se aplican a ubicaciones de origen.")
-    if _name_taken(db, tenant_id, name):
-        raise LocationConflictError("Ya hay una ubicación con ese nombre.")
-    container_path = _validate_container_path(db, path, settings, tenant_id=tenant_id, usage=usage)
+    if _name_taken(db, tenant_id, name):  # antes de mirar el disco, que puede ser una carpeta de red lenta
+        raise LocationConflictError(_NAME_TAKEN)
+    container_path = _resolve_container_path(path, settings)
+    _check_free(db, name, container_path, tenant_id=tenant_id, usage=usage)
     location = Location(
         tenant_id=tenant_id,
         name=name.strip(),
@@ -331,6 +343,14 @@ def create_location(
         uploads_allowed=uploads_allowed,
     )
     _apply_probe(location, settings)
+    # Otra petición pudo registrar el mismo nombre o una carpeta que se solapa durante el sondeo: se comprueba otra vez
+    # sin que nadie más pueda escribir hasta guardar.
+    begin_immediate(db)
+    try:
+        _check_free(db, name, container_path, tenant_id=tenant_id, usage=usage)
+    except InvalidLocationPathError, LocationConflictError:
+        db.rollback()
+        raise
     db.add(location)
     db.flush()
     details: dict[str, object] = {"name": location.name, "usage": usage, "access": access, "status": location.status}
@@ -374,7 +394,7 @@ def update_location(
         changed.append("tenant_id")
     if changes.name is not None and changes.name.strip() != location.name:
         if _name_taken(db, location.tenant_id, changes.name, exclude_id=location.id):
-            raise LocationConflictError("Ya hay una ubicación con ese nombre.")
+            raise LocationConflictError(_NAME_TAKEN)
         location.name = changes.name.strip()
         changed.append("name")
     if changes.display_path is not None and (changes.display_path.strip() or None) != location.display_path:
@@ -414,7 +434,11 @@ def update_location(
             target_id=location.id,
             details={"fields": changed, **details},
         )
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:  # otra petición tomó el nombre después de comprobarlo
+        db.rollback()
+        raise LocationConflictError(_NAME_TAKEN) from None
     return location
 
 
