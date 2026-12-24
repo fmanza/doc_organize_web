@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Final
+
 from app.core.errors import AppError
 
 
@@ -171,6 +173,25 @@ class DecisionNotFoundError(AppError):
     status = 404
     title = "Decisión no encontrada"
     code = "decision_not_found"
+
+
+#: Qué hacer con un ``decisions.json`` ilegible: lo dicen igual la API y los runs (sin rutas del contenedor).
+DECISIONS_UNREADABLE: Final = (
+    "No se pueden leer las decisiones del proyecto: «.doc_organize/decisions.json», en la carpeta del proyecto del "
+    "destino, está dañado o no es un fichero normal. Restáuralo desde una copia. Mientras tanto no se construye el "
+    "contexto, para no recuperar documentos excluidos, y el contexto anterior sigue como estaba."
+)
+
+
+class DecisionsUnreadableError(AppError):
+    """``.doc_organize/decisions.json`` está dañado o no es un fichero normal: no se lee ni se escribe encima."""
+
+    status = 409
+    title = "No se pueden leer las decisiones"
+    code = "decisions_unreadable"
+
+    def __init__(self) -> None:
+        super().__init__(DECISIONS_UNREADABLE)
 
 
 class GoldInvalidError(AppError):

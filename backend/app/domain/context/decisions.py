@@ -12,6 +12,7 @@ de personas.
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final, Literal
@@ -26,6 +27,7 @@ from app.domain.context.errors import (
     DecisionDocumentNotFoundError,
     DecisionInvalidError,
     DecisionNotFoundError,
+    DecisionsUnreadableError,
     ProfileReplacedError,
 )
 from app.domain.context.profile import _regular
@@ -43,13 +45,19 @@ MAX_REASON: Final = 500
 
 @dataclass(frozen=True)
 class Decisions:
-    """Decisiones del proyecto: vigentes, historial y las que la última construcción no aplicó."""
+    """Decisiones del proyecto: vigentes, historial y las que la última construcción dejó por revisar.
+
+    Attributes:
+        reexcluded: Exclusiones vigentes cuyo original cambió y que una construcción anterior a la 3.20.0 dejó de
+            aplicar: el documento está en el contexto y saldrá de él al reconstruir.
+    """
 
     active: list[dict[str, Any]]
     revoked: list[dict[str, Any]]
     stale: list[dict[str, Any]] = field(default_factory=list)
     orphan: list[dict[str, Any]] = field(default_factory=list)
     applied: int = 0
+    reexcluded: int = 0
 
 
 def _store_dir_is_safe(settings: Settings, project: Project, root: Path) -> None:
@@ -59,14 +67,17 @@ def _store_dir_is_safe(settings: Settings, project: Project, root: Path) -> None
     petición).
 
     Raises:
-        ProfileReplacedError: No lo es.
+        DecisionsUnreadableError: No lo es, o ``decisions.json`` no es un fichero normal.
         LocationUnavailableError: El destino no responde o no deja leer la carpeta.
     """
     store = library.decisions_file(root)
 
     def check() -> None:
-        _regular(store.parent, "dir")
-        _regular(store, "file")
+        try:
+            _regular(store.parent, "dir")
+            _regular(store, "file")
+        except ProfileReplacedError:
+            raise DecisionsUnreadableError() from None
 
     try:
         run_with_timeout(check, settings.location_probe_timeout_seconds, root=_destination(project))
@@ -75,7 +86,12 @@ def _store_dir_is_safe(settings: Settings, project: Project, root: Path) -> None
 
 
 def load(db: Session, settings: Settings, project: Project) -> Decisions:
-    """Decisiones vigentes y revocadas (del destino) y las no aplicadas de la última construcción (de la BD)."""
+    """Decisiones vigentes y revocadas (del destino) y las que la última construcción dejó por revisar (de la BD).
+
+    Raises:
+        DecisionsUnreadableError: ``decisions.json`` está dañado o no es un fichero normal.
+        ContextNotFoundError, LocationUnavailableError: El destino no responde o no deja leer el fichero.
+    """
     root = _output_root(settings, project)
     _store_dir_is_safe(settings, project, root)
     try:
@@ -84,7 +100,9 @@ def load(db: Session, settings: Settings, project: Project) -> Decisions:
             settings.location_probe_timeout_seconds,
             root=_destination(project),
         )
-    except OSError, ValueError:
+    except library.DecisionsUnreadableError:
+        raise DecisionsUnreadableError() from None
+    except OSError:
         raise LocationUnavailableError("No se pudieron leer las decisiones del proyecto.") from None
     row = get_context_row(db, project)
     return Decisions(
@@ -93,7 +111,36 @@ def load(db: Session, settings: Settings, project: Project) -> Decisions:
         stale=list(row.stale_decisions) if row else [],
         orphan=list(row.orphan_decisions) if row else [],
         applied=int(row.decisions_applied) if row else 0,
+        reexcluded=_reexcluded(db, project, active, row.stale_decisions) if row else 0,
     )
+
+
+#: Claves por consulta (SQLite limita los parámetros de una sentencia).
+_KEYS_PER_QUERY: Final = 500
+
+
+def keys_in_context(db: Session, project_id: int, keys: Iterable[str]) -> set[str]:
+    """Cuáles de ``keys`` son de documentos del contexto guardado."""
+    wanted = sorted(set(keys))
+    found: set[str] = set()
+    for start in range(0, len(wanted), _KEYS_PER_QUERY):
+        found.update(
+            key
+            for key in db.scalars(
+                select(ContextDocument.document_key).where(
+                    ContextDocument.project_id == project_id,
+                    ContextDocument.document_key.in_(wanted[start : start + _KEYS_PER_QUERY]),
+                )
+            )
+            if key is not None
+        )
+    return found
+
+
+def _reexcluded(db: Session, project: Project, active: list[dict[str, Any]], stale: Sequence[Mapping[str, Any]]) -> int:
+    changed = {issue["decision_id"] for issue in stale if issue["reason"] == "source_changed"}
+    keys = {d["document_key"] for d in active if d["action"] == "exclude" and d["id"] in changed}
+    return len(keys_in_context(db, project.id, keys))
 
 
 def get_context_row(db: Session, project: Project) -> Any:
@@ -103,8 +150,16 @@ def get_context_row(db: Session, project: Project) -> Any:
     return db.get(ProjectContext, project.id)
 
 
+def _still_excluded(row: Any, document_key: str) -> Mapping[str, Any] | None:
+    """La exclusión que la última construcción mantuvo aunque el original cambió, o ``None``."""
+    for issue in row.stale_decisions:
+        if issue["document_key"] == document_key and issue.get("still_excluded"):
+            return dict(issue)
+    return None
+
+
 def _validate_axes(
-    row: Any, document: ContextDocument, action: DecisionAction, axes: dict[str, list[str]]
+    row: Any, document: ContextDocument | None, action: DecisionAction, axes: dict[str, list[str]]
 ) -> dict[str, list[str]]:
     """Valores por eje validados contra el catálogo del contexto (``taxonomy_axes``).
 
@@ -116,7 +171,7 @@ def _validate_axes(
     if action in ("exclude", "set_current_version"):
         if axes:
             raise DecisionInvalidError(f"«{action}» no lleva ejes.")
-        if action == "set_current_version" and not document.version_group:
+        if action == "set_current_version" and (document is None or not document.version_group):
             raise DecisionInvalidError("El documento no está en ningún grupo de versiones.")
         return {}
     if action == "set_axis" and len(axes) != 1:
@@ -155,11 +210,14 @@ def decide(
 ) -> dict[str, Any]:
     """Guarda una decisión sobre ``document_key`` (se aplica en la siguiente construcción) y la audita.
 
+    Un documento excluido cuyo original cambió no está en el contexto: solo se puede volver a excluir («mantener la
+    exclusión»), con la huella del original que vio la última construcción.
+
     Raises:
         ContextNotFoundError: Sin contexto construido.
         DecisionDocumentNotFoundError: El documento no está en el contexto.
         DecisionInvalidError: No casa con el catálogo o con la acción.
-        DestinationReadOnlyError, WriteLockedError, ProfileReplacedError, LocationUnavailableError.
+        DestinationReadOnlyError, WriteLockedError, DecisionsUnreadableError, LocationUnavailableError.
     """
     row = get_context(db, project)
     document = db.scalar(
@@ -167,8 +225,10 @@ def decide(
             ContextDocument.project_id == project.id, ContextDocument.document_key == document_key
         )
     )
-    if document is None:
+    kept = _still_excluded(row, document_key) if document is None and action == "exclude" else None
+    if document is None and kept is None:
         raise DecisionDocumentNotFoundError("El documento no está en el contexto: reconstruye antes.")
+    source_sha256 = document.source_sha256 if document is not None else kept.get("source_sha256") if kept else None
     clean = _validate_axes(row, document, action, axes)
     _check_writable(db, project)
     root = _output_root(settings, project)
@@ -183,13 +243,15 @@ def decide(
                     axes=clean,
                     author=actor.username,
                     reason=(reason or "").strip()[:MAX_REASON] or None,
-                    source_sha256=document.source_sha256,
+                    source_sha256=source_sha256,
                 ),
                 settings.location_probe_timeout_seconds,
                 root=_destination(project),
             )
         except library.DecisionInvalidError as exc:
             raise DecisionInvalidError(str(exc)) from None
+        except library.DecisionsUnreadableError:
+            raise DecisionsUnreadableError() from None
         except OSError:
             raise LocationUnavailableError("No se pudo guardar la decisión en el destino.") from None
     audit.record(
@@ -219,7 +281,7 @@ def revoke(
 
     Raises:
         DecisionNotFoundError: No hay ninguna vigente con ese ``id``.
-        DestinationReadOnlyError, WriteLockedError, ProfileReplacedError, LocationUnavailableError.
+        DestinationReadOnlyError, WriteLockedError, DecisionsUnreadableError, LocationUnavailableError.
     """
     _check_writable(db, project)
     root = _output_root(settings, project)
@@ -236,6 +298,8 @@ def revoke(
                 settings.location_probe_timeout_seconds,
                 root=_destination(project),
             )
+        except library.DecisionsUnreadableError:
+            raise DecisionsUnreadableError() from None
         except OSError:
             raise LocationUnavailableError("No se pudo revocar la decisión en el destino.") from None
     if not found:
@@ -250,6 +314,20 @@ def revoke(
         details={"decision_id": decision_id},
     )
     db.commit()
+
+
+def review_issue(row: Any, item: ContextReviewItem) -> Mapping[str, Any] | None:
+    """La incidencia de la última construcción que hay detrás de un ``stale_decision`` de la cola, o ``None``.
+
+    ``detail`` de la cola empieza por el motivo (``review_queue``); con él se distingue entre varias del documento.
+    """
+    if row is None or item.reason != "stale_decision":
+        return None
+    reason = (item.detail or "").partition(":")[0]
+    for issue in [*row.stale_decisions, *row.orphan_decisions]:
+        if issue["document_key"] == item.document_key and issue["reason"] == reason:
+            return dict(issue)
+    return None
 
 
 def review_items(
@@ -310,7 +388,6 @@ def review_items(
 
 __all__ = [
     "Decisions",
-    "ProfileReplacedError",
     "accept_proposal",
     "decide",
     "discard_proposal",

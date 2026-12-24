@@ -30,6 +30,7 @@ import {
   type Selection,
   stepHref,
 } from './useContext';
+import { useDecisions } from './useReview';
 
 type AiScope = NonNullable<ContextBuildParams['ai_scope']>;
 
@@ -61,6 +62,8 @@ export function BuildCard({
   const [threshold, setThreshold] = useState(0.5);
   const [buildSite, setBuildSite] = useState(true);
   const status = useAiStatus();
+  // 3.20.0: exclusiones que una versión anterior dejó de aplicar al cambiar el original. Sin contexto, no hay ninguna.
+  const reexcluded = useDecisions(project.id, context !== null).data?.reexcluded ?? 0;
   const [withAi, setWithAi] = useState(false);
   const [withEnrichment, setWithEnrichment] = useState(false);
   // 2.1: qué se envía a la IA. «También los ejes vacíos» solo tiene sentido con ejes de etiqueta (plantilla o
@@ -205,6 +208,16 @@ export function BuildCard({
         {withEnrichment && enrichmentAvailable && (
           <Alert color="grape" title={t('context.ai.egressTitle')}>
             {t('context.ai.enrichEgress')}
+          </Alert>
+        )}
+        {(catalog === 'template' || catalog === 'manifest' || catalog === 'domains') && (
+          <Text size="xs" c="dimmed">
+            {t('context.build.keywordMatch', { mode: t(`projects.keywordMatch.${project.keyword_match}`) })}
+          </Text>
+        )}
+        {reexcluded > 0 && scopable && (
+          <Alert color="yellow" role="status">
+            {t('review.reexcluded', { count: reexcluded })}
           </Alert>
         )}
         {notReady && (

@@ -76,7 +76,7 @@ describe('Revisar clasificación', () => {
         body: { items: [ITEM], total: 1, counts: { unclassified: 1 } },
       },
       'GET /api/v1/projects/7/context/decisions': {
-        body: { decisions: [DECISION], revoked: [], stale: [], orphan: [], applied: 0 },
+        body: { decisions: [DECISION], revoked: [], stale: [], orphan: [], applied: 0, reexcluded: 0 },
       },
       'POST /api/v1/projects/7/context/decisions': { status: 201, body: DECISION },
       'POST /api/v1/projects/7/context/decisions/d1/revoke': { status: 204, body: null },
@@ -125,7 +125,7 @@ describe('Buscar en la revisión (2.5.0)', () => {
           ? { body: { items: [], total: 0, counts: {} } }
           : { body: { items: [ITEM], total: 1, counts: { unclassified: 1 } } },
       'GET /api/v1/projects/7/context/decisions': {
-        body: { decisions: [], revoked: [], stale: [], orphan: [], applied: 0 },
+        body: { decisions: [], revoked: [], stale: [], orphan: [], applied: 0, reexcluded: 0 },
       },
     });
     const user = userEvent.setup();
@@ -201,7 +201,7 @@ describe('Propuestas del revisor', () => {
         },
       },
       'GET /api/v1/projects/7/context/decisions': {
-        body: { decisions: [], revoked: [], stale: [], orphan: [], applied: 0 },
+        body: { decisions: [], revoked: [], stale: [], orphan: [], applied: 0, reexcluded: 0 },
       },
       'POST /api/v1/projects/7/runs': {
         status: 202,
@@ -249,5 +249,133 @@ describe('Propuestas del revisor', () => {
         callsTo(fetchMock, 'POST', '/api/v1/projects/7/context/review/proposals/6/discard'),
       ).toHaveLength(1),
     );
+  });
+});
+
+// 3.20.0 (doc_organize 4.1.0): una exclusión se mantiene aunque cambie el original.
+const EXCLUSION = { ...DECISION, id: 'd2', action: 'exclude', axes: {}, reason: 'Sobra' };
+const KEPT = {
+  decision_id: 'd2',
+  document_key: '2025/receta.txt',
+  reason: 'source_changed',
+  detail: 'texto de la librería',
+  still_excluded: true,
+};
+const reviewRoutes = (items: unknown[], decisions: Record<string, unknown>) => ({
+  ...session(USER),
+  'GET /api/v1/projects/7': { body: PROJECT },
+  'GET /api/v1/projects/7/context': { body: CONTEXT },
+  'GET /api/v1/projects/7/context/review': { body: { items, total: items.length, counts: {} } },
+  'GET /api/v1/projects/7/context/review/proposals': { body: { items: [] } },
+  'GET /api/v1/projects/7/context/decisions': {
+    body: { decisions: [], revoked: [], stale: [], orphan: [], applied: 0, reexcluded: 0, ...decisions },
+  },
+});
+
+describe('Exclusiones (3.20.0)', () => {
+  it('pide confirmación, dice hasta dónde llega y envía el motivo', async () => {
+    const fetchMock = stubApi({
+      ...reviewRoutes([ITEM], {}),
+      'POST /api/v1/projects/7/context/decisions': { status: 201, body: EXCLUSION },
+    });
+    const user = userEvent.setup();
+
+    renderRoute('/projects/7/context/review');
+    await user.click(await screen.findByRole('button', { name: 'Excluir' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Excluir del contexto' });
+    expect(within(dialog).getByText(/«Todos los convertidos» no miran estas decisiones/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: /exclusiones del proyecto/ })).toHaveAttribute(
+      'href',
+      '/projects/7',
+    );
+    expect(callsTo(fetchMock, 'POST', '/api/v1/projects/7/context/decisions')).toHaveLength(0);
+    await user.type(within(dialog).getByRole('textbox', { name: 'Motivo (opcional)' }), 'Sobra');
+    await user.click(within(dialog).getByRole('button', { name: 'Excluir' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const [request] = callsTo(fetchMock, 'POST', '/api/v1/projects/7/context/decisions');
+    expect(await request?.clone().json()).toEqual({
+      document_key: '2025/receta.txt',
+      action: 'exclude',
+      reason: 'Sobra',
+    });
+  });
+
+  it('enseña las que siguen excluidas aparte de las no aplicadas y permite mantenerlas', async () => {
+    const item = {
+      ...ITEM,
+      reason: 'stale_decision',
+      priority: 0,
+      axis: null,
+      detail: 'source_changed: texto de la librería',
+      issue: KEPT,
+      document: null,
+      decision: EXCLUSION,
+    };
+    const orphan = { ...KEPT, decision_id: 'd3', document_key: '2024/ausente.txt', still_excluded: false };
+    const fetchMock = stubApi({
+      ...reviewRoutes([item], {
+        decisions: [EXCLUSION],
+        stale: [KEPT],
+        orphan: [{ ...orphan, reason: 'missing_document' }],
+        applied: 1,
+        reexcluded: 2,
+      }),
+      'POST /api/v1/projects/7/context/decisions': { status: 201, body: EXCLUSION },
+    });
+    const user = userEvent.setup();
+
+    renderRoute('/projects/7/context/review');
+    expect(await screen.findByText('Excluido, el original cambió')).toBeInTheDocument();
+    expect(screen.queryByText(/texto de la librería/)).not.toBeInTheDocument();
+    const decisions = await screen.findByRole('region', { name: 'Decisiones' });
+    const kept = within(decisions).getByRole('alert', { name: /Siguen excluidos/ });
+    expect(within(kept).getByText('2025/receta.txt')).toBeInTheDocument();
+    const notApplied = within(decisions).getByRole('alert', { name: /No se aplicaron/ });
+    expect(within(notApplied).getByText(/ausente.txt: el documento ya no está/)).toBeInTheDocument();
+    expect(within(notApplied).queryByText(/receta/)).not.toBeInTheDocument();
+    expect(within(decisions).getByText(/2 documentos excluidos volvieron al contexto/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Mantener excluido 2025/receta.txt' }));
+    await waitFor(() =>
+      expect(callsTo(fetchMock, 'POST', '/api/v1/projects/7/context/decisions')).toHaveLength(1),
+    );
+    const [request] = callsTo(fetchMock, 'POST', '/api/v1/projects/7/context/decisions');
+    expect(await request?.clone().json()).toEqual({
+      document_key: '2025/receta.txt',
+      action: 'exclude',
+      reason: 'Sobra', // se conserva el motivo
+    });
+  });
+
+  it('no ofrece mantenerla si ya hay una decisión posterior ni a quien no puede editar', async () => {
+    const item = { ...ITEM, reason: 'stale_decision', issue: KEPT, document: null };
+    stubApi(reviewRoutes([{ ...item, decision: { ...EXCLUSION, id: 'd9' } }], {}));
+
+    renderRoute('/projects/7/context/review');
+    expect(await screen.findByText('Excluido, el original cambió')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Mantener excluido/ })).not.toBeInTheDocument();
+  });
+
+  it('dice qué hacer si no se pueden leer las decisiones', async () => {
+    const problem = {
+      status: 409,
+      body: {
+        title: 'No se pueden leer las decisiones',
+        status: 409,
+        code: 'decisions_unreadable',
+        detail: 'Restáuralo desde una copia.',
+      },
+    };
+    stubApi({
+      ...reviewRoutes([], {}),
+      'GET /api/v1/projects/7/context/review': problem,
+      'GET /api/v1/projects/7/context/decisions': problem,
+    });
+
+    renderRoute('/projects/7/context/review');
+
+    expect((await screen.findAllByText('No se pueden leer las decisiones')).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Restáuralo desde una copia/).length).toBeGreaterThan(0);
   });
 });

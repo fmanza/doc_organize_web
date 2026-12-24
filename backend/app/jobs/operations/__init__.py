@@ -55,6 +55,7 @@ REGISTRY: Final[dict[str, Operation]] = {
     "taxonomy_check": agents.run_check,
     "context_review_agent": agents.run_review,
     "context_audit": agents.run_audit,
+    "context_keyword_compare": quality.run_keyword_compare,
     "chat_answer": chat.run,
     "upload_check": upload_check.run,
 }

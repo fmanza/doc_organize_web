@@ -35,6 +35,7 @@ Operation = Literal[
     "taxonomy_check",
     "context_review_agent",
     "context_audit",
+    "context_keyword_compare",
     "chat_answer",
     "upload_check",
 ]
@@ -83,6 +84,13 @@ class ProjectOut(BaseModel):
         default=False,
         description=(
             "Solo en el detalle: hay carpetas convertidas con el otro nombre; hace falta «Forzar reconversión» (3.19.0)"
+        ),
+    )
+    keyword_match: Literal["substring", "word"] = Field(
+        default="substring",
+        description=(
+            "Cómo buscan las reglas las palabras clave de los ejes que organizan carpetas: dentro de otras palabras "
+            "(substring) o solo palabras y frases completas (word) (3.20.0)"
         ),
     )
     ai_redact_credentials: bool = Field(
@@ -184,8 +192,8 @@ class ProjectCreate(BaseModel):
 
 
 class ProjectUpdate(BaseModel):
-    """Edición parcial: renombrar (solo en la BD), descripción, carpetas de origen, si se guarda el propietario
-    y si las salidas conservan la extensión."""
+    """Edición parcial: renombrar (solo en la BD), descripción, carpetas de origen, si se guarda el propietario,
+    si las salidas conservan la extensión y cómo buscan las reglas las palabras clave."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -204,6 +212,13 @@ class ProjectUpdate(BaseModel):
         description=(
             "Conservar la extensión en el nombre de las salidas (acta.pdf.md), para que acta.pdf y acta.docx no "
             "compartan una. Lo ya convertido no cambia hasta «Forzar reconversión» (3.19.0)"
+        ),
+    )
+    keyword_match: Literal["substring", "word"] | None = Field(
+        default=None,
+        description=(
+            "Cómo buscan las reglas las palabras clave de los ejes que organizan carpetas. Se aplica desde la siguiente "
+            "construcción del contexto (3.20.0)"
         ),
     )
 

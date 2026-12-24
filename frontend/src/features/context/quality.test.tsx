@@ -205,3 +205,79 @@ describe('Informe del auditor', () => {
     expect(await request?.clone().json()).toEqual({ operation: 'context_audit' });
   });
 });
+
+describe('Palabras clave (3.20.0)', () => {
+  const routes = (quality: Record<string, unknown>, project = PROJECT) => ({
+    ...session(USER),
+    'GET /api/v1/projects/7': { body: project },
+    'GET /api/v1/projects/7/context/quality': { body: { ...QUALITY, ...quality } },
+    'GET /api/v1/taxonomy-templates': { body: { items: [] } },
+    'POST /api/v1/projects/7/runs': {
+      status: 202,
+      body: runOut({ id: RUN_ID, operation: 'context_keyword_compare' }),
+    },
+    [`GET /api/v1/runs/${RUN_ID}`]: { body: runOut({ id: RUN_ID, operation: 'context_keyword_compare' }) },
+  });
+  const COMPARED = {
+    run_id: RUN_ID,
+    finished_at: '2026-11-20T12:00:00Z',
+    result: {
+      current: 'substring',
+      documents: 40,
+      axes: [{ axis: 'domains', name: 'Dominios', substring: 30, word: 21, lost: 11, gained: 2, changed: 3 }],
+      changed_documents: 16,
+      changes_total: 60,
+      changes: [{ document_key: '2025/acta.txt', axis: 'domains', before: ['actas'], after: [] }],
+      substring_report: null,
+      word_report: null,
+    },
+  };
+
+  it('compara las dos formas a petición y enseña qué documentos cambian', async () => {
+    const fetchMock = stubApi(routes({ keyword_compare: COMPARED }));
+    const user = userEvent.setup();
+
+    renderRoute('/projects/7/context/quality');
+    const card = await screen.findByRole('region', { name: 'Palabras clave: dentro de otras o completas' });
+    expect(within(card).getByText('El proyecto usa: También dentro de otras palabras.')).toBeInTheDocument();
+    expect(within(card).getByText('16 documentos de 40 cambian')).toBeInTheDocument();
+    expect(within(card).getByRole('row', { name: 'Dominios 30 21 11 2 3' })).toBeInTheDocument();
+    expect(within(card).getByRole('row', { name: '2025/acta.txt Dominios actas —' })).toBeInTheDocument();
+    expect(within(card).getByText('Se muestran 1 de 60 cambios.')).toBeInTheDocument();
+    expect(within(card).getByText(/Con una referencia en Excel/)).toBeInTheDocument();
+
+    await user.click(within(card).getByRole('button', { name: 'Comparar las dos formas' }));
+    await waitFor(() => expect(callsTo(fetchMock, 'POST', '/api/v1/projects/7/runs')).toHaveLength(1));
+    const [request] = callsTo(fetchMock, 'POST', '/api/v1/projects/7/runs');
+    expect(await request?.clone().json()).toMatchObject({ operation: 'context_keyword_compare' });
+  });
+
+  it('con referencia en Excel, dice cuánto acierta cada forma', async () => {
+    const report = (accuracy: number) => ({
+      ...REPORT,
+      axes: { domains: { ...REPORT.axes.domains, accuracy } },
+    });
+    stubApi(
+      routes({
+        keyword_compare: {
+          ...COMPARED,
+          result: { ...COMPARED.result, substring_report: report(0.6), word_report: report(0.8) },
+        },
+      }),
+    );
+
+    renderRoute('/projects/7/context/quality');
+    const card = await screen.findByRole('region', { name: 'Palabras clave: dentro de otras o completas' });
+    expect(within(card).getByRole('row', { name: /^Dominios 30 21 11 2 3 60.% 80.%$/ })).toBeInTheDocument();
+    expect(within(card).queryByText(/Con una referencia en Excel/)).not.toBeInTheDocument();
+  });
+
+  it('un lector ve el resultado, pero no puede lanzarla', async () => {
+    stubApi(routes({}, { ...PROJECT, role: 'viewer' }));
+
+    renderRoute('/projects/7/context/quality');
+    const card = await screen.findByRole('region', { name: 'Palabras clave: dentro de otras o completas' });
+    expect(within(card).getByText('Todavía no hay ninguna comparación.')).toBeInTheDocument();
+    expect(within(card).queryByRole('button')).not.toBeInTheDocument();
+  });
+});

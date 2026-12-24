@@ -299,6 +299,7 @@ class Project(Base):
     __table_args__ = (
         CheckConstraint("status IN ('active', 'deleted')", name="status"),
         CheckConstraint("context_versions IN ('all', 'mark', 'current_only')", name="context_versions"),
+        CheckConstraint("keyword_match IN ('substring', 'word')", name="keyword_match"),
         # 2.3.1 (migración ``0029``): solo un proyecto borrado puede quedarse sin ubicaciones.
         CheckConstraint(
             "status = 'deleted' OR (source_location_id IS NOT NULL AND destination_location_id IS NOT NULL)",
@@ -340,6 +341,11 @@ class Project(Base):
     #: Agrupar versiones aunque cambie el formato (web 2.5.0, migración ``0030``; doc_organize 2.5.0
     #: ``build(version_across_extensions=)``). Desactivado: dos ficheros en otro formato pueden no ser el mismo documento.
     context_versions_across_extensions: Mapped[bool] = mapped_column(default=False, server_default=false())
+    #: Cómo buscan las reglas las palabras clave de los ejes que organizan (3.20.0, migración ``3012``; doc_organize
+    #: 4.1.0 ``build(keyword_match=)``). ``word`` solo si lo elige el ``owner``: cambia cómo se clasifica.
+    keyword_match: Mapped[Literal["substring", "word"]] = mapped_column(
+        String(16), default="substring", server_default="substring"
+    )
     context_semantic: Mapped[bool] = mapped_column(default=False, server_default=false())
     #: Similitud mínima de la sub-fase semántica (W6, migración ``0021``; ``semantic_threshold`` de la librería).
     context_semantic_threshold: Mapped[float] = mapped_column(Float, default=0.75, server_default="0.75")

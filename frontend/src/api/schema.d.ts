@@ -698,8 +698,8 @@ export interface paths {
         head?: never;
         /**
          * Editar proyecto
-         * @description Renombra (solo en la BD), cambia la descripción, las carpetas de origen o si se guarda el propietario de los
-         *     ficheros (``owner``).
+         * @description Renombra (solo en la BD), cambia la descripción, las carpetas de origen, si se guarda el propietario de los
+         *     ficheros, el nombre de las salidas o cómo buscan las reglas las palabras clave (``owner``).
          */
         patch: operations["update_project_api_v1_projects__project_id__patch"];
         trace?: never;
@@ -991,15 +991,15 @@ export interface paths {
         };
         /**
          * Decisiones de personas
-         * @description Vigentes (``.doc_organize/decisions.json``), historial de revocadas y las que la última construcción no aplicó
-         *     (desfasadas y huérfanas).
+         * @description Vigentes (``.doc_organize/decisions.json``), historial de revocadas y las que la última construcción dejó por
+         *     revisar (desfasadas y huérfanas); una exclusión cuyo original cambió sigue aplicándose (``still_excluded``).
          */
         get: operations["get_decisions_api_v1_projects__project_id__context_decisions_get"];
         put?: never;
         /**
          * Decidir sobre un documento
          * @description Confirmar la clasificación, fijar los valores de un eje (del catálogo), sacar el documento del contexto o
-         *     marcarlo como versión vigente. Se aplica en la siguiente construcción; propietario o editor; auditado.
+         *     marcarlo como versión vigente. Un documento ya excluido cuyo original cambió se puede volver a excluir. Se aplica en la siguiente construcción; propietario o editor; auditado.
          */
         post: operations["post_decision_api_v1_projects__project_id__context_decisions_post"];
         delete?: never;
@@ -4333,19 +4333,31 @@ export interface components {
             documents?: number | null;
             /** Domains */
             domains?: number | null;
+            /** Excluded By Decision */
+            excluded_by_decision?: number | null;
+            /** Excluded Changed */
+            excluded_changed?: number | null;
             /** Failed */
             failed?: number | null;
             /** Failed Paths */
             failed_paths?: string[] | null;
+            /** Keyword Match */
+            keyword_match?: string | null;
             /** Missing Originals */
             missing_originals?: number | null;
             /** Output Folder Name */
             output_folder_name?: string | null;
+            /** Reexcluded */
+            reexcluded?: number | null;
             semantic?: components["schemas"]["SemanticResult"] | null;
             /** Site Built */
             site_built?: boolean | null;
             /** Unclassified */
             unclassified?: number | null;
+            /** Unreadable Json */
+            unreadable_json?: number | null;
+            /** Unreadable Json Paths */
+            unreadable_json_paths?: string[] | null;
         } & {
             [key: string]: unknown;
         };
@@ -4953,6 +4965,148 @@ export interface components {
             total: number;
         };
         /**
+         * ContextKeywordCompareParams
+         * @description Comparar las dos formas de buscar las palabras clave (3.20.0, ``keyword_match``): clasifica todos los documentos
+         *     con ``substring`` y con ``word``, sin IA y **sin guardar nada**, con el catálogo de la última construcción.
+         *
+         *     El catálogo y el umbral los fija la API al encolar (los valores del cliente se descartan).
+         */
+        ContextKeywordCompareParams: {
+            /**
+             * Catalog
+             * @default manifest
+             * @enum {string}
+             */
+            catalog: "domains" | "template" | "manifest";
+            /** Domains */
+            domains?: string[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            operation: "context_keyword_compare";
+            /** Template Markdown */
+            template_markdown?: string | null;
+            /** Template Name */
+            template_name?: string | null;
+            /**
+             * Threshold
+             * @default 0.5
+             */
+            threshold: number;
+        };
+        /** ContextKeywordCompareParamsOut */
+        ContextKeywordCompareParamsOut: {
+            /**
+             * Catalog
+             * @default manifest
+             * @enum {string}
+             */
+            catalog: "domains" | "template" | "manifest";
+            /** Domains */
+            domains?: string[];
+            /**
+             * Operation
+             * @default context_keyword_compare
+             * @constant
+             */
+            operation: "context_keyword_compare";
+            /** Template Name */
+            template_name?: string | null;
+            /**
+             * Threshold
+             * @default 0.5
+             */
+            threshold: number;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * ContextKeywordCompareResult
+         * @description Comparación de las dos formas de buscar las palabras clave (3.20.0), sin guardar el contexto.
+         */
+        ContextKeywordCompareResult: {
+            /** Axes */
+            axes?: components["schemas"]["KeywordAxisComparison"][] | null;
+            /** Catalog */
+            catalog?: string | null;
+            /** Changed Documents */
+            changed_documents?: number | null;
+            /** Changes */
+            changes?: components["schemas"]["DocumentChange"][] | null;
+            /** Changes Total */
+            changes_total?: number | null;
+            /** Current */
+            current?: string | null;
+            /** Documents */
+            documents?: number | null;
+            substring_report?: components["schemas"]["EvaluationReport"] | null;
+            /** Template Name */
+            template_name?: string | null;
+            /** Threshold */
+            threshold?: number | null;
+            word_report?: components["schemas"]["EvaluationReport"] | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** ContextKeywordCompareRunOut */
+        ContextKeywordCompareRunOut: {
+            /**
+             * Ai Usage
+             * @description Consumo de IA por tarea (solo en el detalle de una ejecución; 2.1)
+             */
+            ai_usage?: components["schemas"]["AiUsageRowOut"][];
+            /** Artifacts */
+            artifacts: components["schemas"]["ArtifactOut"][];
+            /** Can Cancel */
+            can_cancel: boolean;
+            /** Cancel Requested */
+            cancel_requested: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By Username */
+            created_by_username: string | null;
+            /** Error Code */
+            error_code: string | null;
+            /** Error Message */
+            error_message: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Id */
+            id: string;
+            /** Is Write */
+            is_write: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            operation: "context_keyword_compare";
+            params: components["schemas"]["ContextKeywordCompareParamsOut"];
+            progress: components["schemas"]["RunProgress"] | null;
+            /** Project Id */
+            project_id: number | null;
+            /** Project Name */
+            project_name: string | null;
+            /**
+             * Queue
+             * @enum {string}
+             */
+            queue: "cpu" | "gpu" | "chat";
+            result: components["schemas"]["ContextKeywordCompareResult"] | null;
+            /** Started At */
+            started_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+            /** Workspace Purged */
+            workspace_purged: boolean;
+        };
+        /**
          * ContextLeftoverOut
          * @description Contexto que quedó en disco sin guardarse (construcción interrumpida, 2.1), o ninguno.
          */
@@ -5247,7 +5401,8 @@ export interface components {
         };
         /**
          * DecisionIssueOut
-         * @description Una decisión que la última construcción no aplicó, y por qué.
+         * @description Una decisión que la última construcción dejó por revisar, y por qué. No se aplicó, salvo con
+         *     ``still_excluded``.
          */
         DecisionIssueOut: {
             /** Decision Id */
@@ -5258,6 +5413,12 @@ export interface components {
             document_key: string;
             /** Reason */
             reason: string;
+            /**
+             * Still Excluded
+             * @description El original cambió desde la exclusión y el documento sigue fuera del contexto (3.20.0)
+             * @default false
+             */
+            still_excluded: boolean;
         };
         /**
          * DecisionOut
@@ -5302,7 +5463,7 @@ export interface components {
         };
         /**
          * DecisionsOut
-         * @description Decisiones del proyecto: vigentes, historial y las no aplicadas en la última construcción.
+         * @description Decisiones del proyecto: vigentes, historial y las que la última construcción dejó por revisar.
          */
         DecisionsOut: {
             /**
@@ -5317,6 +5478,12 @@ export interface components {
              * @default []
              */
             orphan: components["schemas"]["DecisionIssueOut"][];
+            /**
+             * Reexcluded
+             * @description Documentos del contexto con una exclusión vigente que dejó de aplicarse porque cambió el original: quedarán fuera al reconstruir (3.20.0)
+             * @default 0
+             */
+            reexcluded: number;
             /** Revoked */
             revoked: components["schemas"]["DecisionOut"][];
             /**
@@ -6787,6 +6954,43 @@ export interface components {
             status: "ok" | "pending" | "no_worker";
         };
         /**
+         * KeywordAxisComparison
+         * @description Un eje en las dos formas de buscar: documentos con valor y cuántos lo pierden, lo ganan o lo cambian.
+         */
+        KeywordAxisComparison: {
+            /** Axis */
+            axis: string;
+            /**
+             * Changed
+             * @default 0
+             */
+            changed: number;
+            /**
+             * Gained
+             * @default 0
+             */
+            gained: number;
+            /**
+             * Lost
+             * @default 0
+             */
+            lost: number;
+            /** Name */
+            name: string;
+            /**
+             * Substring
+             * @default 0
+             */
+            substring: number;
+            /**
+             * Word
+             * @default 0
+             */
+            word: number;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
          * LabelConfusion
          * @description Un error frecuente: lo que decía la referencia y lo que se asignó.
          */
@@ -7968,6 +8172,13 @@ export interface components {
             extension_in_output_pending: boolean;
             /** Id */
             id: number;
+            /**
+             * Keyword Match
+             * @description Cómo buscan las reglas las palabras clave de los ejes que organizan carpetas: dentro de otras palabras (substring) o solo palabras y frases completas (word) (3.20.0)
+             * @default substring
+             * @enum {string}
+             */
+            keyword_match: "substring" | "word";
             last_run?: components["schemas"]["RunBrief"] | null;
             /** Name */
             name: string;
@@ -8020,8 +8231,8 @@ export interface components {
         };
         /**
          * ProjectUpdate
-         * @description Edición parcial: renombrar (solo en la BD), descripción, carpetas de origen, si se guarda el propietario
-         *     y si las salidas conservan la extensión.
+         * @description Edición parcial: renombrar (solo en la BD), descripción, carpetas de origen, si se guarda el propietario,
+         *     si las salidas conservan la extensión y cómo buscan las reglas las palabras clave.
          */
         ProjectUpdate: {
             /**
@@ -8036,6 +8247,11 @@ export interface components {
              * @description Conservar la extensión en el nombre de las salidas (acta.pdf.md), para que acta.pdf y acta.docx no compartan una. Lo ya convertido no cambia hasta «Forzar reconversión» (3.19.0)
              */
             extension_in_output?: boolean | null;
+            /**
+             * Keyword Match
+             * @description Cómo buscan las reglas las palabras clave de los ejes que organizan carpetas. Se aplica desde la siguiente construcción del contexto (3.20.0)
+             */
+            keyword_match?: ("substring" | "word") | null;
             /** Name */
             name?: string | null;
             /** Source Subpaths */
@@ -8174,6 +8390,17 @@ export interface components {
             run_id: string;
         };
         /**
+         * QualityKeywordCompareOut
+         * @description La última comparación de las dos formas de buscar palabras clave (``context_keyword_compare``).
+         */
+        QualityKeywordCompareOut: {
+            /** Finished At */
+            finished_at: string | null;
+            result: components["schemas"]["ContextKeywordCompareResult"];
+            /** Run Id */
+            run_id: string;
+        };
+        /**
          * QualityOut
          * @description Calidad de la clasificación del proyecto: la referencia y la última evaluación y comparación terminadas.
          */
@@ -8188,6 +8415,8 @@ export interface components {
             dry_run?: components["schemas"]["QualityDryRunOut"] | null;
             evaluation?: components["schemas"]["QualityEvaluationOut"] | null;
             gold?: components["schemas"]["GoldOut"] | null;
+            /** @description Última comparación de las dos formas de buscar palabras clave (3.20.0) */
+            keyword_compare?: components["schemas"]["QualityKeywordCompareOut"] | null;
         };
         /**
          * ReviewDocumentOut
@@ -8238,6 +8467,8 @@ export interface components {
             document_key: string;
             /** Id */
             id: number;
+            /** @description Con ``stale_decision``, la incidencia de la decisión (3.20.0) */
+            issue?: components["schemas"]["DecisionIssueOut"] | null;
             /** Priority */
             priority: number;
             /**
@@ -8331,7 +8562,7 @@ export interface components {
              * Operation
              * @enum {string}
              */
-            operation: "noop" | "history_clear" | "project_move" | "project_delete" | "scan" | "export_zip" | "export_xlsx" | "export_site" | "export_ai_bundle" | "search_index" | "dedup_preview" | "dedup_apply" | "context_build" | "context_delete" | "taxonomy_draft" | "context_evaluate" | "context_dry_run" | "taxonomy_agent" | "taxonomy_check" | "context_review_agent" | "context_audit" | "chat_answer" | "upload_check";
+            operation: "noop" | "history_clear" | "project_move" | "project_delete" | "scan" | "export_zip" | "export_xlsx" | "export_site" | "export_ai_bundle" | "search_index" | "dedup_preview" | "dedup_apply" | "context_build" | "context_delete" | "taxonomy_draft" | "context_evaluate" | "context_dry_run" | "taxonomy_agent" | "taxonomy_check" | "context_review_agent" | "context_audit" | "context_keyword_compare" | "chat_answer" | "upload_check";
             /**
              * Status
              * @enum {string}
@@ -8342,7 +8573,7 @@ export interface components {
          * RunOut
          * @description Ejecución con su estado, progreso, resultado y artefactos; ``params`` y ``result`` según ``operation`` (3.0).
          */
-        RunOut: components["schemas"]["NoopRunOut"] | components["schemas"]["HistoryClearRunOut"] | components["schemas"]["ProjectMoveRunOut"] | components["schemas"]["ProjectDeleteRunOut"] | components["schemas"]["ScanRunOut"] | components["schemas"]["ExportZipRunOut"] | components["schemas"]["ExportXlsxRunOut"] | components["schemas"]["ExportSiteRunOut"] | components["schemas"]["ExportAiBundleRunOut"] | components["schemas"]["SearchIndexRunOut"] | components["schemas"]["DedupPreviewRunOut"] | components["schemas"]["DedupApplyRunOut"] | components["schemas"]["ContextBuildRunOut"] | components["schemas"]["ContextDeleteRunOut"] | components["schemas"]["TaxonomyDraftRunOut"] | components["schemas"]["ContextEvaluateRunOut"] | components["schemas"]["ContextDryRunRunOut"] | components["schemas"]["TaxonomyAgentRunOut"] | components["schemas"]["TaxonomyCheckRunOut"] | components["schemas"]["ContextReviewAgentRunOut"] | components["schemas"]["ContextAuditRunOut"] | components["schemas"]["ChatAnswerRunOut"] | components["schemas"]["UploadCheckRunOut"];
+        RunOut: components["schemas"]["NoopRunOut"] | components["schemas"]["HistoryClearRunOut"] | components["schemas"]["ProjectMoveRunOut"] | components["schemas"]["ProjectDeleteRunOut"] | components["schemas"]["ScanRunOut"] | components["schemas"]["ExportZipRunOut"] | components["schemas"]["ExportXlsxRunOut"] | components["schemas"]["ExportSiteRunOut"] | components["schemas"]["ExportAiBundleRunOut"] | components["schemas"]["SearchIndexRunOut"] | components["schemas"]["DedupPreviewRunOut"] | components["schemas"]["DedupApplyRunOut"] | components["schemas"]["ContextBuildRunOut"] | components["schemas"]["ContextDeleteRunOut"] | components["schemas"]["TaxonomyDraftRunOut"] | components["schemas"]["ContextEvaluateRunOut"] | components["schemas"]["ContextDryRunRunOut"] | components["schemas"]["TaxonomyAgentRunOut"] | components["schemas"]["TaxonomyCheckRunOut"] | components["schemas"]["ContextReviewAgentRunOut"] | components["schemas"]["ContextAuditRunOut"] | components["schemas"]["ContextKeywordCompareRunOut"] | components["schemas"]["ChatAnswerRunOut"] | components["schemas"]["UploadCheckRunOut"];
         /**
          * RunPage
          * @description Página del historial de ejecuciones.
@@ -13316,7 +13547,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Escritura en curso (write_locked) o carpeta .doc_organize que no es normal */
+            /** @description Escritura en curso (write_locked) o decisions.json ilegible (decisions_unreadable) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -13383,7 +13614,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Escritura en curso (write_locked) o carpeta .doc_organize que no es normal */
+            /** @description Escritura en curso (write_locked) o decisions.json ilegible (decisions_unreadable) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -14174,7 +14405,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Escritura en curso (write_locked) o carpeta .doc_organize que no es normal */
+            /** @description Escritura en curso (write_locked) o decisions.json ilegible (decisions_unreadable) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -14237,7 +14468,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Escritura en curso (write_locked) o carpeta .doc_organize que no es normal */
+            /** @description Escritura en curso (write_locked) o decisions.json ilegible (decisions_unreadable) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -16166,7 +16397,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NoopParams"] | components["schemas"]["HistoryClearParams"] | components["schemas"]["ProjectMoveParams"] | components["schemas"]["ProjectDeleteParams"] | components["schemas"]["ScanParams"] | components["schemas"]["ExportZipParams"] | components["schemas"]["ExportXlsxParams"] | components["schemas"]["ExportSiteParams"] | components["schemas"]["ExportAiBundleParams"] | components["schemas"]["SearchIndexParams"] | components["schemas"]["DedupPreviewParams"] | components["schemas"]["DedupApplyParams"] | components["schemas"]["ContextBuildParams"] | components["schemas"]["ContextDeleteParams"] | components["schemas"]["TaxonomyDraftParams"] | components["schemas"]["ContextEvaluateParams"] | components["schemas"]["ContextDryRunParams"] | components["schemas"]["TaxonomyAgentParams"] | components["schemas"]["TaxonomyCheckParams"] | components["schemas"]["ContextReviewAgentParams"] | components["schemas"]["ContextAuditParams"];
+                "application/json": components["schemas"]["NoopParams"] | components["schemas"]["HistoryClearParams"] | components["schemas"]["ProjectMoveParams"] | components["schemas"]["ProjectDeleteParams"] | components["schemas"]["ScanParams"] | components["schemas"]["ExportZipParams"] | components["schemas"]["ExportXlsxParams"] | components["schemas"]["ExportSiteParams"] | components["schemas"]["ExportAiBundleParams"] | components["schemas"]["SearchIndexParams"] | components["schemas"]["DedupPreviewParams"] | components["schemas"]["DedupApplyParams"] | components["schemas"]["ContextBuildParams"] | components["schemas"]["ContextDeleteParams"] | components["schemas"]["TaxonomyDraftParams"] | components["schemas"]["ContextEvaluateParams"] | components["schemas"]["ContextDryRunParams"] | components["schemas"]["TaxonomyAgentParams"] | components["schemas"]["TaxonomyCheckParams"] | components["schemas"]["ContextReviewAgentParams"] | components["schemas"]["ContextAuditParams"] | components["schemas"]["ContextKeywordCompareParams"];
             };
         };
         responses: {
@@ -17272,7 +17503,7 @@ export interface operations {
             query?: {
                 project_id?: number | null;
                 status?: ("queued" | "running" | "succeeded" | "failed" | "cancelled") | null;
-                operation?: ("noop" | "history_clear" | "project_move" | "project_delete" | "scan" | "export_zip" | "export_xlsx" | "export_site" | "export_ai_bundle" | "search_index" | "dedup_preview" | "dedup_apply" | "context_build" | "context_delete" | "taxonomy_draft" | "context_evaluate" | "context_dry_run" | "taxonomy_agent" | "taxonomy_check" | "context_review_agent" | "context_audit" | "chat_answer" | "upload_check") | null;
+                operation?: ("noop" | "history_clear" | "project_move" | "project_delete" | "scan" | "export_zip" | "export_xlsx" | "export_site" | "export_ai_bundle" | "search_index" | "dedup_preview" | "dedup_apply" | "context_build" | "context_delete" | "taxonomy_draft" | "context_evaluate" | "context_dry_run" | "taxonomy_agent" | "taxonomy_check" | "context_review_agent" | "context_audit" | "context_keyword_compare" | "chat_answer" | "upload_check") | null;
                 limit?: number;
                 offset?: number;
                 /** @description Texto a buscar: contiene, sin distinguir mayúsculas */

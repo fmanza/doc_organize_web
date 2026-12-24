@@ -758,6 +758,13 @@
         "skipped_busy": "Última vez ({{when}}): se saltó porque había otra escritura en marcha.",
         "failed": "Última vez ({{when}}): no se pudo lanzar:"
       }
+    },
+    "keywordMatch": {
+      "label": "Buscar las palabras clave del catálogo",
+      "help": "Cómo deciden las reglas el dominio y el tipo de material. Los ejes que solo etiquetan ya buscan palabras completas.",
+      "substring": "También dentro de otras palabras",
+      "word": "Solo palabras y frases completas",
+      "warning": "Cambiará cómo se clasifican los documentos desde la siguiente construcción del contexto. Antes de reconstruir, puedes ver qué cambiaría en «Calidad» → «Palabras clave»."
     }
   },
   "runs": {
@@ -819,7 +826,8 @@
       "context_review_agent": "Propuestas del revisor (IA)",
       "context_audit": "Informe del auditor",
       "chat_answer": "Respuesta del chat con IA",
-      "upload_check": "Revisar subida"
+      "upload_check": "Revisar subida",
+      "context_keyword_compare": "Comparar palabras clave"
     },
     "phases": {
       "noop": "Prueba",
@@ -962,6 +970,14 @@
             "connection": "sin conexión",
             "budget": "máximo por ejecución"
           }
+        },
+        "keyword_match": {
+          "substring": "También dentro de otras palabras",
+          "word": "Solo palabras completas"
+        },
+        "current": {
+          "substring": "También dentro de otras palabras",
+          "word": "Solo palabras completas"
         }
       },
       "output_folder_name": "Carpeta reorganizada",
@@ -1050,7 +1066,19 @@
       "rejected": "Rechazados",
       "pending": "En cuarentena",
       "scan_run_id": "Escaneo lanzado",
-      "scan_skipped": "Escaneo no lanzado"
+      "scan_skipped": "Escaneo no lanzado",
+      "keyword_match": "Palabras clave",
+      "excluded_by_decision": "Excluidos por una persona",
+      "excluded_changed": "Siguen excluidos aunque cambió el original",
+      "reexcluded": "Estaban en el contexto y ahora quedan fuera",
+      "unreadable_json": "Con la conversión ilegible",
+      "unreadable_json_paths": "Conversiones ilegibles",
+      "current": "Ajuste del proyecto",
+      "catalog": "Catálogo",
+      "threshold": "Umbral",
+      "template_name": "Plantilla",
+      "changed_documents": "Documentos que cambian",
+      "changes_total": "Cambios de valor"
     },
     "errors": {
       "internal": "Error interno al ejecutar la operación.",
@@ -1532,7 +1560,8 @@
         "template": "Elige una plantilla en el paso Taxonomía.",
         "unsavedManifest": "Hay cambios sin guardar en el manifiesto: guárdalos antes de construir."
       },
-      "folderLeftover": "Se construye en la carpeta «{{folder}}», que quedó a medias: se sustituye lo que hay."
+      "folderLeftover": "Se construye en la carpeta «{{folder}}», que quedó a medias: se sustituye lo que hay.",
+      "keywordMatch": "Palabras clave: {{mode}}. Lo cambia el propietario en «Editar» del proyecto."
     },
     "domains": {
       "title": "Dominios",
@@ -1720,8 +1749,8 @@
     },
     "unclassified": {
       "reason": "Motivo",
-      "incomplete_artifacts": "Sin convertir",
-      "incomplete_artifactsHelp": "Falta su Markdown o su JSON: vuelve a escanear la carpeta.",
+      "incomplete_artifacts": "Conversión incompleta",
+      "incomplete_artifactsHelp": "La conversión falló, o su Markdown o su JSON falta o no se puede leer. Si falló, vuelve a escanear; si es el fichero, restáuralo desde una copia o usa «Forzar reconversión»: un escaneo normal no lo vuelve a crear.",
       "below_threshold": "Por debajo del umbral",
       "below_thresholdHelp": "Las reglas no llegaron al umbral y la IA no le asignó dominio. «Cómo se clasificó» dice qué propusieron.",
       "rebuild": "Reconstruye el contexto para ver por qué no se clasificaron y sus propiedades (contexto anterior a la 1.6)."
@@ -2279,6 +2308,21 @@
       "discardLabel": "Descartar la propuesta para {{key}}",
       "evidence": "Cita: «{{evidence}}»",
       "noDocument": "El documento ya no está en el contexto."
+    },
+    "stillExcluded": "Excluido, el original cambió",
+    "stillExcludedHelp": "El documento sigue fuera del contexto. Mantén la exclusión si también vale para el original nuevo, o revoca la decisión para que vuelva al reconstruir.",
+    "keepExcluded": "Mantener excluido",
+    "keepExcludedLabel": "Mantener excluido {{key}}",
+    "keptTitle": "Siguen excluidos, aunque el original cambió",
+    "keptHelp": "La última construcción los dejó fuera. Mantén la exclusión en la cola de revisión o revoca la decisión.",
+    "reexcluded_one": "{{count}} documento excluido volvió al contexto cuando cambió su original. Con esta versión las exclusiones se mantienen: al reconstruir con plantilla o manifiesto quedará fuera otra vez. Si lo quieres dentro, revoca su decisión antes.",
+    "reexcluded_other": "{{count}} documentos excluidos volvieron al contexto cuando cambió su original. Con esta versión las exclusiones se mantienen: al reconstruir con plantilla o manifiesto quedarán fuera otra vez. Si los quieres dentro, revoca sus decisiones antes.",
+    "exclude": {
+      "title": "Excluir del contexto",
+      "message": "«{{key}}» quedará fuera del contexto desde la siguiente construcción, aunque cambie el original, hasta que se revoque la decisión.",
+      "scope": "El chat y la búsqueda con el ámbito «Todos los convertidos» no miran estas decisiones y lo seguirán encontrando.",
+      "projectLink": "Para dejarlo fuera de todo, usa las exclusiones del proyecto.",
+      "reason": "Motivo (opcional)"
     }
   },
   "quality": {
@@ -2362,7 +2406,26 @@
     "allWarning": "Con «Todos los documentos» cada documento de la referencia es una llamada, hasta el máximo de documentos con IA.",
     "tagAxes": "También los ejes de etiqueta vacíos",
     "replaced": "{{count}} ejes sustituidos",
-    "majority": "Siempre el más frecuente"
+    "majority": "Siempre el más frecuente",
+    "keywords": {
+      "title": "Palabras clave: dentro de otras o completas",
+      "start": "Comparar las dos formas",
+      "intro": "Clasifica todos los documentos con el catálogo de la última construcción buscando las palabras clave de las dos formas, y dice cuáles cambiarían. Sin IA ni semántica y sin guardar el contexto.",
+      "current": "El proyecto usa: {{mode}}.",
+      "none": "Todavía no hay ninguna comparación.",
+      "changed_one": "{{formatted}} documento de {{total}} cambia",
+      "changed_other": "{{formatted}} documentos de {{total}} cambian",
+      "withSubstring": "Dentro de otras",
+      "withWord": "Completas",
+      "lost": "Pierden el valor",
+      "gained": "Ganan valor",
+      "moved": "Cambian de valor",
+      "accuracySubstring": "Exactitud: dentro de otras",
+      "accuracyWord": "Exactitud: completas",
+      "noGold": "Con una referencia en Excel, la comparación dice también cuánto acierta cada forma.",
+      "changesTitle": "Documentos que cambian según las palabras clave",
+      "shown": "Se muestran {{shown}} de {{total}} cambios."
+    }
   },
   "diagnostics": {
     "title": "Diagnóstico",
@@ -2459,7 +2522,7 @@
       "corpus": "Documentos",
       "context": "Contexto organizado",
       "all": "Todos los convertidos",
-      "allHint": "Incluye los documentos convertidos que no están en el contexto organizado.",
+      "allHint": "Incluye los documentos convertidos que no están en el contexto organizado, también los excluidos en «Revisar clasificación».",
       "versions": "Versiones",
       "current": "Vigentes",
       "historical": "Vigentes e históricas",

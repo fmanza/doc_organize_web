@@ -29,6 +29,8 @@ from app.db.models import (
 )
 from app.domain.ai import settings as ai_settings
 from app.domain.ai.errors import AiNotConfiguredError
+from app.domain.context import decisions
+from app.domain.context.errors import DECISIONS_UNREADABLE
 from app.domain.documents.paths import DocumentNamer
 from app.domain.identity import audit
 from app.domain.identity.audit import AuditAction
@@ -50,6 +52,8 @@ from app.jobs.operations.common import WORKER_CONTEXT, require_project
 
 #: Documentos fallidos que se guardan en el resultado del run (el total va en ``failed``).
 MAX_FAILED_SHOWN: Final = 100
+#: Listas de rutas del resultado que no van a la auditoría.
+_PATH_LISTS: Final = ("failed_paths", "unreadable_json_paths")
 #: Versiones antiguas (``current_only``) que se guardan con su ruta (el total va en ``superseded_count``).
 MAX_SUPERSEDED: Final = 500
 #: Filas de ``context_documents`` por ``INSERT``.
@@ -366,6 +370,7 @@ def run_build(ctx: JobContext, params: ContextBuildParams, project: Project | No
         enrich=params.ai_enrichment,
         versions=project.context_versions,
         version_across_extensions=project.context_versions_across_extensions,
+        keyword_match=project.keyword_match,
         redact_credentials=project.ai_redact_credentials,
         semantic=semantic,
         semantic_threshold=project.context_semantic_threshold,
@@ -384,6 +389,8 @@ def run_build(ctx: JobContext, params: ContextBuildParams, project: Project | No
         raise JobFailed(
             "template_invalid", f"La plantilla o el manifiesto no son válidos: {namer.text(str(exc))}"
         ) from None
+    except library.context.DecisionsUnreadableError:
+        raise JobFailed("decisions_unreadable", DECISIONS_UNREADABLE) from None
     except library.DocOrganizeOperationError as exc:
         raise JobFailed("context_failed", str(exc)) from None
     if outcome is None:
@@ -398,6 +405,8 @@ def run_build(ctx: JobContext, params: ContextBuildParams, project: Project | No
             f"Semántica: {outcome.semantic['assigned']} documentos con algún eje asignado por similitud; "
             f"{outcome.semantic['embedded']} textos embebidos y {outcome.semantic['cached']} sacados del índice."
         )
+    unreadable = _log_unreadable(ctx, outcome, namer)
+    changed, reexcluded = _log_excluded(ctx, project, outcome)
     ctx.progress("context_save", 0, None)
     _project_rows(ctx, project, params, outcome, namer)
     refresh_freshness(ctx, project)  # recién construido: al día, salvo lo que no tenga huella (``unknown``)
@@ -417,6 +426,12 @@ def run_build(ctx: JobContext, params: ContextBuildParams, project: Project | No
             {"enabled": True, **outcome.enrichment} if outcome.enrichment is not None else {"enabled": False}
         ),
         semantic=SemanticResult.model_validate(outcome.semantic or {"enabled": False}),
+        keyword_match=project.keyword_match,
+        excluded_by_decision=outcome.excluded,
+        excluded_changed=changed,
+        reexcluded=reexcluded,
+        unreadable_json=len(unreadable),
+        unreadable_json_paths=unreadable[:MAX_FAILED_SHOWN],
     )
     with ctx.session_factory() as db:
         audit.record(
@@ -426,11 +441,51 @@ def run_build(ctx: JobContext, params: ContextBuildParams, project: Project | No
             actor_id=ctx.created_by,
             target_type="project",
             target_id=project.id,
-            details={k: v for k, v in result.stored().items() if k != "failed_paths"} | {"run_id": ctx.run_id},
+            details={k: v for k, v in result.stored().items() if k not in _PATH_LISTS} | {"run_id": ctx.run_id},
         )
         db.commit()
     ctx.progress("done", 1, 1)
     return result
+
+
+def _log_unreadable(ctx: JobContext, outcome: ContextOutcome, namer: DocumentNamer) -> list[str]:
+    """Avisa de los documentos cuyo ``.json`` de conversión no se puede leer y devuelve sus rutas.
+
+    ``converted_documents`` ya descarta los que no tienen salidas: ``incomplete_artifacts`` es aquí un JSON dañado.
+    """
+    paths = [
+        namer.display(doc.source_path) for doc in outcome.documents if doc.unclassified_reason == "incomplete_artifacts"
+    ]
+    if paths:
+        ctx.log(
+            f"{len(paths)} documento(s) sin clasificar porque no se puede leer el .json de su conversión. Restáuralo "
+            "desde una copia o usa «Forzar reconversión»: un escaneo normal no lo vuelve a crear.",
+            level="warning",
+        )
+    for path in paths[:MAX_FAILED_SHOWN]:
+        ctx.log(f"No se puede leer el .json de «{path}».", level="warning")
+    return paths
+
+
+def _log_excluded(ctx: JobContext, project: Project, outcome: ContextOutcome) -> tuple[int, int]:
+    """Avisa de las exclusiones que se mantienen aunque cambió el original.
+
+    Devuelve cuántas son y cuántos de esos documentos estaban en el contexto anterior, que aún no se ha sustituido:
+    antes de la 3.20.0, una exclusión dejaba de aplicarse cuando cambiaba el original.
+    """
+    keys = {issue["document_key"] for issue in outcome.stale_decisions if issue.get("still_excluded")}
+    if not keys:
+        return 0, 0
+    with ctx.session_factory() as db:
+        reexcluded = len(decisions.keys_in_context(db, project.id, keys))
+    ctx.log(
+        f"{len(keys)} documento(s) siguen excluidos aunque su original cambió: confírmalo o revoca la decisión en "
+        "«Revisar clasificación».",
+        level="warning",
+    )
+    if reexcluded:
+        ctx.log(f"{reexcluded} de ellos estaban en el contexto anterior y ahora quedan fuera.", level="warning")
+    return len(keys), reexcluded
 
 
 def _log_site(ctx: JobContext, outcome: ContextOutcome, namer: DocumentNamer) -> None:

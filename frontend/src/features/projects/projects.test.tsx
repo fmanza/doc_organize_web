@@ -305,7 +305,30 @@ describe('ProjectDetailPage', () => {
       description: '',
       capture_owner: true,
       extension_in_output: true,
+      keyword_match: 'substring',
     });
+  });
+
+  it('cambia cómo se buscan las palabras clave y avisa de que cambiará la clasificación (3.20.0)', async () => {
+    const fetchMock = stubApi({ ...detailRoutes(), 'PATCH /api/v1/projects/7': { body: PROJECT } });
+    const user = userEvent.setup();
+
+    renderRoute('/projects/7');
+    await user.click(await screen.findByRole('button', { name: 'Editar' }));
+    const dialog = await screen.findByRole('dialog');
+    const mode = within(dialog).getByRole('combobox', { name: 'Buscar las palabras clave del catálogo' });
+    expect(mode).toHaveValue('También dentro de otras palabras');
+    expect(within(dialog).queryByRole('status')).not.toBeInTheDocument();
+    await user.click(mode);
+    await user.click(
+      await screen.findByRole('option', { name: 'Solo palabras y frases completas', hidden: true }),
+    );
+    expect(within(dialog).getByRole('status')).toHaveTextContent(/desde la siguiente construcción/);
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+
+    await waitFor(() => expect(callsTo(fetchMock, 'PATCH', '/api/v1/projects/7')).toHaveLength(1));
+    const [request] = callsTo(fetchMock, 'PATCH', '/api/v1/projects/7');
+    expect(await request?.json()).toMatchObject({ keyword_match: 'word' });
   });
 
   it('cambia el nombre de las salidas y avisa si hay carpetas con el anterior (3.19.0)', async () => {

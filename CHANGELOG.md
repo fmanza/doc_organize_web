@@ -5,6 +5,35 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.20.0] - 2026-12-24
+
+Migración `3012` (automática al arrancar). **Al reconstruir, los documentos excluidos que habían vuelto al contexto por
+cambiar su original quedan fuera otra vez**; «Construir» y «Revisar clasificación» dicen cuántos son.
+
+### Added
+
+- **doc_organize 4.1.0** (antes 4.0.0).
+- **Palabras clave completas** ([ADR-021](docs/adr/ADR-021-decisiones-y-palabras-clave.md)): cada proyecto elige si las
+  reglas buscan las palabras clave también dentro de otras palabras, como hasta ahora, o solo completas. Lo cambia el
+  propietario; ningún proyecto cambia solo ([Proyectos](docs/guides/proyectos.md#palabras-clave-del-catálogo)).
+- **Comparar las dos formas en «Calidad»**: qué documentos cambiarían y, con un Excel de referencia, cuánto acierta cada
+  una. Sin IA y sin guardar el contexto (operación `context_keyword_compare`).
+- El resultado de construir cuenta los excluidos y lista los documentos cuyo `.json` de conversión no se puede leer.
+
+### Changed
+
+- **Excluir un documento pide confirmación**, con un motivo opcional, y aclara que «Todos los convertidos» en el chat y
+  en la búsqueda no mira esta decisión ([Contexto](docs/guides/contexto.md#excluir-un-documento)).
+- «Sin convertir» pasa a llamarse «Conversión incompleta» y dice qué hacer en cada caso.
+
+### Fixed
+
+- **Un documento excluido ya no vuelve al contexto al cambiar su original**: sigue fuera y la cola avisa.
+- **Decisiones ilegibles**: con `decisions.json` dañado, la web dice qué fichero es y cómo recuperarlo
+  (`409 decisions_unreadable`) en vez de dar un error interno, y no construye el contexto.
+- Un `gold.json` dañado ya no impide abrir «Calidad».
+- Guardar a la vez dos plantillas nuevas con el mismo nombre ya no da un error interno.
+
 ## [3.19.1] - 2026-12-23
 
 Sin migraciones ni cambios de configuración. Las búsquedas de duplicados hechas antes de actualizar hay que repetirlas.

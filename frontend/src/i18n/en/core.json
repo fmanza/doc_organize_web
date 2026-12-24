@@ -262,6 +262,7 @@
       "preview_required": "A confirmed preview is required",
       "profile_changed": "The profile has changed",
       "profile_invalid": "Profile too large",
+      "decisions_unreadable": "The decisions cannot be read",
       "profile_replaced": "The profile is not a regular file",
       "prompt_preview_invalid": "Prompt preview not available",
       "proposal_not_found": "Proposal not found",

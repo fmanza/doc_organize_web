@@ -4671,6 +4671,28 @@
             ],
             "title": "Domains"
           },
+          "excluded_by_decision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excluded By Decision"
+          },
+          "excluded_changed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excluded Changed"
+          },
           "failed": {
             "anyOf": [
               {
@@ -4696,6 +4718,17 @@
             ],
             "title": "Failed Paths"
           },
+          "keyword_match": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keyword Match"
+          },
           "missing_originals": {
             "anyOf": [
               {
@@ -4717,6 +4750,17 @@
               }
             ],
             "title": "Output Folder Name"
+          },
+          "reexcluded": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reexcluded"
           },
           "semantic": {
             "anyOf": [
@@ -4749,6 +4793,31 @@
               }
             ],
             "title": "Unclassified"
+          },
+          "unreadable_json": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unreadable Json"
+          },
+          "unreadable_json_paths": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unreadable Json Paths"
           }
         },
         "title": "ContextBuildResult",
@@ -6587,6 +6656,455 @@
         "title": "ContextHistoryOut",
         "type": "object"
       },
+      "ContextKeywordCompareParams": {
+        "additionalProperties": false,
+        "description": "Comparar las dos formas de buscar las palabras clave (3.20.0, ``keyword_match``): clasifica todos los documentos\ncon ``substring`` y con ``word``, sin IA y **sin guardar nada**, con el catálogo de la última construcción.\n\nEl catálogo y el umbral los fija la API al encolar (los valores del cliente se descartan).",
+        "properties": {
+          "catalog": {
+            "default": "manifest",
+            "enum": [
+              "domains",
+              "template",
+              "manifest"
+            ],
+            "title": "Catalog",
+            "type": "string"
+          },
+          "domains": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Domains",
+            "type": "array"
+          },
+          "operation": {
+            "const": "context_keyword_compare",
+            "default": "context_keyword_compare",
+            "title": "Operation",
+            "type": "string"
+          },
+          "template_markdown": {
+            "anyOf": [
+              {
+                "maxLength": 262144,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Markdown"
+          },
+          "template_name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[a-z0-9][a-z0-9-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Name"
+          },
+          "threshold": {
+            "default": 0.5,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Threshold",
+            "type": "number"
+          }
+        },
+        "title": "ContextKeywordCompareParams",
+        "type": "object"
+      },
+      "ContextKeywordCompareParamsOut": {
+        "additionalProperties": true,
+        "properties": {
+          "catalog": {
+            "default": "manifest",
+            "enum": [
+              "domains",
+              "template",
+              "manifest"
+            ],
+            "title": "Catalog",
+            "type": "string"
+          },
+          "domains": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Domains",
+            "type": "array"
+          },
+          "operation": {
+            "const": "context_keyword_compare",
+            "default": "context_keyword_compare",
+            "title": "Operation",
+            "type": "string"
+          },
+          "template_name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[a-z0-9][a-z0-9-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Name"
+          },
+          "threshold": {
+            "default": 0.5,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Threshold",
+            "type": "number"
+          }
+        },
+        "title": "ContextKeywordCompareParamsOut",
+        "type": "object"
+      },
+      "ContextKeywordCompareResult": {
+        "additionalProperties": true,
+        "description": "Comparación de las dos formas de buscar las palabras clave (3.20.0), sin guardar el contexto.",
+        "properties": {
+          "axes": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/KeywordAxisComparison"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Axes"
+          },
+          "catalog": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Catalog"
+          },
+          "changed_documents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed Documents"
+          },
+          "changes": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DocumentChange"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changes"
+          },
+          "changes_total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changes Total"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current"
+          },
+          "documents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Documents"
+          },
+          "substring_report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "template_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Name"
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold"
+          },
+          "word_report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "ContextKeywordCompareResult",
+        "type": "object"
+      },
+      "ContextKeywordCompareRunOut": {
+        "properties": {
+          "ai_usage": {
+            "description": "Consumo de IA por tarea (solo en el detalle de una ejecución; 2.1)",
+            "items": {
+              "$ref": "#/components/schemas/AiUsageRowOut"
+            },
+            "title": "Ai Usage",
+            "type": "array"
+          },
+          "artifacts": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactOut"
+            },
+            "title": "Artifacts",
+            "type": "array"
+          },
+          "can_cancel": {
+            "title": "Can Cancel",
+            "type": "boolean"
+          },
+          "cancel_requested": {
+            "title": "Cancel Requested",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Username"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_write": {
+            "title": "Is Write",
+            "type": "boolean"
+          },
+          "operation": {
+            "const": "context_keyword_compare",
+            "title": "Operation",
+            "type": "string"
+          },
+          "params": {
+            "$ref": "#/components/schemas/ContextKeywordCompareParamsOut"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunProgress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "project_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Name"
+          },
+          "queue": {
+            "enum": [
+              "cpu",
+              "gpu",
+              "chat"
+            ],
+            "title": "Queue",
+            "type": "string"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContextKeywordCompareResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "workspace_purged": {
+            "title": "Workspace Purged",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "project_name",
+          "operation",
+          "queue",
+          "status",
+          "is_write",
+          "params",
+          "progress",
+          "result",
+          "error_code",
+          "error_message",
+          "cancel_requested",
+          "created_by_username",
+          "created_at",
+          "started_at",
+          "finished_at",
+          "workspace_purged",
+          "artifacts",
+          "can_cancel"
+        ],
+        "title": "ContextKeywordCompareRunOut",
+        "type": "object"
+      },
       "ContextLeftoverOut": {
         "description": "Contexto que quedó en disco sin guardarse (construcción interrumpida, 2.1), o ninguno.",
         "properties": {
@@ -7384,7 +7902,7 @@
         "type": "object"
       },
       "DecisionIssueOut": {
-        "description": "Una decisión que la última construcción no aplicó, y por qué.",
+        "description": "Una decisión que la última construcción dejó por revisar, y por qué. No se aplicó, salvo con\n``still_excluded``.",
         "properties": {
           "decision_id": {
             "title": "Decision Id",
@@ -7408,6 +7926,12 @@
           "reason": {
             "title": "Reason",
             "type": "string"
+          },
+          "still_excluded": {
+            "default": false,
+            "description": "El original cambió desde la exclusión y el documento sigue fuera del contexto (3.20.0)",
+            "title": "Still Excluded",
+            "type": "boolean"
           }
         },
         "required": [
@@ -7550,7 +8074,7 @@
         "type": "object"
       },
       "DecisionsOut": {
-        "description": "Decisiones del proyecto: vigentes, historial y las no aplicadas en la última construcción.",
+        "description": "Decisiones del proyecto: vigentes, historial y las que la última construcción dejó por revisar.",
         "properties": {
           "applied": {
             "default": 0,
@@ -7571,6 +8095,12 @@
             },
             "title": "Orphan",
             "type": "array"
+          },
+          "reexcluded": {
+            "default": 0,
+            "description": "Documentos del contexto con una exclusión vigente que dejó de aplicarse porque cambió el original: quedarán fuera al reconstruir (3.20.0)",
+            "title": "Reexcluded",
+            "type": "integer"
           },
           "revoked": {
             "items": {
@@ -11482,6 +12012,56 @@
         "title": "InstanceCapabilities",
         "type": "object"
       },
+      "KeywordAxisComparison": {
+        "additionalProperties": true,
+        "description": "Un eje en las dos formas de buscar: documentos con valor y cuántos lo pierden, lo ganan o lo cambian.",
+        "properties": {
+          "axis": {
+            "title": "Axis",
+            "type": "string"
+          },
+          "changed": {
+            "default": 0,
+            "title": "Changed",
+            "type": "integer"
+          },
+          "gained": {
+            "default": 0,
+            "title": "Gained",
+            "type": "integer"
+          },
+          "lost": {
+            "default": 0,
+            "title": "Lost",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "substring": {
+            "default": 0,
+            "title": "Substring",
+            "type": "integer"
+          },
+          "word": {
+            "default": 0,
+            "title": "Word",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "axis",
+          "name",
+          "substring",
+          "word",
+          "lost",
+          "gained",
+          "changed"
+        ],
+        "title": "KeywordAxisComparison",
+        "type": "object"
+      },
       "LabelConfusion": {
         "additionalProperties": true,
         "description": "Un error frecuente: lo que decía la referencia y lo que se asignó.",
@@ -14454,6 +15034,16 @@
             "title": "Id",
             "type": "integer"
           },
+          "keyword_match": {
+            "default": "substring",
+            "description": "Cómo buscan las reglas las palabras clave de los ejes que organizan carpetas: dentro de otras palabras (substring) o solo palabras y frases completas (word) (3.20.0)",
+            "enum": [
+              "substring",
+              "word"
+            ],
+            "title": "Keyword Match",
+            "type": "string"
+          },
           "last_run": {
             "anyOf": [
               {
@@ -14585,7 +15175,7 @@
       },
       "ProjectUpdate": {
         "additionalProperties": false,
-        "description": "Edición parcial: renombrar (solo en la BD), descripción, carpetas de origen, si se guarda el propietario\ny si las salidas conservan la extensión.",
+        "description": "Edición parcial: renombrar (solo en la BD), descripción, carpetas de origen, si se guarda el propietario,\nsi las salidas conservan la extensión y cómo buscan las reglas las palabras clave.",
         "properties": {
           "capture_owner": {
             "anyOf": [
@@ -14622,6 +15212,22 @@
             ],
             "description": "Conservar la extensión en el nombre de las salidas (acta.pdf.md), para que acta.pdf y acta.docx no compartan una. Lo ya convertido no cambia hasta «Forzar reconversión» (3.19.0)",
             "title": "Extension In Output"
+          },
+          "keyword_match": {
+            "anyOf": [
+              {
+                "enum": [
+                  "substring",
+                  "word"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cómo buscan las reglas las palabras clave de los ejes que organizan carpetas. Se aplica desde la siguiente construcción del contexto (3.20.0)",
+            "title": "Keyword Match"
           },
           "name": {
             "anyOf": [
@@ -15010,6 +15616,37 @@
         "title": "QualityEvaluationOut",
         "type": "object"
       },
+      "QualityKeywordCompareOut": {
+        "description": "La última comparación de las dos formas de buscar palabras clave (``context_keyword_compare``).",
+        "properties": {
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "result": {
+            "$ref": "#/components/schemas/ContextKeywordCompareResult"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "finished_at",
+          "result"
+        ],
+        "title": "QualityKeywordCompareOut",
+        "type": "object"
+      },
       "QualityOut": {
         "description": "Calidad de la clasificación del proyecto: la referencia y la última evaluación y comparación terminadas.",
         "properties": {
@@ -15058,6 +15695,17 @@
                 "type": "null"
               }
             ]
+          },
+          "keyword_compare": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QualityKeywordCompareOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Última comparación de las dos formas de buscar palabras clave (3.20.0)"
           }
         },
         "required": [
@@ -15226,6 +15874,17 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "issue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DecisionIssueOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Con ``stale_decision``, la incidencia de la decisión (3.20.0)"
           },
           "priority": {
             "title": "Priority",
@@ -15516,6 +16175,7 @@
               "taxonomy_check",
               "context_review_agent",
               "context_audit",
+              "context_keyword_compare",
               "chat_answer",
               "upload_check"
             ],
@@ -15554,6 +16214,7 @@
             "context_delete": "#/components/schemas/ContextDeleteRunOut",
             "context_dry_run": "#/components/schemas/ContextDryRunRunOut",
             "context_evaluate": "#/components/schemas/ContextEvaluateRunOut",
+            "context_keyword_compare": "#/components/schemas/ContextKeywordCompareRunOut",
             "context_review_agent": "#/components/schemas/ContextReviewAgentRunOut",
             "dedup_apply": "#/components/schemas/DedupApplyRunOut",
             "dedup_preview": "#/components/schemas/DedupPreviewRunOut",
@@ -15637,6 +16298,9 @@
           },
           {
             "$ref": "#/components/schemas/ContextAuditRunOut"
+          },
+          {
+            "$ref": "#/components/schemas/ContextKeywordCompareRunOut"
           },
           {
             "$ref": "#/components/schemas/ChatAnswerRunOut"
@@ -21195,7 +21859,7 @@
   },
   "info": {
     "title": "doc_organize_web",
-    "version": "3.19.1"
+    "version": "3.20.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -23241,7 +23905,7 @@
         ]
       },
       "patch": {
-        "description": "Renombra (solo en la BD), cambia la descripción, las carpetas de origen o si se guarda el propietario de los\nficheros (``owner``).",
+        "description": "Renombra (solo en la BD), cambia la descripción, las carpetas de origen, si se guarda el propietario de los\nficheros, el nombre de las salidas o cómo buscan las reglas las palabras clave (``owner``).",
         "operationId": "update_project_api_v1_projects__project_id__patch",
         "parameters": [
           {
@@ -24415,7 +25079,7 @@
     },
     "/api/v1/projects/{project_id}/context/decisions": {
       "get": {
-        "description": "Vigentes (``.doc_organize/decisions.json``), historial de revocadas y las que la última construcción no aplicó\n(desfasadas y huérfanas).",
+        "description": "Vigentes (``.doc_organize/decisions.json``), historial de revocadas y las que la última construcción dejó por\nrevisar (desfasadas y huérfanas); una exclusión cuyo original cambió sigue aplicándose (``still_excluded``).",
         "operationId": "get_decisions_api_v1_projects__project_id__context_decisions_get",
         "parameters": [
           {
@@ -24462,7 +25126,7 @@
         ]
       },
       "post": {
-        "description": "Confirmar la clasificación, fijar los valores de un eje (del catálogo), sacar el documento del contexto o\nmarcarlo como versión vigente. Se aplica en la siguiente construcción; propietario o editor; auditado.",
+        "description": "Confirmar la clasificación, fijar los valores de un eje (del catálogo), sacar el documento del contexto o\nmarcarlo como versión vigente. Un documento ya excluido cuyo original cambió se puede volver a excluir. Se aplica en la siguiente construcción; propietario o editor; auditado.",
         "operationId": "post_decision_api_v1_projects__project_id__context_decisions_post",
         "parameters": [
           {
@@ -24506,7 +25170,7 @@
             "description": "Sin contexto, sin el documento o sin la decisión"
           },
           "409": {
-            "description": "Escritura en curso (write_locked) o carpeta .doc_organize que no es normal"
+            "description": "Escritura en curso (write_locked) o decisions.json ilegible (decisions_unreadable)"
           },
           "422": {
             "description": "Decisión no válida (decision_invalid) o destino de solo lectura"
@@ -24571,7 +25235,7 @@
             "description": "Sin contexto, sin el documento o sin la decisión"
           },
           "409": {
-            "description": "Escritura en curso (write_locked) o carpeta .doc_organize que no es normal"
+            "description": "Escritura en curso (write_locked) o decisions.json ilegible (decisions_unreadable)"
           },
           "422": {
             "description": "Decisión no válida (decision_invalid) o destino de solo lectura"
@@ -25827,7 +26491,7 @@
             "description": "Sin la propuesta (proposal_not_found) o sin el documento"
           },
           "409": {
-            "description": "Escritura en curso (write_locked) o carpeta .doc_organize que no es normal"
+            "description": "Escritura en curso (write_locked) o decisions.json ilegible (decisions_unreadable)"
           },
           "422": {
             "description": "Decisión no válida (decision_invalid) o destino de solo lectura"
@@ -25880,7 +26544,7 @@
             "description": "Sin la propuesta (proposal_not_found)"
           },
           "409": {
-            "description": "Escritura en curso (write_locked) o carpeta .doc_organize que no es normal"
+            "description": "Escritura en curso (write_locked) o decisions.json ilegible (decisions_unreadable)"
           },
           "422": {
             "description": "Decisión no válida (decision_invalid) o destino de solo lectura"
@@ -28350,6 +29014,7 @@
                     "context_delete": "#/components/schemas/ContextDeleteParams",
                     "context_dry_run": "#/components/schemas/ContextDryRunParams",
                     "context_evaluate": "#/components/schemas/ContextEvaluateParams",
+                    "context_keyword_compare": "#/components/schemas/ContextKeywordCompareParams",
                     "context_review_agent": "#/components/schemas/ContextReviewAgentParams",
                     "dedup_apply": "#/components/schemas/DedupApplyParams",
                     "dedup_preview": "#/components/schemas/DedupPreviewParams",
@@ -28432,6 +29097,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/ContextAuditParams"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ContextKeywordCompareParams"
                   }
                 ],
                 "title": "Body"
@@ -29747,6 +30415,7 @@
                     "taxonomy_check",
                     "context_review_agent",
                     "context_audit",
+                    "context_keyword_compare",
                     "chat_answer",
                     "upload_check"
                   ],

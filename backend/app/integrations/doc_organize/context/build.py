@@ -22,6 +22,7 @@ from app.integrations.doc_organize.context.requests import (
     ContextFolderInvalidError,
     ContextOutcome,
     ContextRequest,
+    DecisionsUnreadableError,
     TemplateInvalidError,
     _project,
     scan_roots,
@@ -166,7 +167,32 @@ def _issue(issue: Any) -> DecisionIssueSummary:
     }
 
 
-def _outcome(context: Any, failed: list[tuple[str, str]], missing: int, roots: list[str]) -> ContextOutcome:
+def _stale(context: Any, roots: list[str], hashes: dict[str, str | None]) -> list[DecisionIssueSummary]:
+    """``Context.stale_decisions``, señalando las exclusiones que se mantienen aunque cambiara el original (4.1.0).
+
+    Se reconocen porque el documento está en ``excluded_documents``, no por el texto de ``detail``.
+    """
+    from doc_organize import document_keys
+
+    excluded = {key: path for path, key in document_keys(context.excluded_documents, roots or None).items()}
+    issues: list[DecisionIssueSummary] = []
+    for item in context.stale_decisions:
+        issue = _issue(item)
+        path = excluded.get(issue["document_key"]) if issue["reason"] == "source_changed" else None
+        if path is not None:
+            issue["still_excluded"] = True
+            issue["source_sha256"] = hashes.get(path)
+        issues.append(issue)
+    return issues
+
+
+def _outcome(
+    context: Any,
+    failed: list[tuple[str, str]],
+    missing: int,
+    roots: list[str],
+    hashes: dict[str, str | None],
+) -> ContextOutcome:
     from doc_organize import document_keys, review_queue
 
     failed_paths = {path for path, _ in failed}
@@ -232,7 +258,8 @@ def _outcome(context: Any, failed: list[tuple[str, str]], missing: int, roots: l
         ],
         review=[item.model_dump() for item in review_queue(context, roots=roots or None)],
         decisions_applied=int(context.decisions_applied),
-        stale_decisions=[_issue(issue) for issue in context.stale_decisions],
+        excluded=len(context.excluded_documents),
+        stale_decisions=_stale(context, roots, hashes),
         orphan_decisions=[_issue(issue) for issue in context.orphan_decisions],
         versions_mode=str(context.versions_mode),
         versions_across_extensions=bool(context.versions_across_extensions),
@@ -265,6 +292,8 @@ def build_context(
 
     Raises:
         TemplateInvalidError: El manifiesto no es válido.
+        DecisionsUnreadableError: ``decisions.json`` está dañado: no se sabe qué excluyó una persona y no se guarda
+            nada; el contexto anterior sigue como estaba.
         DocOrganizeOperationError: doc_organize no pudo clasificar, copiar o guardar (mensaje genérico).
     """
     from doc_organize import (
@@ -279,6 +308,7 @@ def build_context(
         TaxonomyTemplateError,
         parse_taxonomy_template,
     )
+    from doc_organize import DecisionsUnreadableError as LibraryUnreadableError
 
     from app.integrations.doc_organize.ai import build_limits, classification_stats, enrichment_stats, llm_client
 
@@ -329,6 +359,7 @@ def build_context(
             "taxonomy_template_name": request.template_name if manifest is not None else None,
             "versions": request.versions,
             "version_across_extensions": request.version_across_extensions,
+            "keyword_match": request.keyword_match,
             "scan_roots": roots,
             "cancel_token": token,
         }
@@ -386,7 +417,7 @@ def build_context(
                 context.site_generated = False
                 context.site_built = False
             await ContextRegistry().save_context(project, context)
-        outcome = _outcome(context, failed, missing, roots)
+        outcome = _outcome(context, failed, missing, roots, {str(d.source_path): d.source_sha256 for d in documents})
         outcome.site_error = site_error
         outcome.site_search_excluded = search_excluded
         outcome.ai = classification_stats(context) if request.ai_scope != "off" else None
@@ -414,6 +445,8 @@ def build_context(
     watcher.start()
     try:
         return asyncio.run(_run())
+    except LibraryUnreadableError as exc:
+        raise DecisionsUnreadableError() from exc
     except (DocOrganizeError, OSError) as exc:
         raise DocOrganizeOperationError("doc_organize no pudo construir el contexto.") from exc
     finally:

@@ -17,6 +17,7 @@ import { Link } from 'react-router';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { formatDateTime } from '../../components/format';
 import { AxisBadges } from './Axes';
+import { ExcludeModal } from './ExcludeModal';
 import { type ContextOut } from './useContext';
 import { type DecisionIn, type ReviewItem, useDecide } from './useReview';
 
@@ -34,6 +35,10 @@ export function ReviewRow({
   const { t } = useTranslation();
   const decide = useDecide(projectId);
   const [changing, setChanging] = useState(false);
+  const [excluding, setExcluding] = useState(false);
+  const { issue } = item;
+  // La exclusión sigue aplicándose aunque cambió el original (3.20.0); con otra decisión posterior, ya está resuelta.
+  const kept = issue?.still_excluded === true && item.decision?.id === issue.decision_id;
   const doc = item.document;
   const axes = context.taxonomy_axes ?? [];
   const axisName = axes.find((axis) => axis.key === item.axis)?.name ?? item.axis;
@@ -71,7 +76,7 @@ export function ReviewRow({
       </Table.Td>
       <Table.Td>
         <Badge variant="light" color={item.priority <= 1 ? 'red' : item.priority <= 3 ? 'orange' : 'gray'}>
-          {t(`review.reasons.${item.reason}`)}
+          {t(issue?.still_excluded ? 'review.stillExcluded' : `review.reasons.${item.reason}`)}
         </Badge>
         {item.axis && (
           <Text size="xs" mt={2}>
@@ -80,10 +85,18 @@ export function ReviewRow({
             {typeof item.confidence === 'number' && ` (${Math.round(item.confidence * 100)} %)`}
           </Text>
         )}
-        {item.detail && (
+        {issue ? (
           <Text size="xs" c="dimmed">
-            {item.detail}
+            {issue.still_excluded
+              ? t('review.stillExcludedHelp')
+              : t(`review.issues.${issue.reason}`, { defaultValue: issue.reason })}
           </Text>
+        ) : (
+          item.detail && (
+            <Text size="xs" c="dimmed">
+              {item.detail}
+            </Text>
+          )
         )}
       </Table.Td>
       <Table.Td>
@@ -99,6 +112,18 @@ export function ReviewRow({
           <Text size="xs" c="dimmed">
             {t('review.noDecision')}
           </Text>
+        )}
+        {editable && kept && (
+          <Button
+            mt={4}
+            size="compact-xs"
+            variant="light"
+            loading={decide.isPending}
+            onClick={() => send({ action: 'exclude', reason: item.decision?.reason ?? null })}
+            aria-label={t('review.keepExcludedLabel', { key: item.document_key })}
+          >
+            {t('review.keepExcluded')}
+          </Button>
         )}
         {editable && doc && (
           <Group gap={4} mt={4}>
@@ -118,8 +143,10 @@ export function ReviewRow({
               size="compact-xs"
               variant="light"
               color="red"
-              loading={decide.isPending && decide.variables?.action === 'exclude'}
-              onClick={() => send({ action: 'exclude' })}
+              onClick={() => {
+                decide.reset();
+                setExcluding(true);
+              }}
             >
               {t('review.actions.exclude')}
             </Button>
@@ -135,7 +162,25 @@ export function ReviewRow({
             )}
           </Group>
         )}
-        {decide.isError && <ErrorAlert error={decide.error} mt={4} />}
+        {decide.isError && !excluding && <ErrorAlert error={decide.error} mt={4} />}
+        {excluding && (
+          <ExcludeModal
+            documentKey={item.document_key}
+            projectId={projectId}
+            onClose={() => {
+              decide.reset();
+              setExcluding(false);
+            }}
+            onConfirm={(reason) =>
+              decide.mutate(
+                { document_key: item.document_key, action: 'exclude', reason },
+                { onSuccess: () => setExcluding(false) },
+              )
+            }
+            loading={decide.isPending}
+            error={decide.error}
+          />
+        )}
         {changing && (
           <ChangeAxisModal
             item={item}

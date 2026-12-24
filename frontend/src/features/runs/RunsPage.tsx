@@ -37,6 +37,7 @@ const OPERATION_FILTER: Record<Operation, true> = {
   taxonomy_check: true,
   context_review_agent: true,
   context_audit: true,
+  context_keyword_compare: true,
   chat_answer: true,
   upload_check: true,
 };

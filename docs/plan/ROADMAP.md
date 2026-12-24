@@ -366,3 +366,6 @@ convertido, migración de `config.db` a PostgreSQL.
 >
 > **Hecha (web 3.19.1, requiere doc_organize 4.0.0)**: de los conflictos de versión se conserva la más nueva por su
 > número, y solo se agrupan dentro de la misma carpeta (G81).
+>
+> **Hecha (web 3.20, requiere doc_organize 4.1.0)**: exclusiones que se mantienen aunque cambie el original, palabras
+> clave completas por proyecto con su comparación en «Calidad», y aviso de decisiones y conversiones ilegibles (G82–G84).

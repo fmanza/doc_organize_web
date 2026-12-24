@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.db.models import AuditEntry, Project, User
+from app.domain.projects.service import state_dir
 from app.integrations.doc_organize import ai as library_ai
 from app.jobs.context import JobFailed
 from app.jobs.operations import context as operation
@@ -101,6 +102,21 @@ def test_quality_survives_a_decisions_file_that_is_not_an_object(
 
     assert response.status_code == 200, response.text
     assert response.json()["decisions_available"] is False
+
+
+@pytest.mark.parametrize("content", ["{roto", "[]", "{}"])
+def test_a_damaged_reference_file_means_no_reference(
+    project: Project, user_client: TestClient, migrated: Settings, content: str
+) -> None:
+    """Un ``gold.json`` a medias o con otras claves no deja la página de Calidad en error: se vuelve a subir."""
+    assert _upload(user_client, project, GOLD).status_code == 200
+    folder = state_dir(migrated, project.id) / "quality"
+    assert sorted(path.name for path in folder.iterdir()) == ["gold.json", "gold.xlsx"]  # sin temporales
+    (folder / "gold.json").write_text(content, encoding="utf-8")
+
+    response = user_client.get(f"/api/v1/projects/{project.id}/context/quality")
+
+    assert response.status_code == 200 and response.json()["gold"] is None
 
 
 def test_quality_survives_an_unreadable_decisions_folder(

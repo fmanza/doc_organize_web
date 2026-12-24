@@ -57,6 +57,7 @@ def run_design(ctx: JobContext, params: TaxonomyAgentParams, project: Project | 
         base_markdown=params.template_markdown,
         instructions=params.instructions,
         max_steps=params.max_steps,
+        keyword_match=project.keyword_match,
     )
     ctx.check_cancelled()
     try:
@@ -112,7 +113,7 @@ def run_check(ctx: JobContext, params: TaxonomyCheckParams, project: Project | N
     ctx.progress("agent_corpus", 0, None)
     ctx.check_cancelled()
     try:
-        report = library.check_rules(params.markdown, folders)
+        report = library.check_rules(params.markdown, folders, keyword_match=project.keyword_match)
     except library.NoDocumentsError:
         raise JobFailed(
             "no_converted_documents", "El proyecto no tiene documentos convertidos: escanea antes de comprobar."

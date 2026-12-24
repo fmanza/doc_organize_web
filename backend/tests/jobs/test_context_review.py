@@ -4,10 +4,14 @@ aplican al reconstruir; revocar; desfasadas cuando cambia el original. Documento
 
 from __future__ import annotations
 
+import os
+import sys
 import time
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
+import pytest
 from doc_organize import CacheEntry, ConversionStatus, DocumentStatus
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -21,11 +25,14 @@ from app.db.models import (
     ContextReviewItem,
     Project,
     ProjectContext,
+    RunEvent,
     User,
 )
 from app.domain.projects.service import state_dir
 from app.domain.scan.state import folder_cache
+from app.jobs.context import JobFailed
 from app.jobs.operations import context as operation
+from app.jobs.operations import quality
 from tests.api.test_documents import write_cache
 from tests.conftest import ADMIN_PASSWORD, login_as
 from tests.jobs.test_context_axes import AXES_TEMPLATE
@@ -162,20 +169,15 @@ def test_decisions_are_validated_against_the_catalog(
     )
 
 
-def test_a_decision_goes_stale_when_the_original_changes(
-    run: Any, project: Project, db: Session, user_client: TestClient, admin: User, migrated: Settings
-) -> None:
-    _setup(user_client, admin)
-    _build(run, project, db)
-    base = f"/api/v1/projects/{project.id}/context"
-    user_client.post(f"{base}/decisions", json={"document_key": RECETA, "action": "exclude"})
+def _change_original(migrated: Settings, project: Project, digit: str) -> None:
+    """La caché del escaneo dice que ``receta.txt`` tiene otra huella."""
     source = (migrated.locations_root / "origen").resolve()
     write_cache(
         folder_cache(state_dir(migrated, project.id), "2025"),
         [
             CacheEntry(
                 file_path=str(source / "2025" / "receta.txt"),
-                sha256_hash="9" * 64,
+                sha256_hash=digit * 64,
                 timestamp=time.time(),
                 status=DocumentStatus.MODIFIED,
                 conversion_status=ConversionStatus.SUCCESS,
@@ -183,9 +185,166 @@ def test_a_decision_goes_stale_when_the_original_changes(
         ],
     )
 
+
+def _keys(db: Session, project: Project) -> set[str | None]:
+    return set(db.scalars(select(ContextDocument.document_key).where(ContextDocument.project_id == project.id)))
+
+
+def _logs(db: Session, run_id: str) -> str:
+    events = db.scalars(select(RunEvent).where(RunEvent.run_id == run_id, RunEvent.type == "log"))
+    return "\n".join(str(event.data["message"]) for event in events)
+
+
+def test_an_exclusion_holds_when_the_original_changes(
+    run: Any, project: Project, db: Session, user_client: TestClient, admin: User, migrated: Settings
+) -> None:
+    """3.20.0: el documento sigue fuera, la cola dice por qué y se puede mantener la exclusión o revocarla."""
+    _setup(user_client, admin)
+    _build(run, project, db)
+    base = f"/api/v1/projects/{project.id}/context"
+    first = user_client.post(f"{base}/decisions", json={"document_key": RECETA, "action": "exclude"}).json()
+    _change_original(migrated, project, "9")
+
+    ctx, params = run(TEMPLATE_RUN)
+    result = operation.run_build(ctx, params, project)
+    _finish(db, ctx)
+
+    assert RECETA not in _keys(db, project)
+    assert result is not None
+    counts = ("keyword_match", "excluded_by_decision", "excluded_changed", "reexcluded", "unreadable_json")
+    assert [getattr(result, key) for key in counts] == ["substring", 1, 1, 1, 0]
+    listing = user_client.get(f"{base}/decisions").json()
+    assert [(i["document_key"], i["reason"], i["still_excluded"]) for i in listing["stale"]] == [
+        (RECETA, "source_changed", True)
+    ]
+    assert listing["reexcluded"] == 0
+    review = user_client.get(f"{base}/review", params={"reason": "stale_decision"}).json()
+    (item,) = review["items"]
+    assert item["document_key"] == RECETA and item["document"] is None
+    assert item["issue"]["still_excluded"] is True and item["decision"]["id"] == first["id"]
+    assert "siguen excluidos aunque su original cambió" in _logs(db, ctx.run_id)
+    assert "ahora quedan fuera" in _logs(db, ctx.run_id)  # estaba en el contexto anterior
+
+    # Solo se puede volver a excluir: el documento no está en el contexto.
+    fixed = {"document_key": RECETA, "action": "set_axis", "axes": {"domains": ["informes"]}}
+    assert user_client.post(f"{base}/decisions", json=fixed).json()["code"] == "decision_document_not_found"
+    kept = user_client.post(f"{base}/decisions", json={"document_key": RECETA, "action": "exclude"})
+    assert kept.status_code == 201, kept.text
+    assert kept.json()["source_sha256"] == "9" * 64
+    _build(run, project, db)
+    assert RECETA not in _keys(db, project)
+    assert user_client.get(f"{base}/decisions").json()["stale"] == []
+
+    assert user_client.post(f"{base}/decisions/{kept.json()['id']}/revoke", json={}).status_code == 204
+    _build(run, project, db)
+    assert RECETA in _keys(db, project)
+
+
+def test_other_decisions_still_go_stale(
+    run: Any, project: Project, db: Session, user_client: TestClient, admin: User, migrated: Settings
+) -> None:
+    _setup(user_client, admin)
+    _build(run, project, db)
+    base = f"/api/v1/projects/{project.id}/context"
+    body = {"document_key": RECETA, "action": "set_axis", "axes": {"domains": ["informes"]}}
+    assert user_client.post(f"{base}/decisions", json=body).status_code == 201
+    _change_original(migrated, project, "9")
+
     _build(run, project, db)
 
-    listing = user_client.get(f"{base}/decisions").json()
-    assert [(i["document_key"], i["reason"]) for i in listing["stale"]] == [(RECETA, "source_changed")]
-    review = user_client.get(f"{base}/review", params={"reason": "stale_decision"}).json()
-    assert review["total"] == 1 and review["items"][0]["document_key"] == RECETA
+    assert RECETA in _keys(db, project)
+    (issue,) = user_client.get(f"{base}/decisions").json()["stale"]
+    assert (issue["reason"], issue["still_excluded"]) == ("source_changed", False)
+
+
+def test_warns_about_exclusions_an_older_version_stopped_applying(
+    run: Any, project: Project, db: Session, user_client: TestClient, admin: User
+) -> None:
+    """Un contexto construido antes de la 3.20.0: el excluido volvió al cambiar el original y saldrá al reconstruir."""
+    _setup(user_client, admin)
+    _build(run, project, db)
+    base = f"/api/v1/projects/{project.id}/context"
+    decision = user_client.post(f"{base}/decisions", json={"document_key": RECETA, "action": "exclude"}).json()
+    row = db.get(ProjectContext, project.id)
+    assert row is not None
+    assert user_client.get(f"{base}/decisions").json()["reexcluded"] == 0  # recién decidida: no es ese caso
+    row.stale_decisions = [
+        {"decision_id": decision["id"], "document_key": RECETA, "reason": "source_changed", "detail": None}
+    ]
+    db.commit()
+
+    assert user_client.get(f"{base}/decisions").json()["reexcluded"] == 1
+
+
+@pytest.mark.parametrize("content", ["{roto", "[]", '{"decisions": {}}'])
+def test_unreadable_decisions_stop_everything_that_needs_them(
+    run: Any, project: Project, db: Session, user_client: TestClient, admin: User, migrated: Settings, content: str
+) -> None:
+    """No se construye (volverían los excluidos) ni se escribe encima; el contexto anterior sigue como estaba."""
+    _setup(user_client, admin)
+    _build(run, project, db)
+    output = migrated.locations_root / "salidas" / "Proyecto A"
+    store = output / ".doc_organize" / "decisions.json"
+    store.parent.mkdir(exist_ok=True)
+    store.write_text(content, encoding="utf-8")
+    context_file, keys = (output / "context.json").read_bytes(), _keys(db, project)
+    base = f"/api/v1/projects/{project.id}/context"
+
+    ctx, params = run(TEMPLATE_RUN)
+    with pytest.raises(JobFailed) as failure:
+        operation.run_build(ctx, params, project)
+    _finish(db, ctx)
+    evaluate_ctx, evaluate = run({"operation": "context_evaluate", "gold": "decisions"})
+    with pytest.raises(JobFailed) as evaluation:
+        quality.run_evaluate(evaluate_ctx, evaluate, project)
+    _finish(db, evaluate_ctx)
+    responses = [
+        user_client.get(f"{base}/decisions"),
+        user_client.get(f"{base}/review"),
+        user_client.post(f"{base}/decisions", json={"document_key": RECETA, "action": "exclude"}),
+        user_client.post(f"{base}/decisions/x/revoke", json={}),
+    ]
+
+    assert failure.value.code == evaluation.value.code == "decisions_unreadable"
+    assert "copia" in str(failure.value) and str(migrated.locations_root) not in str(failure.value)
+    assert [(r.status_code, r.json()["code"]) for r in responses] == [(409, "decisions_unreadable")] * 4
+    assert all(str(migrated.locations_root) not in r.text for r in responses)
+    assert store.read_text(encoding="utf-8") == content
+    assert (output / "context.json").read_bytes() == context_file and _keys(db, project) == keys
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="enlaces simbólicos sin privilegios solo en POSIX")
+def test_a_linked_decisions_file_is_not_followed(
+    project: Project, user_client: TestClient, migrated: Settings, tmp_path: Path
+) -> None:
+    outside = tmp_path / "ajeno.json"
+    outside.write_text('{"schema": 1, "decisions": []}', encoding="utf-8")
+    store = migrated.locations_root / "salidas" / "Proyecto A" / ".doc_organize" / "decisions.json"
+    store.parent.mkdir(parents=True, exist_ok=True)
+    os.symlink(outside, store)
+
+    response = user_client.get(f"/api/v1/projects/{project.id}/context/decisions")
+
+    assert (response.status_code, response.json()["code"]) == (409, "decisions_unreadable")
+
+
+def test_documents_with_an_unreadable_json_are_counted_and_listed(
+    run: Any, project: Project, db: Session, user_client: TestClient, admin: User, migrated: Settings
+) -> None:
+    _setup(user_client, admin)
+    broken = migrated.locations_root / "salidas" / "Proyecto A" / "Conversión" / "2025" / "receta.json"
+    assert broken.is_file()
+    broken.write_text("{roto", encoding="utf-8")
+
+    ctx, params = run(TEMPLATE_RUN)
+    result = operation.run_build(ctx, params, project)
+
+    # Las rutas de Windows no se separan por carpeta (``DocumentNamer`` es de rutas del contenedor).
+    shown = "receta.txt" if sys.platform == "win32" else RECETA
+    assert result.unreadable_json == 1 and result.unreadable_json_paths == [shown]
+    assert "Forzar reconversión" in _logs(db, ctx.run_id)
+    doc = db.scalars(select(ContextDocument).where(ContextDocument.document_key == RECETA)).one()
+    assert doc.unclassified_reason == "incomplete_artifacts"
+    entry = db.scalars(select(AuditEntry).where(AuditEntry.action == "project.context_build")).one()
+    assert entry.details is not None and entry.details["unreadable_json"] == 1
+    assert "unreadable_json_paths" not in entry.details

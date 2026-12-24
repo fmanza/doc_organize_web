@@ -12,7 +12,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Final, cast
+from typing import Any, Final, Literal, cast
 
 from sqlalchemy import Select, delete, func, or_, select
 from sqlalchemy.orm import Session, aliased
@@ -457,6 +457,7 @@ class ProjectChanges:
     source_subpaths: list[str] | None = None
     capture_owner: bool | None = None
     extension_in_output: bool | None = None
+    keyword_match: Literal["substring", "word"] | None = None
 
 
 def _change_sources(db: Session, project: Project, subpaths: list[str], *, settings: Settings, actor: User) -> bool:
@@ -489,7 +490,8 @@ def update_project(
 ) -> Project:
     """Renombra (solo en la BD), cambia la descripción, las carpetas de origen o si se guarda el propietario de los
     ficheros (``capture_owner``, 1.5.0: se aplica desde el siguiente escaneo) o si las salidas conservan la extensión
-    (``extension_in_output``, 3.19.0: lo ya convertido no cambia hasta «Forzar reconversión»).
+    (``extension_in_output``, 3.19.0: lo ya convertido no cambia hasta «Forzar reconversión») o cómo buscan las reglas
+    las palabras clave (``keyword_match``, 3.20.0: se aplica desde la siguiente construcción del contexto).
 
     Raises:
         ProjectConflictError: Nombre repetido, o cambio de origen con un run en marcha.
@@ -515,6 +517,9 @@ def update_project(
     if changes.extension_in_output is not None and changes.extension_in_output != project.extension_in_output:
         project.extension_in_output = changes.extension_in_output
         changed.append("extension_in_output")
+    if changes.keyword_match is not None and changes.keyword_match != project.keyword_match:
+        project.keyword_match = changes.keyword_match
+        changed.append("keyword_match")
     if changed:
         project.updated_at = utcnow()
         audit.record(

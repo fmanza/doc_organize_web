@@ -196,6 +196,8 @@ El paso **Construir** dice con qué taxonomía se va a construir («Cambiar» vu
   porcentaje de aciertos: subirlo exige más evidencia y deja más documentos sin clasificar; bajarlo acepta más
   asignaciones, incluidas posibles equivocaciones. No afecta a «Por carpetas», donde todo documento con carpeta puntúa
   1,0.
+- **Palabras clave**: la página dice si las reglas las buscan también dentro de otras palabras o solo completas. Es un
+  [ajuste del proyecto](proyectos.md#palabras-clave-del-catálogo) que cambia el propietario.
 - **Construir el sitio**: si lo desmarcas, se borra el sitio anterior.
 - **IA**, si un administrador la ha configurado: [clasificar con IA](ia.md#clasificar-con-ia) y
   [completar descripciones](ia.md#completar-descripciones-con-ia). En «Qué se envía a la IA»:
@@ -208,6 +210,10 @@ El paso **Construir** dice con qué taxonomía se va a construir («Cambiar» vu
 **Construir** es una [ejecución](ejecuciones.md) con varias fases: reunir documentos, clasificar, copiar a la carpeta
 reorganizada y construir el sitio. Se puede cancelar antes de que empiece a copiar; la copia y el sitio no se cortan a
 medias. Reconstruir sustituye el contexto anterior.
+
+El resultado de la ejecución dice cuántos documentos quedaron fuera por una exclusión, en cuántos de ellos cambió el
+original, cuántos estaban en el contexto anterior y ya no, y a cuáles no se les puede leer el `.json` de su conversión
+(la lista muestra como mucho 100).
 
 Cada documento se clasifica en este orden:
 
@@ -296,7 +302,9 @@ sale vacío: no puede haber desacuerdo con lo aplicado.
 
 En **Sin clasificar**, la columna **Motivo** dice por qué cada documento se quedó fuera:
 
-- **Sin convertir**: le falta el Markdown o el JSON de su conversión. Vuelve a escanear la carpeta.
+- **Conversión incompleta**: la conversión falló, o su Markdown o su JSON falta o no se puede leer. Si falló, vuelve a
+  escanear la carpeta. Si es el fichero el que falta o está dañado, un escaneo normal no lo vuelve a crear: restáuralo
+  desde una copia o usa [«Forzar reconversión»](escaneo.md#forzar-reconversión).
 - **Por debajo del umbral**: las reglas no llegaron al umbral y la IA (si se usó) no le asignó dominio. «Cómo se
   clasificó» muestra el dominio que propusieron las reglas y con qué confianza: bajar el umbral o ajustar las palabras
   clave puede bastar.
@@ -366,15 +374,32 @@ Sobre cada documento, el propietario y los editores (con el destino de lectura y
 
 - **Confirmar** la clasificación que tiene (todos sus ejes).
 - **Cambiar…** los valores de un eje, solo entre los del catálogo (uno en el dominio y el tipo de material).
-- **Excluir** el documento del contexto.
+- **Excluir** el documento del contexto, con un motivo opcional ([hasta dónde llega](#excluir-un-documento)).
 - **Marcar como vigente** una versión de un grupo de versiones.
 
 Las decisiones se guardan en `.doc_organize/decisions.json` de la carpeta del proyecto, con quién decidió y cuándo, y
 quedan en la auditoría. Se aplican en la **siguiente construcción**, sobre lo que dieron las reglas y antes de la
-semántica y la IA, que no las cambian (en el contexto aparecen con la marca «Persona»). Si el original cambia, la decisión deja de aplicarse y
-vuelve a la cola como «Decisión desfasada»; si el documento desaparece o el valor ya no está en el catálogo, la tarjeta
+semántica y la IA, que no las cambian (en el contexto aparecen con la marca «Persona»). Si el original cambia, la
+decisión deja de aplicarse y vuelve a la cola como «Decisión desfasada», salvo la de excluir; si el documento desaparece o el valor ya no está en el catálogo, la tarjeta
 «Decisiones» lo avisa. «Revocar» la retira (pasa al historial). Las decisiones solo se aplican con plantilla o
 manifiesto.
+
+Si `decisions.json` está dañado, la página lo dice y no se construye el contexto: hacerlo sin las decisiones recuperaría
+los documentos excluidos. Restaura el fichero desde una copia; el contexto anterior no cambia.
+
+### Excluir un documento
+
+Un documento excluido queda fuera del contexto **hasta que se revoque la decisión, aunque cambie el original**. Cuando
+cambia, la cola lo muestra como «Excluido, el original cambió»: «Mantener excluido» confirma la exclusión para el
+original nuevo, y «Revocar», en la tarjeta «Decisiones», lo devuelve al contexto en la siguiente construcción.
+
+Antes de la 3.20.0 un documento excluido volvía al contexto al cambiar su original. Si hay alguno así, «Construir» y la
+tarjeta «Decisiones» dicen cuántos quedarán fuera otra vez al reconstruir. Si quieres alguno dentro, revoca antes su
+decisión.
+
+Esta exclusión solo afecta al contexto. El chat y la búsqueda con el ámbito **«Todos los convertidos» no miran estas
+decisiones** y siguen encontrando el documento. Para que no salga en ningún sitio, usa las
+[exclusiones del proyecto](escaneo.md#excluir-carpetas).
 
 ### Propuestas del revisor
 
@@ -413,6 +438,12 @@ manifiesto, la IA con otro modelo o alcance, o un perfil sin guardar) **sin guar
 cada eje frente a la del contexto actual. Con IA, el contenido de esos documentos sale hacia el servicio y el máximo de
 documentos acota el gasto. Ambas son ejecuciones (con progreso y cancelación) que pueden lanzar el propietario y los
 editores; la comparación queda en la auditoría.
+
+**Palabras clave: dentro de otras o completas** clasifica todos los documentos con el catálogo y el umbral de la última
+construcción, buscando las palabras clave de las [dos formas](taxonomias.md#dentro-de-otras-palabras-o-completas), y dice
+por eje cuántos documentos pierden, ganan o cambian de valor y cuáles son. Aplica las decisiones, así que lo decidido
+por personas no cambia; no usa IA ni semántica y no guarda el contexto. Con un Excel de referencia da también la exactitud de cada forma. La lanzan el
+propietario y los editores; no está disponible con «Por carpetas», que no usa palabras clave.
 
 **Informe del auditor** (sin IA, cualquier miembro): por eje, cuántos documentos tienen valor, cuántos hay de cada
 valor, cuántos con confianza baja o con la cita sin verificar, y lo que conviene revisar en el catálogo (valores sin
@@ -594,6 +625,7 @@ web ni sus versiones guardadas. Las copias de seguridad de la aplicación se des
 | He elegido una plantilla, he pasado a «Manifiesto del proyecto» y no está | Cambiar de catálogo no copia nada: vuelve a «Plantilla» y pulsa «Personalizar para este proyecto» |
 | Una plantilla da poca cobertura o muchos conflictos al comprobarla | Abre el «Detalle por eje» y revisa sus palabras clave con [las reglas de puntuación](taxonomias.md#cómo-puntúan-las-reglas). Las [incluidas](plantillas_taxonomia.md#las-plantillas-incluidas) clasifican por reglas solo una parte, a propósito |
 | He aceptado una propuesta y el documento no cambia | La aceptación guarda una decisión; reconstruye para aplicarla |
+| Quiero dejar de encontrar un documento también en el chat | Excluirlo en «Revisar clasificación» solo lo quita del contexto: usa las [exclusiones del proyecto](escaneo.md#excluir-carpetas) |
 | Un eje está vacío | Revisa sus valores, palabras clave y umbral. Si tiene `rules: false`, necesita semántica, IA con alcance que incluya etiquetas o una decisión humana |
 | La IA no sigue una nota del manifiesto | Colócala bajo una de las cuatro secciones reconocidas del perfil y revisa la vista previa del prompt |
 | He escrito el perfil y las reglas siguen igual | El perfil solo lo lee la IA. Para las reglas, cambia las palabras clave |

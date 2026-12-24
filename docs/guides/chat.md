@@ -69,7 +69,8 @@ con las exclusiones de ese momento (el total puede cambiar).
 El ámbito decide sobre qué documentos se consulta y se ve siempre en el formulario:
 
 - **Contexto organizado** (por omisión) o **Todos los convertidos**. El segundo incluye los convertidos que no están
-  en el contexto; el chat nunca pasa de uno a otro sin que lo elijas.
+  en el contexto, también los [excluidos en «Revisar clasificación»](contexto.md#excluir-un-documento); los que deja
+  fuera una [exclusión del proyecto](escaneo.md#excluir-carpetas) no salen en ninguno. El chat nunca pasa de uno a otro sin que lo elijas.
 - **Vigentes** (por omisión) o **Vigentes e históricas**: con «Vigentes», las versiones que el contexto marca como
   sustituidas no se consultan. La vigencia es la que se decide en el contexto, no la versión más alta del nombre.
 - **Carpetas**, **Dominios**, **Tipos de material** y **Etiquetas** restringen más; vacíos, valen todos.

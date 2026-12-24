@@ -63,6 +63,7 @@ nav = [
       "adr/ADR-018-linea-base-de-migraciones.md",
       "adr/ADR-019-chat-documental.md",
       "adr/ADR-020-destino-de-la-ia.md",
+      "adr/ADR-021-decisiones-y-palabras-clave.md",
     ] },
     { "Plan" = [
       "plan/README.md",

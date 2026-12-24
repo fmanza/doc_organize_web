@@ -65,6 +65,8 @@ from app.integrations.doc_organize.context.requests import ContextFolderInvalidE
 from app.integrations.doc_organize.context.requests import ContextOutcome as ContextOutcome
 from app.integrations.doc_organize.context.requests import ContextRequest as ContextRequest
 from app.integrations.doc_organize.context.requests import DecisionInvalidError as DecisionInvalidError
+from app.integrations.doc_organize.context.requests import DecisionsUnreadableError as DecisionsUnreadableError
+from app.integrations.doc_organize.context.requests import KeywordMatch as KeywordMatch
 from app.integrations.doc_organize.context.requests import SourceFolder as SourceFolder
 from app.integrations.doc_organize.context.requests import TemplateInvalidError as TemplateInvalidError
 from app.integrations.doc_organize.context.requests import location_root as location_root

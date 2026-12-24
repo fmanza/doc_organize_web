@@ -16,6 +16,7 @@ from functools import cache
 from typing import Final
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db.models import TaxonomyTemplate, User
@@ -174,7 +175,13 @@ def save_template(
     row.markdown = markdown
     row.title = info.title[:256] if info.title else None
     row.description = info.description[:1024] if info.description else None
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError:  # otra petición la creó a la vez: ahora existe y se sustituye, como si llegara después
+        db.rollback()
+        if not created:
+            raise
+        return save_template(db, actor, name, markdown, ctx=ctx)
     audit.record(
         db,
         action=AuditAction.TAXONOMY_TEMPLATE_SAVE,

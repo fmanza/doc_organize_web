@@ -51,8 +51,9 @@ queda al menos un propietario.
 ## Editar
 
 «Editar» cambia el nombre, la descripción, «Guardar el propietario de cada fichero»
-([Usuarios y sesiones](usuarios_y_sesiones.md#propietario-de-los-ficheros)) y el
-[nombre de las salidas](#nombre-de-las-salidas). **Cambiar el nombre no renombra la carpeta
+([Usuarios y sesiones](usuarios_y_sesiones.md#propietario-de-los-ficheros)), el
+[nombre de las salidas](#nombre-de-las-salidas) y
+[cómo se buscan las palabras clave](#palabras-clave-del-catálogo). **Cambiar el nombre no renombra la carpeta
 de salidas.** Las carpetas de origen se añaden y se quitan desde la pantalla de **Escanear**, sin ejecuciones en
 marcha.
 
@@ -70,6 +71,18 @@ Con **Conservar la extensión en el nombre de las salidas** (3.19.0), `acta.pdf`
   del proyecto muestra un aviso al propietario. Las carpetas que se escanean por primera vez usan ya el ajuste.
 - Al forzar cambian las rutas de las salidas: los enlaces guardados a documentos convertidos dejan de valer, y el
   contexto hay que reconstruirlo.
+
+### Palabras clave del catálogo
+
+**Buscar las palabras clave del catálogo** (3.20.0) decide cómo asignan las reglas el dominio y el tipo de material:
+
+- **También dentro de otras palabras**: `acta` se encuentra en «contacta». Es la forma de siempre, y la de todos los
+  proyectos, también los nuevos, mientras el propietario no la cambie.
+- **Solo palabras y frases completas**: `acta` no se encuentra en «contacta», pero `riesgo` tampoco en «riesgos».
+
+Se aplica en la siguiente construcción del contexto. Antes de reconstruir, compara las dos en
+[Calidad](contexto.md#calidad). Más detalle en
+[Taxonomías](taxonomias.md#dentro-de-otras-palabras-o-completas).
 
 ## Mover, vaciar y borrar (zona de peligro)
 
