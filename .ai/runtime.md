@@ -1,8 +1,6 @@
 # Runtime (contexto para IAs)
 
-> Implementado en la Fase 0 (0.1.0): `web`, `worker` (perfil, sin operaciones), volúmenes `data`/`workspace` y los dos
-> primeros secretos. El worker GPU, el volumen `models`, `dow_metrics_token` y las variantes llegan en fases
-> posteriores. Imagen `runtime` CPU: 3,01 GB.
+> Contrastado con `docker-compose.yml` de la 3.22.1. Detalle: `docs/guides/despliegue.md`.
 
 ## Procesos
 
@@ -11,6 +9,9 @@
 | API (`web`) | `uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8080 --proxy-headers` | 8080 (publicado en 127.0.0.1) |
 | Worker CPU | `python -m app.jobs.worker` con `DOW_WORKER_QUEUES=cpu` | — |
 | Worker GPU | igual, imagen `runtime-gpu`, `DOW_WORKER_QUEUES=gpu` (perfil compose `gpu`) | — |
+| Worker del chat (`worker-chat`) | igual, `DOW_WORKER_QUEUES=chat` | — |
+| Worker de análisis (`worker-analysis`) | igual, `DOW_WORKER_QUEUES=analysis` | — |
+| Antivirus (`clamav`) | imagen `clamav/clamav`, para las subidas (perfil compose `uploads`) | — |
 | Frontend dev | `npm run dev` (Vite, proxy `/api` → 127.0.0.1:8000) | 5173 |
 
 `entrypoint.sh` ejecuta `alembic upgrade head` antes de cualquier proceso.

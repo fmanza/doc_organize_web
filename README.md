@@ -5,7 +5,7 @@ Aplicación web multiusuario (FastAPI + React) sobre la librería
 a Markdown y JSON con Docling y OCR, duplicados y contexto navegable por dominios, con proyectos, miembros y
 ejecuciones en segundo plano.
 
-Con doc_organize 2.2: contexto por **ejes** de taxonomía en pasos de trabajo (plantillas y manifiesto del proyecto,
+Con doc_organize 4: contexto por **ejes** de taxonomía en pasos de trabajo (plantillas y manifiesto del proyecto,
 con perfil), IA por funcionalidad a través de un LiteLLM Proxy (clasificar con cita, describir, embeddings para la
 clasificación semántica y los duplicados por contenido, y agentes para diseñar la taxonomía y revisar la
 clasificación) con su consumo por ejecución, decisiones de personas, versiones de un documento, calidad contra una

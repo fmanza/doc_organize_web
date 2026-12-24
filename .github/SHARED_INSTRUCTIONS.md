@@ -26,11 +26,11 @@ la librería [doc_organize](https://github.com/fmanza/doc_organize) (versión fi
 
 - **Ubicaciones** origen/destino registradas por un admin (carpetas locales o SMB/NFS montadas fuera de la app).
 - **Proyectos** con miembros que leen de un origen y escriben en un destino.
-- **Ejecuciones** encoladas (cpu/gpu): escaneo y conversión a Markdown/JSON con OCR, caché, duplicados, contexto y
+- **Ejecuciones** encoladas (cpu, gpu, chat y analysis): escaneo y conversión a Markdown/JSON con OCR, caché, duplicados, contexto y
   taxonomías, clasificación con IA y exportaciones; progreso en vivo y resultados **agrupados por ejecución**.
 
-Sustituye a la web integrada de doc_organize (`src/doc_organize/web/`, congelada: solo hotfix). Esa web es la
-**referencia funcional** de paridad (`docs/plan/PARIDAD.md`), no código que copiar.
+Sustituye a la web integrada de doc_organize (`src/doc_organize/web/`), retirada en doc_organize 1.0.0. El inventario de
+paridad con ella está en `docs/plan/PARIDAD.md`.
 
 Plan por fases: [`docs/plan/ROADMAP.md`](../docs/plan/ROADMAP.md) y [`docs/plan/README.md`](../docs/plan/README.md).
 Decisiones: `docs/adr/` (propuestas en [`docs/plan/ADRS_PROPUESTOS.md`](../docs/plan/ADRS_PROPUESTOS.md)).
@@ -44,9 +44,10 @@ backend/app/
   core/                       # ajustes DOW_* + Docker secrets, logging JSON, errores RFC 9457, CSRF
   db/                         # engine SQLite (WAL), modelos SQLAlchemy 2, Alembic, backup
   api/                        # /api/health, /metrics; api/v1/ con los routers de negocio
-  domain/                     # identity, locations, settings, projects, runs, cache, duplicates, context, ai
+  domain/                     # identity, tenancy, locations, projects, runs, schedules, uploads, documents,
+                              # duplicates, context, passages, chat, ai, settings, notifications…
   integrations/doc_organize/  # ÚNICO punto que importa doc_organize (ADR-006)
-  jobs/                       # worker, cola sobre runs (cpu/gpu), un subproceso por job (ADR-002)
+  jobs/                       # worker, cola sobre runs (por colas), un subproceso por job (ADR-002)
   workspace/                  # carpetas por ejecución, run.json, ZIP en streaming, retención
 frontend/src/
   app/ api/ features/ components/ i18n/ test/
@@ -222,4 +223,4 @@ PLAN → AUDIT_PLAN → IMPLEMENT → AUDIT_CODE → VERSION
 
 ---
 
-*Actualizado: 2026-11-26*
+*Actualizado: 2026-12-24*
