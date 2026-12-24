@@ -5,6 +5,10 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.23.1] - 2026-12-24
+
+Sin migraciones ni cambios en la API.
+
 ### Changed
 
 - **La imagen pasa de Debian 12 a Debian 13**, con la misma versión de Python: Debian 12 dejó su soporte normal en julio de 2026. Con las
