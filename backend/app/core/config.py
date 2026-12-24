@@ -92,6 +92,8 @@ class Settings(BaseSettings):
         chat_ai_stream: Mostrar la respuesta de las preguntas, resúmenes y comparaciones con IA mientras el modelo la
             escribe, sin verificar hasta validar las citas (fase 15, iteraciones 2 y 3; doc_organize 3.4.0,
             ``stream_json``).
+        backup_interval_hours: Cada cuántas horas copia el worker ``config.db`` y las cachés (0 = nunca; 3.21.0).
+        backup_keep: Copias periódicas que se conservan; las hechas a mano no cuentan ni se borran (3.21.0).
         user_quota_mb: Espacio máximo de artefactos por usuario en el workspace (0 = sin límite).
         context_site_timeout_seconds: Tiempo máximo de ``zensical build`` al construir el contexto (Fase 7); si se
             pasa, el contexto queda sin sitio y con un aviso.
@@ -184,6 +186,8 @@ class Settings(BaseSettings):
     chat_ai_skip_copies: bool = False
     chat_ai_stream: bool = True
     user_quota_mb: int = Field(default=0, ge=0, le=10_000_000)
+    backup_interval_hours: int = Field(default=0, ge=0, le=24 * 30)
+    backup_keep: int = Field(default=7, ge=1, le=365)
     context_site_timeout_seconds: int = Field(default=600, ge=10, le=24 * 3600)
     ai_timeout_seconds: int = Field(default=120, ge=5, le=300)
     ai_retries: int = Field(default=2, ge=0, le=5)

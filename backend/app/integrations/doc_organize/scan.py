@@ -21,7 +21,7 @@ import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, Literal
 
 from app.integrations.doc_organize.cache import COLLISION_PREFIX, web_message
 from app.integrations.doc_organize.models import artifacts_path
@@ -102,6 +102,20 @@ class ScanFailure:
     collision: bool = False
 
 
+@dataclass(frozen=True)
+class ScanTiming:
+    """Lo que tardó un documento en una pasada (``ConversionResult.duration_seconds``), también si no se pudo convertir.
+
+    Es lo que limita ``document_timeout_seconds``: un documento con OCR tiene dos pasadas y cada una su tiempo. El primer
+    documento de cada pasada incluye la carga de los modelos.
+    """
+
+    path: str
+    phase: Literal["conversion", "ocr"]
+    seconds: float
+    success: bool
+
+
 @dataclass
 class ScanOutcome:
     """Resultado de una llamada.
@@ -113,6 +127,7 @@ class ScanOutcome:
         warnings: Avisos del descubrimiento (carpetas que ya no existen…); pueden llevar rutas absolutas.
         failures: Errores de conversión de esta llamada.
         reports: ``ScanRunReport`` de esta llamada (duraciones).
+        timings: Tiempo de cada documento y pasada, en el orden en que terminaron (3.21.0).
         event_schema_version: ``schema_version`` de los eventos de doc_organize (G7).
     """
 
@@ -122,6 +137,7 @@ class ScanOutcome:
     warnings: list[str] = field(default_factory=list)
     failures: list[ScanFailure] = field(default_factory=list)
     reports: list[dict[str, Any]] = field(default_factory=list)
+    timings: list[ScanTiming] = field(default_factory=list)
     event_schema_version: int | None = None
 
 
@@ -242,6 +258,15 @@ def run_scan(
                 outcome.warnings.extend(web_message(str(w)) for w in event.data.get("warnings") or [])
                 if request.on_planned is not None:
                     request.on_planned()
+            elif event.event in (ScanEventType.FILE_CONVERTED, ScanEventType.OCR_PROCESSED):
+                outcome.timings.append(
+                    ScanTiming(
+                        path=event.data["path"],
+                        phase="ocr" if event.event == ScanEventType.OCR_PROCESSED else "conversion",
+                        seconds=float(event.data["duration_seconds"]),
+                        success=bool(event.data["success"]),
+                    )
+                )
             elif event.event in (ScanEventType.COMPLETED, ScanEventType.CANCELLED):
                 outcome.summary = dict(event.data)
                 outcome.cancelled = event.event == ScanEventType.CANCELLED

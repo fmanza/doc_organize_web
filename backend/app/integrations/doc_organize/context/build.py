@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
 from datetime import datetime
 from pathlib import Path, PurePosixPath
@@ -286,9 +286,10 @@ def build_context(
 ) -> ContextOutcome | None:
     """Clasifica, reorganiza y (si se pide) construye el sitio; guarda ``context.json``.
 
-    La clasificación se cancela entre documentos con el ``CancelToken`` de doc_organize (L-2), antes de guardar nada
-    (``None``). Copiar, construir el sitio y guardar van dentro de ``critical()`` (el worker no corta el subproceso):
-    ``Reorganizer`` y ``zensical build`` no tienen punto de parada.
+    Clasificar y copiar se cancelan entre documentos con el ``CancelToken`` de doc_organize (L-2; la copia, desde la
+    4.1.0), antes de guardar nada (``None``): siguen el contexto, su historial y el sitio anteriores. La copia es incremental: solo
+    rehace lo que difiere de su origen, y tras una cancelación o un corte la siguiente continúa desde ahí. Construir el
+    sitio y guardar van dentro de ``critical()`` (el worker no corta el subproceso): cambian lo publicado.
 
     Raises:
         TemplateInvalidError: El manifiesto no es válido.
@@ -350,6 +351,56 @@ def build_context(
         stage = "context_enrichment" if event.phase == "enrichment" else "context_ai"
         on_progress(stage, int(event.processed), int(event.total) if event.total else None, None)
 
+    class _PublishingRegistry(ContextRegistry):  # type: ignore[misc]  # doc_organize no trae tipos
+        """Copia los documentos y construye el sitio justo antes de guardar el contexto.
+
+        ``ContextBuilder.build`` guarda el contexto y apunta la construcción en el historial como último paso. Copiando
+        aquí, cancelar durante la copia no deja ni un contexto nuevo ni una línea en el historial.
+        """
+
+        site_error: str | None = None
+        search_excluded: Sequence[str] = ()
+
+        async def save_context(self, project: Any, context: Any) -> None:
+            on_progress("context_classify", len(documents), len(documents), None)
+            total = sum(len(domain.documents) for domain in context.domains)
+            on_progress("context_reorganize", 0, total, None)
+            await Reorganizer().reorganize(
+                project,
+                context,
+                on_document_copied=_copied,
+                on_document_failed=_failed,
+                incremental=True,
+                cancel_token=token,
+            )
+            context.reorganized = True
+            with critical():
+                await self._build_site(project, context)
+                await super().save_context(project, context)
+
+        async def _build_site(self, project: Any, context: Any) -> None:
+            generator = SiteGenerator()
+            context.site_generated = context.site_built = False
+            if not request.build_site:
+                await generator.delete_site(project)
+                return
+            on_progress("context_site", 0, None, None)
+            try:
+                # 3.5.3: también falla aquí, si una página no se puede redactar; el contexto se guarda igualmente.
+                site = await generator.generate(
+                    project, context, build=False, redact_credentials=request.redact_credentials
+                )
+                self.search_excluded = list(site.search_excluded)
+                context.site_generated = True
+                await generator.build_site(project, timeout=request.site_timeout)
+            except SiteBuildError as exc:
+                # La causa es la última línea de la salida de Zensical: recortar str(exc) por el principio la perdía.
+                self.site_error = (exc.cause or str(exc))[:MAX_ERROR_CHARS]
+            else:
+                context.site_built = True
+
+    registry = _PublishingRegistry()
+
     async def _classify() -> Any:
         kwargs: dict[str, Any] = {
             "candidate_domains": request.candidate_domains or None,
@@ -364,7 +415,7 @@ def build_context(
             "cancel_token": token,
         }
         if not uses_ai or request.ai is None:
-            return await ContextBuilder().build(project, documents, **kwargs)
+            return await ContextBuilder(registry).build(project, documents, **kwargs)
         tasks: list[Any] = (["classify"] if request.ai_scope != "off" else []) + (["enrich"] if request.enrich else [])
         # Los límites son argumentos comunes de build(); cada fase cuenta su propio presupuesto (doc_organize 1.5.0).
         kwargs |= {
@@ -376,7 +427,7 @@ def build_context(
             **build_limits(request.ai, tasks),
         }
         async with llm_client(request.ai) as llm:
-            return await ContextBuilder().build(project, documents, llm=llm, **kwargs)
+            return await ContextBuilder(registry).build(project, documents, llm=llm, **kwargs)
 
     async def _run() -> ContextOutcome | None:
         on_progress("context_classify", 0, len(documents), None)
@@ -386,40 +437,9 @@ def build_context(
             context = await _classify()
         except OperationCancelledError:
             return None
-        on_progress("context_classify", len(documents), len(documents), None)
-        with critical():
-            total = sum(len(domain.documents) for domain in context.domains)
-            on_progress("context_reorganize", 0, total, None)
-            await Reorganizer().reorganize(project, context, on_document_copied=_copied, on_document_failed=_failed)
-            context.reorganized = True
-            site_error: str | None = None
-            search_excluded: list[str] = []
-            generator = SiteGenerator()
-            if request.build_site:
-                on_progress("context_site", 0, None, None)
-                context.site_generated = False
-                try:
-                    # 3.5.3: también falla aquí, si una página no se puede redactar; el contexto se guarda igualmente.
-                    site = await generator.generate(
-                        project, context, build=False, redact_credentials=request.redact_credentials
-                    )
-                    search_excluded = list(site.search_excluded)
-                    context.site_generated = True
-                    await generator.build_site(project, timeout=request.site_timeout)
-                except SiteBuildError as exc:
-                    context.site_built = False
-                    # La causa es la última línea de la salida de Zensical: recortar str(exc) por el principio la perdía.
-                    site_error = (exc.cause or str(exc))[:MAX_ERROR_CHARS]
-                else:
-                    context.site_built = True
-            else:
-                await generator.delete_site(project)
-                context.site_generated = False
-                context.site_built = False
-            await ContextRegistry().save_context(project, context)
         outcome = _outcome(context, failed, missing, roots, {str(d.source_path): d.source_sha256 for d in documents})
-        outcome.site_error = site_error
-        outcome.site_search_excluded = search_excluded
+        outcome.site_error = registry.site_error
+        outcome.site_search_excluded = list(registry.search_excluded)
         outcome.ai = classification_stats(context) if request.ai_scope != "off" else None
         outcome.enrichment = enrichment_stats(context) if request.enrich else None
         if request.semantic:

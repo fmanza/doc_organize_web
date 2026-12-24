@@ -10,6 +10,7 @@ from app.api.deps import Context, DbSession, InstanceAdmin, SettingsDep
 from app.api.v1.fs import FS_ERRORS, listing
 from app.api.v1.listing import FolderLimitQuery, OffsetQuery
 from app.api.v1.schemas import (
+    BackupStatusOut,
     FolderListing,
     SettingOut,
     SettingsPage,
@@ -19,6 +20,7 @@ from app.api.v1.schemas import (
     WorkerResources,
 )
 from app.core.config import get_settings
+from app.domain import backups
 from app.domain.locations import service as locations
 from app.domain.runs import workers
 from app.domain.settings import service as settings_service
@@ -53,6 +55,12 @@ def list_settings(_: InstanceAdmin, db: DbSession) -> SettingsPage:
 def update_settings(body: SettingsUpdate, admin: InstanceAdmin, db: DbSession, ctx: Context) -> SettingsPage:
     """Aplica los cambios sin reiniciar; ``null`` devuelve el ajuste al valor de la variable o por defecto."""
     return _page(settings_service.update_settings(db, body.values, settings=get_settings(), actor=admin, ctx=ctx))
+
+
+@router.get("/backup", response_model=BackupStatusOut, summary="Ver el estado de la copia periódica", responses=_ERRORS)
+def backup_status(_: InstanceAdmin, db: DbSession, settings: SettingsDep) -> BackupStatusOut:
+    """Cómo acabó el último intento de copia de seguridad periódica y qué copias se conservan."""
+    return BackupStatusOut.model_validate(backups.status(db, settings))
 
 
 @router.get(

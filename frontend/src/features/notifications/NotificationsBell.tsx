@@ -19,6 +19,9 @@ const SCHEDULED = {
   cancelled: 'notifications.scheduled.cancelled',
 } as const;
 
+/** Aviso de la copia de seguridad periódica (3.21.0): llega como una ejecución terminada, pero no hay ninguna. */
+const isBackup = (item: NotificationOut) => item.operation === 'backup';
+
 /** Texto de una notificación: solo códigos del servidor, traducidos aquí. */
 function useDescribe() {
   const { t } = useTranslation();
@@ -26,6 +29,13 @@ function useDescribe() {
     const operation = t(`runs.operations.${item.operation ?? 'scan'}`, {
       defaultValue: item.operation ?? '',
     });
+    if (isBackup(item)) {
+      return t('notifications.backupFailed', {
+        reason: t(`notifications.backupReasons.${item.error_code ?? 'backup_failed'}`, {
+          defaultValue: t('notifications.backupReasons.backup_failed'),
+        }),
+      });
+    }
     if (item.kind === 'schedule_failed') {
       return t('notifications.scheduleFailed', {
         reason: t(`notifications.reasons.${item.error_code ?? 'unknown'}`, {
@@ -88,11 +98,18 @@ export function NotificationsBell() {
           </Group>
           {list.data?.items.length === 0 && <Text c="dimmed">{t('notifications.empty')}</Text>}
           {list.data?.items.map((item) => {
-            const target = item.run_id
-              ? `/runs/${item.run_id}`
-              : item.project_id !== null
-                ? `/projects/${item.project_id}`
-                : null;
+            const target = isBackup(item)
+              ? '/admin/settings'
+              : item.run_id
+                ? `/runs/${item.run_id}`
+                : item.project_id !== null
+                  ? `/projects/${item.project_id}`
+                  : null;
+            const targetLabel = isBackup(item)
+              ? 'notifications.openSettings'
+              : item.run_id
+                ? 'notifications.openRun'
+                : 'notifications.openProject';
             const open = () => {
               if (item.read_at === null) {
                 markRead.mutate(item.id);
@@ -110,7 +127,7 @@ export function NotificationsBell() {
                   </Text>
                   {target && (
                     <Anchor component={Link} to={target} size="xs" onClick={open}>
-                      {t(item.run_id ? 'notifications.openRun' : 'notifications.openProject')}
+                      {t(targetLabel)}
                     </Anchor>
                   )}
                 </Group>

@@ -108,6 +108,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/backup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ver el estado de la copia periódica
+         * @description Cómo acabó el último intento de copia de seguridad periódica y qué copias se conservan.
+         */
+        get: operations["backup_status_api_v1_admin_backup_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/capabilities/refresh": {
         parameters: {
             query?: never;
@@ -3790,6 +3810,43 @@ export interface components {
             name: string;
             /** Slug */
             slug: string;
+        };
+        /**
+         * BackupStatusOut
+         * @description Estado de la copia de seguridad periódica (solo admin); las copias hechas a mano no cuentan.
+         */
+        BackupStatusOut: {
+            /**
+             * Copies
+             * @description Copias periódicas que se conservan
+             */
+            copies: number;
+            /**
+             * Enabled
+             * @description Si las copias periódicas están activadas (backup_interval_hours > 0)
+             */
+            enabled: boolean;
+            /**
+             * Last Attempt At
+             * @description Cuándo empezó el último intento
+             */
+            last_attempt_at: string | null;
+            /**
+             * Last Copy At
+             * @description Cuándo empezó la copia más reciente que se conserva
+             */
+            last_copy_at: string | null;
+            /**
+             * Last Copy Bytes
+             * @description Tamaño de esa copia; null si no se puede leer su manifiesto
+             */
+            last_copy_bytes: number | null;
+            /**
+             * State
+             * @description Último intento: never (ninguno), running (en marcha), ok (dejó copia) o failed (no la dejó)
+             * @enum {string}
+             */
+            state: "never" | "running" | "ok" | "failed";
         };
         /**
          * CapabilitiesOut
@@ -10879,6 +10936,40 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    backup_status_api_v1_admin_backup_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupStatusOut"];
+                };
+            };
+            /** @description No autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sin rol de administrador o token CSRF no válido */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

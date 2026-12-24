@@ -4,6 +4,7 @@ import { api, ensureOk, unwrap } from '../../api/client';
 import type { components } from '../../api/schema';
 
 export type SettingOut = components['schemas']['SettingOut'];
+export type BackupStatus = components['schemas']['BackupStatusOut'];
 export type InstanceCapabilities = components['schemas']['InstanceCapabilities'];
 
 export function useAdminSettings() {
@@ -18,7 +19,19 @@ export function useUpdateSettings() {
   return useMutation({
     mutationFn: async (values: Record<string, number | boolean | null>) =>
       unwrap(await api.PATCH('/api/v1/admin/settings', { body: { values } })),
-    onSuccess: (data) => queryClient.setQueryData(['admin', 'settings'], data),
+    onSuccess: (data) => {
+      queryClient.setQueryData(['admin', 'settings'], data);
+      return queryClient.invalidateQueries({ queryKey: ['admin', 'backup'] });
+    },
+  });
+}
+
+/** Estado de la copia de seguridad periódica (solo admin), refrescado cada 30 s. */
+export function useBackupStatus() {
+  return useQuery({
+    queryKey: ['admin', 'backup'],
+    queryFn: async () => unwrap(await api.GET('/api/v1/admin/backup')),
+    refetchInterval: 30_000,
   });
 }
 

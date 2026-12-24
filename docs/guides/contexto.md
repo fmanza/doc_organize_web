@@ -208,8 +208,17 @@ El paso **Construir** dice con qué taxonomía se va a construir («Cambiar» vu
       pendientes.
 
 **Construir** es una [ejecución](ejecuciones.md) con varias fases: reunir documentos, clasificar, copiar a la carpeta
-reorganizada y construir el sitio. Se puede cancelar antes de que empiece a copiar; la copia y el sitio no se cortan a
-medias. Reconstruir sustituye el contexto anterior.
+reorganizada y construir el sitio. Reconstruir sustituye el contexto anterior.
+
+**Solo se copia lo que cambió**: la web compara el tamaño y la fecha de cada copia con los de su origen y conserva las que
+coinciden. Un origen que cambie sin cambiar de tamaño ni de fecha no se detecta: para copiarlo todo de nuevo,
+[borra el contexto](#borrar-el-contexto) y construye. Si el sistema de
+ficheros del destino redondea las fechas, se copia todo cada vez, como antes: pasa con una carpeta de Windows montada en
+Docker Desktop y puede pasar en carpetas de red.
+
+**Se puede cancelar** mientras reúne, clasifica y copia, no mientras construye el sitio y guarda. Al cancelar siguen el
+contexto y el sitio anteriores, pero la carpeta reorganizada puede quedar con copias nuevas y antiguas, también de algún
+documento que acabas de excluir. Cada documento queda entero, y la construcción siguiente lo pone todo al día.
 
 El resultado de la ejecución dice cuántos documentos quedaron fuera por una exclusión, en cuántos de ellos cambió el
 original, cuántos estaban en el contexto anterior y ya no, y a cuáles no se les puede leer el `.json` de su conversión

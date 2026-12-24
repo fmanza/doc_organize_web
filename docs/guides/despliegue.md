@@ -204,7 +204,7 @@ Se ajustan en un `.env` junto a `docker-compose.yml` (plantilla en `.env.example
 | `DOW_PIDS_LIMIT` | `1024` | Procesos e hilos de cada contenedor de la aplicación. Medido con 32 CPU: 81 en `web` y 131 en `worker` con OCR; crece con las CPU |
 | `DOW_FORWARDED_ALLOW_IPS` | (vacío) | Proxies de los que se acepta la IP del cliente ([Detrás de un proxy TLS](#detrás-de-un-proxy-tls)). Vacío: la puerta de enlace de la red de Docker |
 | `DOW_SCAN_RECYCLE_DOCUMENTS` | `200` | Documentos convertidos tras los que un escaneo sigue en un proceso nuevo (tramos, [Ejecuciones](ejecuciones.md#escaneos-largos-tramos)); 0 = nunca. Bájalo si aún se queda sin memoria |
-| `DOW_SCAN_DOCUMENT_TIMEOUT_SECONDS` | `0` | Tiempo máximo por documento y pasada de conversión; el que lo supera queda como error y el escaneo sigue. 0 = sin límite. Docling no se puede interrumpir: el documento acaba en segundo plano y deja un pico de memoria, así que úsalo junto con los tramos |
+| `DOW_SCAN_DOCUMENT_TIMEOUT_SECONDS` | `0` | Tiempo máximo por documento y pasada de conversión. 0 = sin límite. Cómo elegirlo: [Tiempo máximo por documento](#tiempo-máximo-por-documento) |
 | `DOW_SCAN_IO_RETRIES` | `2` | Reintentos ante errores de lectura transitorios (cortes breves de una carpeta de red) al listar, leer, hashear y copiar, con espera de 1 s que se duplica en cada intento. Un fichero que los agota sale en «Ficheros que no se pudieron leer» |
 | `DOW_SCAN_REUSE_HASHES` | `true` | No rehashear un fichero cuyo tamaño y fecha coinciden con la caché: ahorra horas en carpetas grandes de red. No detecta un cambio que conserve tamaño y fecha; «Forzar reconversión» rehashea todo |
 | `DOW_WITH_LIBREOFFICE`, `DOW_WITH_AV` | `false` | Al construir: imagen con LibreOffice o con audio y vídeo |
@@ -230,6 +230,8 @@ sin reiniciar; lo guardado allí tiene prioridad ([ADR-012](../adr/ADR-012-ajust
 | `DOW_CLAMAV_TIMEOUT_SECONDS` | `300` | Tiempo máximo del análisis de un fichero |
 | `DOW_RUN_RETENTION_DAYS` | `30` | Días que se guardan los ficheros de las ejecuciones terminadas (el historial se conserva) |
 | `DOW_USER_QUOTA_MB` | `0` | Espacio de ficheros de ejecuciones por usuario (0 = sin límite) |
+| `DOW_BACKUP_INTERVAL_HOURS` | `0` | Cada cuántas horas hace el worker una [copia de seguridad](#copias-periódicas) (0 = nunca; máximo 720) |
+| `DOW_BACKUP_KEEP` | `7` | Copias periódicas que se conservan (de 1 a 365) |
 | `DOW_AI_TIMEOUT_SECONDS` | `120` | Tiempo máximo de cada petición de IA |
 | `DOW_AI_RETRIES` | `2` | Reintentos de una petición de IA ante fallos de conexión |
 | `DOW_AI_MAX_DOCUMENTS_PER_RUN` | `500` | Documentos que una ejecución puede enviar a la IA, por tarea |
@@ -264,6 +266,44 @@ Variables del worker (en `environment:` del servicio `worker`; no son administra
 | `DOW_CONTEXT_SITE_TIMEOUT_SECONDS` | `600` | Tiempo máximo de `zensical build` al construir el contexto y el sitio sin conexión; si se pasa, el contexto queda sin sitio y con un aviso |
 | `DOW_TIMEOUT_GRACE_SECONDS` | `600` | Plazo de la parada ordenada al vencer el tiempo máximo (un PDF grande con OCR tarda minutos; si no para, se pierde la caché de la carpeta en curso) |
 
+### Varios proyectos a la vez
+
+Los proyectos **se turnan**: cuando queda un hueco libre, empieza la ejecución del proyecto que lleva más tiempo sin
+empezar ninguna en esa cola y, dentro de él, la más antigua. El turno decide quién va después, pero **no interrumpe** lo
+que está en marcha: con un solo hueco, un escaneo de horas retiene a los demás proyectos hasta que termina.
+
+Si eso molesta, da más huecos a la cola `cpu`. Cada operación simultánea es un proceso con su propio Docling, así que
+suben la memoria y el uso de CPU:
+
+- `DOW_WORKER_CONCURRENCY: "2"` en `environment:` de `worker`. Las dos operaciones comparten `DOW_WORKER_MEM_LIMIT`:
+  súbelo a la vez, en principio al doble. Si se pasa, el sistema termina una de ellas («El worker se quedó sin memoria»).
+- Otro servicio igual que `worker` en `docker-compose.override.yml`. Cada uno tiene su propio límite de memoria y uno sin
+  memoria no afecta al otro.
+
+En **Administración → Información → Workers** está el pico de memoria de cada worker desde que arrancó: es la medida para
+decidir el límite con tus documentos.
+
+### Tiempo máximo por documento
+
+Sin límite (`DOW_SCAN_DOCUMENT_TIMEOUT_SECONDS=0`, por defecto), un solo PDF problemático puede consumir las 6 horas de
+la ejecución. No hay un valor recomendado: depende de los documentos, del OCR y del servidor. Para elegirlo:
+
+1. Lanza un escaneo normal, sin límite, con documentos representativos (los más grandes y los escaneados incluidos).
+2. Al terminar, los avisos de la ejecución resumen los segundos por documento y pasada (mediana, percentiles 95 y 99 y
+   máximo), y entre sus ficheros está `tiempos_por_documento.csv`, con cada documento, su pasada (`conversion` u `ocr`),
+   los segundos y si se convirtió.
+3. Ordena el CSV por segundos. Pon el límite claramente por encima del documento más lento que quieras seguir
+   convirtiendo entero.
+
+El límite se aplica a cada pasada por separado; un documento con OCR tiene dos. El primer documento de cada pasada
+incluye la carga de los modelos, y en cada tramo nuevo se vuelven a cargar: no lo tomes como referencia. Con un límite ya
+puesto, los tiempos salen recortados: para revisarlo, mide sin él.
+
+Al llegar al límite, un PDF o una imagen se queda con las páginas hechas hasta entonces y sale como **convertido a
+medias** en Documentos; si no dio tiempo a ninguna, queda como error. Los demás formatos quedan como error. El escaneo
+sigue con el siguiente. Una página que no responde no se puede interrumpir: se deja de esperar pasado el doble del límite
+(con límites de menos de un minuto, el límite más un minuto) y acaba en segundo plano, con un pico de memoria, así que úsalo junto con los tramos.
+
 ## Copias de seguridad
 
 `app.cli backup` copia `config.db` (usuarios, proyectos, ejecuciones, auditoría) y la caché de doc_organize de cada
@@ -275,10 +315,37 @@ docker compose exec web python -m app.cli verify-backup /data/backups/20261102T0
 ```
 
 Cada copia lleva un `manifest.json` con el tamaño y el SHA-256 de cada base de datos; `--keep N` borra las más
-antiguas y deja `N`. El índice de pasajes (`passages/`) no se copia: se regenera con «Actualizar la búsqueda». Las
+antiguas y deja `N`, contando la nueva. El índice de pasajes (`passages/`) no se copia: se regenera con «Actualizar la búsqueda». Las
 copias quedan en el mismo volumen `data`: llévalas fuera del servidor (p. ej. un `cron` del host que copie
 `/var/lib/docker/volumes/<proyecto>_data/_data/backups`) y trátalas como datos sensibles, porque `config.db` contiene
 los *hashes* de las contraseñas y las sesiones.
+
+### Copias periódicas
+
+La aplicación no hace copias por su cuenta hasta que lo decidas. Hay dos formas; usa una:
+
+**Desde la aplicación**: en **Administración → Ajustes → Retención, cuotas y copias**, pon «Copia de seguridad cada
+(horas)», por ejemplo `24`. La primera se hace en menos de un minuto y las siguientes, al cumplirse el intervalo. La hace
+un worker, sin parar nada, en `/data/backups/auto/<fecha UTC>/`; la comprueba y solo entonces borra las que pasan de
+«Copias periódicas que se conservan». Las hechas a mano no cuentan ni se borran.
+
+- Debajo de los ajustes se ve **cómo acabó el último intento** (en marcha, correcta o fallida) y la fecha y el tamaño de la
+  copia más reciente que se conserva.
+- Antes de empezar comprueba que caben la copia y 512 MB más. Con `N` copias conservadas hace falta sitio para `N` + 1.
+- Si no hay espacio, la copia no es correcta o falla, no se borra ninguna anterior y quienes administran la instancia
+  reciben un aviso en la campana (uno por motivo hasta que lo lean). Se vuelve a intentar en el siguiente intervalo.
+- Si el worker se para a mitad, esa copia queda incompleta, sin `manifest.json`: en Ajustes sale como fallida, pero no
+  llega aviso a la campana, y se borra sola pasado un día. La siguiente se hace en el siguiente intervalo.
+
+**Con `cron`** en el servidor, si prefieres una hora fija o encadenarla con la copia a otro equipo. Cada día a las 3:00,
+en la carpeta de `docker-compose.yml`:
+
+```bash
+0 3 * * * cd /opt/doc_organize_web && docker compose exec -T web python -m app.cli backup --keep 7 >> /var/log/dow-backup.log 2>&1
+```
+
+`-T` es necesario: `cron` no tiene terminal. El comando termina con un código distinto de 0 si la copia falla o no pasa la
+comprobación.
 
 ### Restaurar
 

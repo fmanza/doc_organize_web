@@ -16,7 +16,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.db.models import AuditEntry, Location, Project, Tenant, User, Worker
+from app.db.backup import periodic_backup
+from app.db.models import AuditEntry, Location, PeriodicTask, Project, Tenant, User, Worker, utcnow
+from app.domain.backups import BACKUP_TASK
 from app.domain.locations.errors import LocationUnavailableError
 from app.domain.locations.paths import MAX_CALLS_PER_ROOT, run_with_timeout
 from tests.conftest import USER_PASSWORD, do_login, project_payload
@@ -77,7 +79,8 @@ def test_user_sees_locations_without_container_path(
     ("method", "path"),
     [("POST", "/api/v1/locations"), ("PATCH", "/api/v1/locations/1"), ("DELETE", "/api/v1/locations/1"),
      ("POST", "/api/v1/locations/1/probe"), ("GET", "/api/v1/admin/mounts"), ("GET", "/api/v1/admin/settings"),
-     ("PATCH", "/api/v1/admin/settings"), ("POST", "/api/v1/admin/capabilities/refresh")],
+     ("PATCH", "/api/v1/admin/settings"), ("POST", "/api/v1/admin/capabilities/refresh"),
+     ("GET", "/api/v1/admin/backup")],
 )  # fmt: skip
 def test_admin_only_endpoints_forbidden_for_users(user_client: TestClient, method: str, path: str) -> None:
     response = user_client.request(method, path, json={})
@@ -457,6 +460,21 @@ def test_mounts_lists_locations_root(admin_client: TestClient, mnt: Path) -> Non
 
 
 # --- ajustes ----------------------------------------------------------------------------------------------------
+
+
+def test_backup_status_follows_the_setting(admin_client: TestClient, db: Session, migrated: Settings) -> None:
+    empty = {"last_attempt_at": None, "last_copy_at": None, "last_copy_bytes": None, "copies": 0}
+    assert admin_client.get("/api/v1/admin/backup").json() == {"enabled": False, "state": "never", **empty}
+
+    admin_client.patch("/api/v1/admin/settings", json={"values": {"backup_interval_hours": 24}})
+    db.add(PeriodicTask(name=BACKUP_TASK, last_run_at=utcnow()))
+    db.commit()
+    periodic_backup(migrated, keep=2)
+
+    body = admin_client.get("/api/v1/admin/backup").json()
+    assert (body["enabled"], body["state"], body["copies"]) == (True, "ok", 1)
+    assert body["last_copy_bytes"] > 0 and body["last_copy_at"].endswith("Z")
+    assert str(migrated.data_dir) not in str(body)
 
 
 def test_settings_api_shows_source_and_applies_without_restart(

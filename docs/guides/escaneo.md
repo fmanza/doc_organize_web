@@ -90,6 +90,10 @@ documentos van de cuántos y el documento actual, con rutas relativas al origen.
 | Ya no están en el origen | Documentos de la caché cuyo original se borró o se movió; su conversión se conserva hasta «Forzar reconversión» (3.19.0) |
 | Avisos | Carpetas que ya no existen y otros avisos (en «Avisos» del detalle) |
 
+Un escaneo que convierte algo deja entre sus ficheros `tiempos_por_documento.csv`, con los segundos de cada documento en
+cada pasada, y los resume en los avisos. Sirve para encontrar los documentos lentos y para que quien administra elija un
+[tiempo máximo por documento](despliegue.md#tiempo-máximo-por-documento).
+
 **Cancelar** detiene el escaneo entre dos documentos: lo ya convertido se conserva y el siguiente escaneo continúa
 desde ahí.
 

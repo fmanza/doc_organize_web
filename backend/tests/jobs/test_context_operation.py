@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -26,6 +27,7 @@ from app.domain.documents.outputs import output_paths
 from app.domain.projects.service import state_dir
 from app.domain.runs.operations import RUN_PARAMS
 from app.domain.scan.state import CONVERSION_DIR, folder_cache
+from app.integrations.doc_organize.context.requests import CANCEL_POLL_SECONDS
 from app.jobs import queue
 from app.jobs.context import JobCancelled, JobContext, JobFailed
 from app.jobs.operations import context as operation
@@ -439,6 +441,124 @@ def test_cancel_during_classification_saves_nothing(
 
     assert not (migrated.locations_root / "salidas" / "Proyecto A" / "context.json").exists()
     assert db.get(ProjectContext, project.id) is None
+
+
+def _tree(folder: Path) -> dict[str, bytes]:
+    return {p.relative_to(folder).as_posix(): p.read_bytes() for p in sorted(folder.rglob("*")) if p.is_file()}
+
+
+def _change(output: Path) -> None:
+    """Todas las conversiones cambian de texto (y de tamaño), como tras un escaneo con los originales cambiados."""
+    for markdown in (output / CONVERSION_DIR).rglob("*.md"):
+        markdown.write_text(markdown.read_text(encoding="utf-8") + "\nPárrafo nuevo.\n", encoding="utf-8")
+
+
+def test_cancel_during_the_copy_keeps_the_published_context(
+    run: Any, project: Project, db: Session, migrated: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Se cancela tras copiar el primer documento: ni contexto nuevo ni cambios en el sitio; cada copia está entera, la
+    nueva o la anterior, y la construcción siguiente deja todo al día."""
+    output = migrated.locations_root / "salidas" / "Proyecto A"
+    ctx, params = run(DOMAINS | {"build_site": True})
+    operation.run_build(ctx, params, project)
+    _finish(db, ctx)
+    first_run = ctx.run_id
+    records = output / "historial_contexto"
+    saved = {name: (output / name).read_bytes() for name in ("context.json", "unclassified.json")}
+    site, domains, history, before = (
+        _tree(output / "site"),
+        _tree(output / "domains"),
+        {p.name: p.read_bytes() for p in records.iterdir()},
+        _tree(output / "organizado"),
+    )
+    assert history
+    _change(output)
+
+    cancelled = threading.Event()
+    progress = JobContext.progress
+
+    def cancel_after_the_first(self: JobContext, phase: str, processed: int, *args: Any) -> None:
+        progress(self, phase, processed, *args)
+        if phase == "context_reorganize" and processed == 1:
+            cancelled.set()
+            time.sleep(CANCEL_POLL_SECONDS * 4)  # que lo vea el hilo que avisa a doc_organize
+
+    with monkeypatch.context() as patch:
+        patch.setattr(JobContext, "progress", cancel_after_the_first)
+        patch.setattr(JobContext, "cancelled", property(lambda self: cancelled.is_set()))
+        ctx, params = run(DOMAINS | {"build_site": True})
+        with pytest.raises(JobCancelled):
+            operation.run_build(ctx, params, project)
+    _finish(db, ctx)
+
+    assert {name: (output / name).read_bytes() for name in saved} == saved
+    assert _tree(output / "site") == site and _tree(output / "domains") == domains
+    assert {p.name: p.read_bytes() for p in records.iterdir()} == history
+    db.expire_all()
+    stored = db.get(ProjectContext, project.id)
+    assert stored is not None and stored.built_by_run_id == first_run
+    halfway = _tree(output / "organizado")
+    assert halfway.keys() == before.keys()
+    changed = [path for path in halfway if halfway[path] != before[path]]
+    assert len(changed) == 1 and "Párrafo nuevo" in halfway[changed[0]].decode("utf-8")
+
+    ctx, params = run(DOMAINS | {"build_site": True})
+    operation.run_build(ctx, params, project)
+
+    copies = [text for path, text in _tree(output / "organizado").items() if path in before and path.endswith(".md")]
+    assert sum("Párrafo nuevo" in text.decode("utf-8") for text in copies) >= 2
+
+
+def test_the_copy_can_be_interrupted_but_not_the_saving(
+    run: Any, project: Project, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from doc_organize import ContextRegistry, Reorganizer
+
+    seen: dict[str, bool] = {}
+
+    def spy(owner: Any, name: str) -> None:
+        original = getattr(owner, name)
+
+        async def wrapped(*args: Any, **kwargs: Any) -> Any:
+            db.expire_all()
+            stored = db.get(Run, ctx.run_id)
+            assert stored is not None
+            seen[name] = stored.uninterruptible
+            db.rollback()
+            return await original(*args, **kwargs)
+
+        monkeypatch.setattr(owner, name, wrapped)
+
+    spy(Reorganizer, "reorganize")
+    spy(ContextRegistry, "save_context")
+    ctx, params = run(DOMAINS)
+
+    operation.run_build(ctx, params, project)
+
+    assert seen == {"reorganize": False, "save_context": True}
+
+
+def test_rebuilding_copies_only_what_changed(run: Any, project: Project, db: Session, migrated: Settings) -> None:
+    output = migrated.locations_root / "salidas" / "Proyecto A"
+    ctx, params = run(DOMAINS)
+    operation.run_build(ctx, params, project)
+    _finish(db, ctx)
+
+    def copies() -> dict[str, int]:
+        root = output / "organizado"
+        return {p.relative_to(root).as_posix(): p.stat().st_ino for p in root.rglob("*") if p.is_file()}
+
+    before = copies()
+    january = output / CONVERSION_DIR / output_paths("2024", "factura.txt", include_extension=False).markdown
+    january.write_text(january.read_text(encoding="utf-8") + "\nMás facturas.\n", encoding="utf-8")
+
+    ctx, params = run(DOMAINS)
+    operation.run_build(ctx, params, project)
+
+    after = copies()
+    assert after.keys() == before.keys()
+    rewritten = {Path(path).parent for path in after if after[path] != before[path]}
+    assert len(rewritten) == 1  # solo la carpeta del documento que cambió
 
 
 def test_delete_previews_then_removes_only_the_context(

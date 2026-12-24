@@ -10,7 +10,8 @@
 - Un subproceso que sale con ``RECYCLE_EXIT`` (un escaneo largo que llegó a ``DOW_SCAN_RECYCLE_DOCUMENTS``, G38) se
   relanza para el **mismo run**, que sigue ``running``: el tiempo máximo cuenta desde el primer tramo.
 - Tareas periódicas en un hilo aparte (con varios workers solo uno las hace): sondeo de ubicaciones, purga del
-  workspace y publicación de las capacidades del contenedor.
+  workspace y publicación de las capacidades del contenedor. La copia de seguridad periódica (3.21.0) va en su propio
+  hilo: puede tardar minutos y no debe retrasar a las demás.
 
 Uso::
 
@@ -38,6 +39,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app import __version__
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
+from app.db import backup
 from app.db.models import (
     FINISHED_RUN_STATUSES,
     Artifact,
@@ -49,6 +51,7 @@ from app.db.models import (
     utcnow,
 )
 from app.db.session import get_engine
+from app.domain.backups import BACKUP_TASK
 from app.domain.chat import service as chat_service
 from app.domain.identity import users as identity_users
 from app.domain.locations.service import probe_all
@@ -194,6 +197,7 @@ class JobWorker:
         self.mp = multiprocessing.get_context("spawn")
         self._last_heartbeat = 0.0
         self._capabilities_running = threading.Lock()
+        self._backup_running = threading.Lock()
 
     # --- ciclo de vida -----------------------------------------------------------------------------------------
 
@@ -406,6 +410,7 @@ class JobWorker:
             interval = settings.location_probe_interval_minutes
             if interval and queue.claim_periodic(db, "probe_locations", self.id, timedelta(minutes=interval)):
                 logger.info("Ubicaciones sondeadas", extra={"statuses": probe_all(db, settings)})
+            self._start_backup(db, settings)
             if queue.claim_periodic(db, "purge_workspace", self.id, PURGE_EVERY):
                 purge_workspace(db, settings)
             if settings.chat_retention_days and queue.claim_periodic(db, "purge_chat", self.id, CHAT_PURGE_EVERY):
@@ -429,6 +434,44 @@ class JobWorker:
                 db.execute(delete(Worker).where(Worker.id.in_(gone)))
                 db.execute(delete(PeriodicTask).where(PeriodicTask.name.in_([f"capabilities:{w}" for w in gone])))
             db.commit()
+
+    def _start_backup(self, db: Session, settings: Settings) -> threading.Thread | None:
+        """Lanza la copia de seguridad periódica en su hilo si está activada y le toca; ``None`` si no."""
+        hours = settings.backup_interval_hours
+        if not hours or not self._backup_running.acquire(blocking=False):
+            return None
+        started = False
+        try:
+            if not queue.claim_periodic(db, BACKUP_TASK, self.id, timedelta(hours=hours)):
+                return None
+            thread = threading.Thread(target=self._backup, args=(settings,), name="dow-backup", daemon=True)
+            thread.start()
+            started = True
+            return thread
+        finally:
+            if not started:
+                self._backup_running.release()
+
+    def _backup(self, settings: Settings) -> None:
+        try:
+            began = time.monotonic()
+            try:
+                target = backup.periodic_backup(settings, keep=settings.backup_keep)
+            except backup.BackupFailedError as exc:
+                logger.error(
+                    "Copia de seguridad fallida",
+                    extra={"code": exc.code, "exc_type": type(exc.__cause__).__name__ if exc.__cause__ else None},
+                )
+                with self.factory() as db:
+                    notifications.notify_backup_failed(db, exc.code)
+                return
+            logger.info(
+                "Copia de seguridad hecha", extra={"backup": target.name, "seconds": round(time.monotonic() - began, 1)}
+            )
+        except Exception as exc:  # noqa: BLE001 - un fallo al avisar no debe perderse sin registro
+            logger.error("Copia de seguridad fallida", extra={"exc_type": type(exc).__name__})
+        finally:
+            self._backup_running.release()
 
 
 def register_log(db: Session, settings: Settings, run_id: str) -> None:

@@ -16,6 +16,9 @@ llamada para de forma ordenada (desde la 1.1.0 lo hace doc_organize con ``ScanOp
 nuevo tramo lee de ``runs.result`` lo ya sumado y las carpetas terminadas (``resume``), salta esas carpetas y retoma la
 que estaba a medias: la caché hace que solo se convierta lo que falta.
 
+Tiempo por documento (3.21.0): cada escaneo que convierte algo deja un CSV con lo que tardó cada documento en cada pasada
+y lo resume al terminar, para elegir ``DOW_SCAN_DOCUMENT_TIMEOUT_SECONDS`` con datos (``_scan_times``).
+
 Las rutas absolutas de doc_organize se convierten en relativas a la ubicación antes de guardarse o mostrarse.
 
 Exclusiones (1.4.0, G41): las subcarpetas excluidas de cada carpeta y los patrones de la ubicación vienen en
@@ -52,6 +55,7 @@ from app.integrations.doc_organize import ScanFailure, ScanOutcome, ScanProgress
 from app.integrations.doc_organize.cache import cache_exclusions
 from app.jobs.context import JobCancelled, JobContext, JobFailed, JobRecycle
 from app.jobs.operations._files import ProjectPaths, measure, project_paths, require_rw, resolve_in
+from app.jobs.operations._scan_times import report_times, save_times
 from app.jobs.operations.common import WORKER_CONTEXT, require_project
 from app.jobs.operations.search_index import reindex_project
 
@@ -372,6 +376,7 @@ def run(ctx: JobContext, params: ScanParams, project: Project | None) -> ScanRes
     saved = min(int(result.get("errors", 0)), MAX_SAVED_ERRORS)
     for index, folder in enumerate(folders, start=1):
         if ctx.cancelled:
+            report_times(ctx)
             raise JobCancelled(ScanResult.model_validate(result))
         if folder.subpath in resume.done:
             continue
@@ -427,6 +432,7 @@ def run(ctx: JobContext, params: ScanParams, project: Project | None) -> ScanRes
         if resumed:  # las colisiones se comprueban en cada tramo: ya se contaron en el primero
             outcome.failures = [failure for failure in outcome.failures if not failure.collision]
         _accumulate(result, outcome, resumed=resumed)
+        save_times(ctx, outcome.timings, masker.relative)
         room = max(0, MAX_SAVED_ERRORS - saved)
         _save_failures(ctx, project, outcome.failures[:room], masker)
         saved += min(room, len(outcome.failures))
@@ -443,6 +449,7 @@ def run(ctx: JobContext, params: ScanParams, project: Project | None) -> ScanRes
             segment.resume = Resume(resume.done, folder.subpath, failed).dump()
             raise JobRecycle(segment)
         if outcome.cancelled:
+            report_times(ctx)
             raise JobCancelled(ScanResult.model_validate(result))
         resume.done.add(folder.subpath)
         _mark_used(ctx, project, folder.subpath)
@@ -458,6 +465,7 @@ def run(ctx: JobContext, params: ScanParams, project: Project | None) -> ScanRes
                 details={"run_id": ctx.run_id, "converted": result.get("converted", 0), "failed": len(failed)},
             )
             db.commit()
+    report_times(ctx)
     for key in OPTIONAL_COUNTS:
         if not result.get(key):
             result.pop(key, None)

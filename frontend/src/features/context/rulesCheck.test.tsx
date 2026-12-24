@@ -115,7 +115,7 @@ describe('Comprobar una taxonomía por reglas', () => {
     expect(
       screen.getByText(/2 de los 4 documentos con valor están en conflicto \(50 %\)/),
     ).toBeInTheDocument();
-    const values = screen.getByRole('table', { name: 'Documentos por valor de material_types' });
+    const values = await screen.findByRole('table', { name: 'Documentos por valor de material_types' });
     expect(within(values).getByText('ninguno')).toBeInTheDocument();
 
     const conflicts = screen.getByRole('table', { name: 'Documentos en conflicto de material_types' });

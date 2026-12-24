@@ -4,8 +4,8 @@
   ahí; clasificación por dominios (descubiertos, catálogo propio, plantilla o manifiesto: el Markdown lo fija la API
   al encolar); copia a la carpeta reorganizada sin seguir enlaces (G27; un documento que falla no para al resto) y
   sitio Zensical. Al terminar, el resumen y los documentos se proyectan en ``project_contexts`` y
-  ``context_documents`` (decisión C3) con rutas relativas. La cancelación se atiende antes de clasificar y antes de
-  copiar; la copia y el sitio no se interrumpen a medias.
+  ``context_documents`` (decisión C3) con rutas relativas. La cancelación se atiende entre documentos al
+  clasificar y al copiar (3.21.0), sin cambiar el contexto publicado; el sitio y el guardado no se interrumpen.
 - **Borrar**: la carpeta reorganizada, el sitio, ``context.json`` y ``domains/`` (nunca ``Conversión/``). Con
   ``dry_run`` solo cuenta lo que se borraría; la ejecución real llega con una vista previa confirmada (regla 7).
 """
@@ -381,7 +381,7 @@ def run_build(ctx: JobContext, params: ContextBuildParams, project: Project | No
 
     ctx.check_cancelled()
     try:
-        # Clasificar se cancela entre documentos; copiar, el sitio y guardar no se cortan a medias (fase crítica).
+        # Clasificar y copiar se cancelan entre documentos; el sitio y guardar no se cortan a medias (fase crítica).
         outcome = library.context.build_context(
             request, on_progress=on_progress, is_cancelled=lambda: ctx.cancelled, critical=ctx.uninterruptible
         )

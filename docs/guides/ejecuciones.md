@@ -22,6 +22,11 @@ Cada usuario puede tener como mucho **5 ejecuciones en cola o en marcha** a la v
 para que nadie acapare la cola. Las que dejan ficheros (escaneos, exportaciones, búsquedas de duplicados) no se lanzan
 si ya has llenado tu cuota del workspace, cuando el administrador ha fijado una («Cuota de espacio superada»).
 
+Cuando hay varias en cola, los proyectos **se turnan**: aunque uno tenga muchas esperando, la primera de otro proyecto
+entra en cuanto haya un hueco. Dentro de un proyecto se respeta el orden de llegada. Lo que ya está en marcha no se
+interrumpe, así que una ejecución larga puede hacer esperar a las demás
+([más huecos](despliegue.md#varios-proyectos-a-la-vez)).
+
 ## Historial
 
 **Ejecuciones** lista las de tus proyectos de la más reciente a la más antigua, con búsqueda y filtros por estado y
@@ -41,7 +46,8 @@ plano, elige «Avisarme en el navegador cuando termine una ejecución» en el me
 La campana de la cabecera guarda los avisos de tus ejecuciones terminadas (bien o con error), aunque tuvieras la
 aplicación cerrada cuando acabaron; el número indica cuántas no has leído. Abrir una desde su enlace la marca leída, y
 «Marcar todas leídas» las marca todas. No se avisa de los turnos del chat (ya se ven en la conversación), de las vistas
-previas ni de las ejecuciones canceladas. Las leídas se borran a los 30 días (`DOW_NOTIFICATION_RETENTION_DAYS`).
+previas ni de las ejecuciones canceladas. Quien administra la instancia recibe además un aviso si falla la
+[copia de seguridad periódica](despliegue.md#copias-periódicas). Las leídas se borran a los 30 días (`DOW_NOTIFICATION_RETENTION_DAYS`).
 
 ## Detalle
 
@@ -72,7 +78,8 @@ Si una carpeta de red tiene ficheros que no se pueden leer, el resultado lo cuen
 
 «Cancelar ejecución» (quien la lanzó, un propietario del proyecto o un administrador). Si estaba en cola, se cancela
 al momento. Si estaba en marcha, se detiene en el siguiente punto seguro y lo ya hecho se conserva; si no responde en
-30 segundos, el worker la termina.
+30 segundos, el worker la termina. Construir el contexto conserva el anterior
+([qué pasa al cancelar](contexto.md#construir)).
 
 ## Si algo falla
 
