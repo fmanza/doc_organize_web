@@ -7,11 +7,14 @@ La conversión real con Docling está en ``tests/integration/test_scan_real.py``
 from __future__ import annotations
 
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
+import doc_organize
 import pytest
+from doc_organize import ScanEventType
 from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session, sessionmaker
@@ -617,6 +620,81 @@ def test_new_counts_are_added_up_and_only_shown_when_there_are_any(
 
     assert (result["partial"], result["output_collisions"]) == (2, 4)
     assert "deleted" not in result
+
+
+def test_repairing_outputs_reaches_every_folder_but_not_a_forced_scan(
+    ctx: JobContext, project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """web 3.23.0 (G85): apagada por defecto; al forzar ya se convierte todo."""
+    calls: list[ScanRequest] = []
+
+    def fake(request: ScanRequest, **_: Any) -> ScanOutcome:
+        calls.append(request)
+        return _outcome(request, broken_outputs=int(request.repair_outputs))
+
+    monkeypatch.setattr(library, "run_scan", fake)
+    monkeypatch.setattr(library, "cached_paths", lambda *_: [])
+
+    plain = scan_op.run(ctx, ScanParams(), project).stored()
+    repaired = scan_op.run(ctx, ScanParams(repair_outputs=True), project).stored()
+    scan_op.run(ctx, ScanParams(repair_outputs=True, force=True), project)
+
+    assert [c.repair_outputs for c in calls] == [False, False, True, True, False, False]
+    assert "broken_outputs" not in plain and repaired["broken_outputs"] == 2
+
+
+def test_broken_outputs_are_counted_only_in_the_first_segment(
+    ctx: JobContext, project: Project, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Al retomar, la librería vuelve a contar los que quedan por rehacer: ya estaban en el primer tramo."""
+    calls: list[ScanRequest] = []
+
+    def fake(request: ScanRequest, **_: Any) -> ScanOutcome:
+        calls.append(request)
+        return _outcome(request, broken_outputs=2)
+
+    monkeypatch.setattr(library, "run_scan", fake)
+    stored = {"folders": 2, "force": False, "broken_outputs": 5, scan_op.RESUME: {"done": ["2025"], "partial": "2024"}}
+    _save_segment(db, ctx.run_id, stored)
+
+    result = scan_op.run(ctx, ScanParams(repair_outputs=True), project).stored()
+
+    assert [c.repair_outputs for c in calls] == [True]
+    assert result["broken_outputs"] == 5
+
+
+@pytest.mark.posix_paths
+def test_warnings_about_broken_outputs_have_no_server_paths(
+    ctx: JobContext, project: Project, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Los avisos de doc_organize 4.3.0 llevan rutas absolutas del origen y de las salidas (con espacios y comas)."""
+    source = Path(project.source_location.container_path)
+
+    class FakeScanCommand:
+        async def run_streaming(self, folders: list[str], output_dir: Path, *_: Any, **__: Any) -> AsyncIterator[Any]:
+            broken = f"'{folders[0]}/obra, fase 2/acta final.pdf'"
+            data = {
+                "warnings": [
+                    f"Documentos sin cambios con la salida perdida o dañada, se convierten de nuevo: 1 ({broken}).",
+                    f"La carpeta de conversiones '{output_dir}' no existe o está vacía y la caché tiene 3 documentos "
+                    "convertidos: no se rehacen, por si es una unidad desmontada. Si se borró a propósito, escanea con "
+                    "`force`.",
+                ]
+            }
+            yield SimpleNamespace(event=ScanEventType.SCANNED, data=data, schema_version=1)
+            yield SimpleNamespace(event=ScanEventType.COMPLETED, data={}, schema_version=1)
+
+    monkeypatch.setitem(vars(doc_organize), "ScanCommand", FakeScanCommand)
+
+    scan_op.run(ctx, ScanParams(folders=["2024"], repair_outputs=True), project)
+
+    logs = [e.data["message"] for e in db.scalars(select(RunEvent).where(RunEvent.type == "log"))]
+    assert any("1 ('«Origen»/2024/obra, fase 2/acta final.pdf')" in message for message in logs)
+    empty = next(message for message in logs if message.startswith("La carpeta de conversiones"))
+    assert "'«salidas»/Conversión/2024'" in empty and empty.endswith("usa «Forzar reconversión».")
+    destination = project.destination_location
+    assert destination is not None
+    assert all(str(source) not in m and destination.container_path not in m for m in logs)
 
 
 def test_collisions_are_not_counted_again_when_resuming(

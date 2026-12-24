@@ -342,7 +342,7 @@ def test_documents_with_an_unreadable_json_are_counted_and_listed(
     # Las rutas de Windows no se separan por carpeta (``DocumentNamer`` es de rutas del contenedor).
     shown = "receta.txt" if sys.platform == "win32" else RECETA
     assert result.unreadable_json == 1 and result.unreadable_json_paths == [shown]
-    assert "Forzar reconversión" in _logs(db, ctx.run_id)
+    assert "«Rehacer salidas perdidas o dañadas»" in _logs(db, ctx.run_id)
     doc = db.scalars(select(ContextDocument).where(ContextDocument.document_key == RECETA)).one()
     assert doc.unclassified_reason == "incomplete_artifacts"
     entry = db.scalars(select(AuditEntry).where(AuditEntry.action == "project.context_build")).one()

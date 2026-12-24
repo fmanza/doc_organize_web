@@ -82,13 +82,24 @@ SUMMARY_COUNTS: Final = (
     "partial",
     "output_collisions",
     "deleted",
+    "broken_outputs",
 )
 #: Recuentos que solo se guardan si no son cero: casi todos los escaneos los tienen a cero.
-OPTIONAL_COUNTS: Final = ("excluded_cached", "partial", "output_collisions", "deleted")
+OPTIONAL_COUNTS: Final = ("excluded_cached", "partial", "output_collisions", "deleted", "broken_outputs")
 SUMMARY_SECONDS: Final = ("duration_seconds", "discovery_duration_seconds", "total_conversion_seconds")
 #: Recuentos del descubrimiento: al retomar una carpeta a medias se cuentan solo en su primer tramo.
 DISCOVERY_COUNTS: Final = frozenset(
-    {"scanned", "new", "modified", "unchanged", "io_errors", "excluded_cached", "output_collisions", "deleted"}
+    {
+        "scanned",
+        "new",
+        "modified",
+        "unchanged",
+        "io_errors",
+        "excluded_cached",
+        "output_collisions",
+        "deleted",
+        "broken_outputs",
+    }
 )
 #: Clave de ``runs.result`` con lo necesario para retomar en otro tramo (se quita al terminar).
 RESUME: Final = RESUME_KEY
@@ -409,6 +420,8 @@ def run(ctx: JobContext, params: ScanParams, project: Project | None) -> ScanRes
             ignore_patterns=params.ignore_patterns,
             capture_owner=params.capture_owner,
             extension_in_output=naming,
+            # Al forzar se convierte todo: mirar las salidas solo alargaría los tramos siguientes.
+            repair_outputs=params.repair_outputs and not params.force,
             on_planned=partial(write_output_naming, folder.state, naming),
         )
         try:

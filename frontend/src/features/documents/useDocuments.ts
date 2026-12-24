@@ -70,7 +70,7 @@ export function useDocuments(projectId: number, filters: DocumentFilters, page: 
  * Tipos MIME de los documentos con su recuento, para el filtro por tipo (doc_organize 1.6.0, G43): con los mismos
  * filtros que la lista salvo el propio tipo, así el desplegable dice cuántos quedarían al elegir cada uno.
  */
-export function useMimeTypes(projectId: number, filters: Omit<DocumentFilters, 'mimeTypes' | 'partialOnly'>) {
+export function useMimeTypes(projectId: number, filters: Omit<DocumentFilters, 'mimeTypes'>) {
   return useQuery({
     queryKey: ['projects', projectId, 'documents', 'mime-types', filters],
     queryFn: async () =>
@@ -83,6 +83,7 @@ export function useMimeTypes(projectId: number, filters: Omit<DocumentFilters, '
               folder: filters.folder,
               conversion_status: filters.conversionStatus,
               ...(filters.subfolder ? { subfolder: filters.subfolder } : {}),
+              ...(filters.partialOnly ? { partial: true } : {}),
             },
           },
         }),
@@ -112,6 +113,7 @@ export function useSubfolders(projectId: number, filters: DocumentFilters, enabl
               search: filters.search || null,
               conversion_status: filters.conversionStatus,
               ...(filters.mimeTypes.length > 0 ? { mime_type: filters.mimeTypes } : {}),
+              ...(filters.partialOnly ? { partial: true } : {}),
             },
           },
         }),

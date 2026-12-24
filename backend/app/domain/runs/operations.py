@@ -73,6 +73,7 @@ class ScanParams(_Params):
     run usan esa copia aunque se cambien después. Con ``force``, lo que cubren se borra como si ya no existiera.
     ``capture_owner`` (1.5.0) también lo copia la API, del ajuste del proyecto. Desde la 2.7 (ADR-017) las exclusiones
     y los patrones son la exclusión efectiva: incluyen los del proyecto y el preset de carpetas de sistema.
+    ``repair_outputs`` (3.23.0) no tiene efecto con ``force``, que ya lo reconvierte todo.
     """
 
     operation: Literal["scan"] = "scan"
@@ -90,6 +91,10 @@ class ScanParams(_Params):
     include_audio_video: bool = False
     extract_images: bool = False
     use_picture_description: bool = False
+    repair_outputs: bool = Field(
+        default=False,
+        description="Rehacer los documentos sin cambios cuyo Markdown o JSON falta o está dañado (3.23.0)",
+    )
     # Fuera del esquema OpenAPI: lo pone la API y el cliente no tiene que mandarlo (si lo manda, se descarta).
     capture_owner: SkipJsonSchema[bool] = False
     # 3.19.0: igual, del ajuste del proyecto (``acta.pdf.md``).

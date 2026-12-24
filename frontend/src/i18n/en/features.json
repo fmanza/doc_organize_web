@@ -1049,6 +1049,7 @@
       "partial": "Partially converted",
       "output_collisions": "Not converted: same output as another document",
       "deleted": "No longer in the source",
+      "broken_outputs": "With a missing or damaged output",
       "sha256": "SHA-256",
       "zip_size_bytes": "ZIP size",
       "neutralized_items": "Third-party content neutralised",
@@ -1241,6 +1242,12 @@
         "help": "A vision model adds to the Markdown a description of each image in PDFs and of standalone images. It is slow.",
         "example": "Example: site photos without text that you want to be able to search.",
         "unavailable": "This instance does not have the vision model downloaded."
+      },
+      "repair_outputs": {
+        "label": "Redo missing or damaged outputs",
+        "help": "Converts again only the unchanged documents whose Markdown or JSON is missing or damaged. It has to check the outputs of every document: on network folders this makes the scan longer.",
+        "example": "Example: someone deleted an .md from the destination, or the disk filled up halfway through a conversion.",
+        "unavailable": ""
       }
     },
     "force": {
@@ -1355,7 +1362,7 @@
       "json": "JSON",
       "downloadMarkdown": "Download Markdown",
       "downloadJson": "Download JSON",
-      "missing": "This output no longer exists: the history may have been cleared or the project moved. Scan again.",
+      "missing": "This output no longer exists: the history may have been cleared or the project moved. Scan with “Redo missing or damaged outputs”.",
       "generatedImage": "Automatic image description",
       "quoteFound": "The source quote is highlighted.",
       "quoteMissing": "The exact quote was not found in the document (common in tables).",
@@ -1778,7 +1785,7 @@
     "unclassified": {
       "reason": "Reason",
       "incomplete_artifacts": "Incomplete conversion",
-      "incomplete_artifactsHelp": "The conversion failed, or its Markdown or JSON is missing or cannot be read. If it failed, scan again; if it is the file, restore it from a copy or use “Force reconversion”: a normal scan does not create it again.",
+      "incomplete_artifactsHelp": "The conversion failed, or its Markdown or JSON is missing or cannot be read. If it failed, scan again; if it is the file, scan with “Redo missing or damaged outputs”: a normal scan does not create it again.",
       "below_threshold": "Below threshold",
       "below_thresholdHelp": "The rules did not reach the threshold and the AI did not assign a domain. “How it was classified” shows what they proposed.",
       "rebuild": "Rebuild the context to see why they were not classified and their properties (context older than 1.6)."
@@ -2656,8 +2663,8 @@
         "visual_other": "{{formatted}} documents have only images.",
         "unreadable_one": "{{formatted}} document has an unreadable conversion.",
         "unreadable_other": "{{formatted}} documents have an unreadable conversion.",
-        "no_json_one": "{{formatted}} document has no conversion JSON (scan again).",
-        "no_json_other": "{{formatted}} documents have no conversion JSON (scan again).",
+        "no_json_one": "{{formatted}} document has no conversion JSON (scan with “Redo missing or damaged outputs”).",
+        "no_json_other": "{{formatted}} documents have no conversion JSON (scan with “Redo missing or damaged outputs”).",
         "conversion_error_one": "{{formatted}} document failed to convert.",
         "conversion_error_other": "{{formatted}} documents failed to convert.",
         "too_large_one": "{{formatted}} document is too large for search.",

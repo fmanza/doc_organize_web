@@ -41,6 +41,7 @@ const COUNTS = new Set([
   'partial',
   'output_collisions',
   'deleted',
+  'broken_outputs',
   'file_count',
   'rows',
   'indexed',

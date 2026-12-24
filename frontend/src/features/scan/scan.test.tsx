@@ -73,10 +73,32 @@ describe('ScanPage', () => {
       include_audio_video: false,
       extract_images: true,
       use_picture_description: false,
+      repair_outputs: false,
       force: false,
       dry_run: false,
     });
     expect(await screen.findByRole('heading', { name: 'Escaneo' })).toBeInTheDocument();
+  });
+
+  it('rehacer salidas perdidas viene apagado, explica su coste y se envía al marcarlo (3.23.0)', async () => {
+    const fetchMock = stubApi({
+      ...scanRoutes(),
+      'POST /api/v1/projects/7/runs': { status: 202, body: runOut({ id: RUN_ID, operation: 'scan' }) },
+      [`GET /api/v1/runs/${RUN_ID}`]: { body: runOut({ id: RUN_ID, operation: 'scan' }) },
+    });
+    const user = userEvent.setup();
+
+    renderRoute('/projects/7/scan');
+    const option = await screen.findByRole('switch', { name: 'Rehacer salidas perdidas o dañadas' });
+    expect(option).not.toBeChecked();
+    await user.click(screen.getByRole('button', { name: /Rehacer salidas perdidas o dañadas/ }));
+    expect(await screen.findByText(/en carpetas de red alarga el escaneo/)).toBeInTheDocument();
+    await user.click(option);
+    await user.click(screen.getByRole('button', { name: 'Escanear 1 carpeta' }));
+
+    await waitFor(() => expect(callsTo(fetchMock, 'POST', '/api/v1/projects/7/runs')).toHaveLength(1));
+    const [request] = callsTo(fetchMock, 'POST', '/api/v1/projects/7/runs');
+    expect(await request?.json()).toMatchObject({ repair_outputs: true, force: false });
   });
 
   it('muestra el estado de las carpetas y desactiva las opciones que la instancia no admite', async () => {
@@ -154,6 +176,7 @@ describe('ScanPage', () => {
     const user = userEvent.setup();
 
     renderRoute('/projects/7/scan');
+    await user.click(await screen.findByRole('switch', { name: 'Rehacer salidas perdidas o dañadas' }));
     await user.click(await screen.findByRole('button', { name: 'Forzar reconversión' }));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Ver vista previa' }));
@@ -167,6 +190,7 @@ describe('ScanPage', () => {
       force: true,
       dry_run: true,
       folders: [],
+      repair_outputs: false, // al forzar ya se convierte todo
     });
     expect(within(dialog).getByRole('button', { name: 'Forzar reconversión' })).toBeDisabled();
   });

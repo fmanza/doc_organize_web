@@ -85,7 +85,8 @@ motivo:
 - excluidos del proyecto (las mismas reglas que duplicados, contexto y exportaciones; ver [Escaneo](escaneo.md));
 - versiones sustituidas (con «Vigentes»);
 - documentos del contexto aún sin convertir, con la conversión fallida, convertidos sin texto, solo con imágenes, sin
-  el JSON de la conversión (vuelve a escanear) o demasiado grandes;
+  el JSON de la conversión (escanea con
+  [«Rehacer salidas perdidas o dañadas»](escaneo.md#salidas-perdidas-o-dañadas)) o demasiado grandes;
 - documentos tan largos que solo se buscó en su comienzo (los primeros 2 000 000 caracteres);
 - documentos en los que no se sabe si la conversión recogió todas las páginas (convertidos con versiones antiguas o PDF
   cuyo número de páginas no coincide);

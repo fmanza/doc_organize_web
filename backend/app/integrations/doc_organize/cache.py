@@ -28,7 +28,8 @@ doc_organize 3.2.0 (G47) añade ``CacheExclusions.build(*, roots=(), exclude_pat
 ``cache_exclusions`` a partir de rutas absolutas y patrones, para que el dominio no dependa de tipos de doc_organize.
 
 doc_organize 3.6.0 añade ``CacheEntry.partial`` (``bool | None``), el filtro ``partial`` en ``count_entries`` y
-``load_cache_page`` (no en ``list_mime_types`` ni ``list_subfolders``) e ``include_extension`` en ``resolve_output_paths``.
+``load_cache_page`` e ``include_extension`` en ``resolve_output_paths``. doc_organize 4.3.0 (G80) lo añade también en
+``list_mime_types`` y ``list_subfolders``.
 """
 
 from __future__ import annotations
@@ -110,6 +111,7 @@ _HINTS: Final = (
         "el nombre de uno de ellos.",
     ),
     (re.compile(r"escanea con `allow_empty_roots`\."), "usa «Vaciar histórico» y vuelve a escanear."),
+    (re.compile(r"escanea con `force`\."), "usa «Forzar reconversión»."),
 )
 
 
@@ -292,6 +294,7 @@ def mime_types(
     subfolder: str | None = None,
     excluded: Sequence[Path] = (),
     patterns: Sequence[str] = (),
+    partial: bool | None = None,
 ) -> list[tuple[str, int]]:
     """``(tipo MIME, entradas)`` de ``cache_db`` bajo ``root`` con los mismos filtros que ``count_documents`` (salvo el
     tipo), de más a menos entradas; vacía si la caché aún no existe o es anterior a 1.5.0 (doc_organize 1.6.0, G43)."""
@@ -307,6 +310,7 @@ def mime_types(
                 conversion_status=conversion_status,
                 folder=subfolder or None,
                 exclude=exclude,
+                partial=partial,
             )
         return [(str(mime), int(count)) for mime, count in found]
 
@@ -326,6 +330,7 @@ def subfolders(
     mime_type: Sequence[str] | None = None,
     excluded: Sequence[Path] = (),
     patterns: Sequence[str] = (),
+    partial: bool | None = None,
 ) -> list[tuple[str, int]]:
     """``(nombre, entradas)`` de las subcarpetas inmediatas de ``parent`` bajo ``root`` con los mismos filtros que
     ``count_documents`` (doc_organize 2.9.0); vacía si la caché aún no existe. Una subcarpeta con todo excluido no
@@ -347,6 +352,7 @@ def subfolders(
                 conversion_status=conversion_status,
                 mime_type=list(mime_type) if mime_type else None,
                 exclude=exclude,
+                partial=partial,
             )
         return [(str(name), int(count)) for name, count in found]
 

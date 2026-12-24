@@ -96,7 +96,9 @@ perfil `worker`.
   0,1 s por reclamo en SQLite y 26 ms en PostgreSQL 17; con la cola vacía, menos de 3 ms. Agrupa la tabla una vez: una
   subconsulta por run en cola tardaba 0,8 s en SQLite.
 - **Construir el contexto**: copiar sale de la fase que no se interrumpe, y la copia es incremental (G86). Dentro quedan
-  el sitio y el guardado, que cambian lo publicado. `ContextBuilder.build` guarda el contexto antes de que la web copie
-  (G87), así que la web le pasa un `ContextRegistry` propio que copia y construye el sitio justo antes de guardar.
+  el sitio y el guardado, que cambian lo publicado. El orden es clasificar sin guardar (`build(persist=False)`), copiar,
+  construir el sitio y guardar el contexto con su línea en el historial (`ContextBuilder.save`, doc_organize 4.3.0, G87):
+  cancelar o fallar durante la copia deja el contexto, el historial y el sitio anteriores. De la 3.21.0 a la 3.22.1, un
+  `ContextRegistry` propio de la web hacía lo mismo.
 - **Copia de seguridad periódica**: tarea de `periodic_tasks`, apagada por defecto, en un hilo aparte para no retrasar el
   resto del mantenimiento.

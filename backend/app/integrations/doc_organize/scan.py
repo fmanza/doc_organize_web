@@ -54,6 +54,8 @@ class ScanRequest:
         capture_owner: Guardar en la caché la cuenta propietaria de cada fichero (doc_organize 1.5.0,
             ``ScanOptions.capture_owner``). Sin ella, la caché guarda ``None`` y borra el propietario que hubiera.
         extension_in_output: La salida conserva la extensión (``acta.pdf.md``; doc_organize 3.6.0).
+        repair_outputs: Convertir de nuevo los documentos sin cambios cuyo ``.md`` o ``.json`` falta o está dañado
+            (doc_organize 4.3.0, G85). Mira las dos salidas de cada uno.
         on_planned: Aviso de que el recorrido ha terminado (evento ``SCANNED``). Con ``force``, en ese momento ya se han
             borrado las salidas anteriores y todavía no se ha escrito ninguna nueva.
     """
@@ -77,6 +79,7 @@ class ScanRequest:
     ignore_patterns: list[str] = field(default_factory=list)
     capture_owner: bool = False
     extension_in_output: bool = False
+    repair_outputs: bool = False
     on_planned: Callable[[], None] | None = field(default=None, compare=False, repr=False)
 
 
@@ -161,7 +164,8 @@ def _new_lines(path: Path, offset: int) -> list[str]:
 
 def _optional_options(request: ScanRequest) -> dict[str, Any]:
     """Opciones de ``ScanOptions`` que solo se pasan si se usan, para que sin ellas sean las de antes: exclusiones
-    (G41, doc_organize 1.3.0), propietario (doc_organize 1.5.0) y extensión en la salida (doc_organize 3.6.0)."""
+    (G41, doc_organize 1.3.0), propietario (doc_organize 1.5.0), extensión en la salida (doc_organize 3.6.0) y
+    rehacer las salidas perdidas (doc_organize 4.3.0)."""
     options: dict[str, Any] = {}
     if request.exclude_paths:
         options["exclude_paths"] = [str(path) for path in request.exclude_paths]
@@ -171,6 +175,8 @@ def _optional_options(request: ScanRequest) -> dict[str, Any]:
         options["capture_owner"] = True
     if request.extension_in_output:
         options["extension_in_output"] = True
+    if request.repair_outputs:
+        options["repair_outputs"] = True
     return options
 
 

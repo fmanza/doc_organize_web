@@ -135,6 +135,8 @@ class ScanResult(RunResult):
     partial: int | None = None
     output_collisions: int | None = None
     deleted: int | None = None
+    # 3.23.0 (doc_organize 4.3.0): sin cambios, pero rehechos por tener la salida perdida o dañada; solo si los hay.
+    broken_outputs: int | None = None
     duration_seconds: int | float | None = None
     discovery_duration_seconds: int | float | None = None
     total_conversion_seconds: int | float | None = None

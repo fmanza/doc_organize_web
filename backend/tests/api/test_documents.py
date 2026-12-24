@@ -333,6 +333,39 @@ def test_mime_types_add_up_the_caches_of_every_folder(user_client: TestClient, t
     assert searched["items"] == [{"mime_type": "text/plain", "count": 1}]
 
 
+def test_type_and_subfolder_counts_follow_the_partial_filter(
+    user_client: TestClient, project: dict[str, object], project_locations: dict[str, Location], migrated: Settings
+) -> None:
+    """web 3.23.0 (doc_organize 4.3.0, G80): los recuentos son los de la lista que se ve."""
+    source = Path(project_locations["source"].container_path)
+    cache_db = folder_cache(state_dir(migrated, int(project["id"])), "2024")  # type: ignore[arg-type]
+    cache_db.unlink()
+    pdf, text = {"mime_type": "application/pdf"}, {"mime_type": "text/plain"}
+    write_cache(
+        cache_db,
+        [
+            entry(source / "2024" / "actas" / "cortada.pdf").model_copy(update=pdf | {"partial": True}),
+            entry(source / "2024" / "actas" / "entera.pdf").model_copy(update=pdf | {"partial": False}),
+            entry(source / "2024" / "obras" / "nota.txt").model_copy(update=text),
+        ],
+    )
+    base = f"/api/v1/projects/{project['id']}/documents"
+
+    def counts(**params: str) -> tuple[int, dict[str, int], dict[str, int]]:
+        query = {"folder": "2024", **params}
+        types = user_client.get(f"{base}/mime-types", params=query).json()["items"]
+        folders = user_client.get(f"{base}/subfolders", params=query).json()["items"]
+        return (
+            user_client.get(base, params=query).json()["total"],
+            {item["mime_type"]: item["count"] for item in types},
+            {item["name"]: item["count"] for item in folders},
+        )
+
+    assert counts() == (3, {"application/pdf": 2, "text/plain": 1}, {"actas": 2, "obras": 1})
+    assert counts(partial="true") == (1, {"application/pdf": 1}, {"actas": 1})
+    assert counts(partial="false") == (2, {"application/pdf": 1, "text/plain": 1}, {"actas": 1, "obras": 1})
+
+
 def test_mime_types_of_a_project_without_scan_are_empty(
     user_client: TestClient, project_locations: dict[str, Location]
 ) -> None:

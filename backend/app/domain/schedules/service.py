@@ -49,6 +49,10 @@ class ScheduleScan(BaseModel):
     include_audio_video: bool = False
     extract_images: bool = False
     use_picture_description: bool = False
+    repair_outputs: bool = Field(
+        default=False,
+        description="Rehacer los documentos sin cambios cuyo Markdown o JSON falta o está dañado (3.23.0)",
+    )
 
 
 class ScheduleIn(BaseModel):

@@ -355,6 +355,8 @@ describe('DocumentViewerPage', () => {
           total: 2,
         },
       },
+      'GET /api/v1/projects/7/documents/mime-types': { body: { items: [] } },
+      'GET /api/v1/projects/7/documents/subfolders': { body: { items: [] } },
     });
     const user = userEvent.setup();
 
@@ -363,13 +365,16 @@ describe('DocumentViewerPage', () => {
     expect(await screen.findByText('A medias')).toBeInTheDocument();
     expect(screen.getByText('Ya no está en el origen')).toBeInTheDocument();
     await user.click(screen.getByRole('switch', { name: 'Solo convertidos a medias' }));
-    await waitFor(() =>
-      expect(
-        callsTo(fetchMock, 'GET', '/api/v1/projects/7/documents').some(
-          (request) => new URL(request.url).searchParams.get('partial') === 'true',
-        ),
-      ).toBe(true),
-    );
+    // También los recuentos por tipo y subcarpeta (3.23.0): son los de la lista que se ve.
+    for (const path of ['documents', 'documents/mime-types', 'documents/subfolders']) {
+      await waitFor(() => {
+        const calls = callsTo(fetchMock, 'GET', `/api/v1/projects/7/${path}`);
+        expect(calls.map((request) => new URL(request.url).searchParams.get('partial'))).toEqual([
+          null,
+          'true',
+        ]);
+      });
+    }
   });
 
   it.each([

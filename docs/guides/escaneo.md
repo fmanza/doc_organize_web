@@ -57,6 +57,7 @@ desactivadas con el motivo (lo publica el worker: ver **Administración → Info
 | Incluir audio y vídeo | Transcribe grabaciones con Whisper | Whisper y ffmpeg en la imagen |
 | Extraer imágenes | Guarda las imágenes de cada documento en `img/` junto a su Markdown | — |
 | Describir imágenes | Añade una descripción de cada imagen con un modelo de visión (lento) | El modelo de visión descargado |
+| Rehacer salidas perdidas o dañadas | Vuelve a convertir solo los documentos sin cambios cuyo Markdown o JSON [falta o está dañado](#salidas-perdidas-o-dañadas) (3.23.0) | — |
 
 ## Incremental
 
@@ -70,6 +71,21 @@ proyecto). Así, dos documentos con el mismo nombre en carpetas distintas (`2024
 `2025/facturas/enero.pdf`) nunca se pisan. Si algo falla a mitad (un corte de la red, el tiempo máximo), lo convertido
 en las carpetas ya terminadas queda guardado; si falla una carpeta, se siguen escaneando las demás y la ejecución
 termina como fallida indicando cuántas no se pudieron escanear.
+
+### Salidas perdidas o dañadas
+
+Un escaneo normal mira si el original ha cambiado, no si su Markdown y su JSON siguen en el destino. Si alguien los borró o
+se quedaron cortados (por ejemplo, porque se llenó el disco), marca **Rehacer salidas perdidas o dañadas** (3.23.0): convierte
+de nuevo solo esos documentos, sin reconvertir el proyecto entero.
+
+- **Viene apagada** porque comprueba las dos salidas de cada documento: en carpetas de red alarga el escaneo (sin medir).
+- **Déjala con el OCR activado.** Sin OCR, un PDF o una imagen que conserva una de sus dos salidas no se rehace, para no
+  perder el texto que tenía; sale un aviso.
+- **Si la carpeta de conversiones está vacía o no existe**, no se rehace nada y se avisa: suele ser un destino sin montar. Si
+  la borraste a propósito, usa [«Forzar reconversión»](#forzar-reconversión).
+- **No detecta** un fichero dañado por el medio ni imágenes extraídas que falten. Si el contexto sigue diciendo que no puede
+  leer un `.json`, restáuralo desde una copia o usa «Forzar reconversión».
+- Un Markdown corregido a mano no se toca mientras su JSON esté bien; si falta o está dañado, se convierten los dos otra vez.
 
 Al terminar, el escaneo pone al día la [búsqueda en el contenido](documentos.md#buscar-en-el-contenido) con lo
 convertido.
@@ -88,6 +104,7 @@ documentos van de cuántos y el documento actual, con rutas relativas al origen.
 | Convertidos a medias | Tienen salida, pero les faltan páginas o hubo errores (3.19.0) |
 | Sin convertir por coincidir su salida con la de otro | Mismo nombre y distinta extensión en la misma carpeta: actívalo en el [nombre de las salidas](proyectos.md#nombre-de-las-salidas) o cambia un nombre (3.19.0) |
 | Ya no están en el origen | Documentos de la caché cuyo original se borró o se movió; su conversión se conserva hasta «Forzar reconversión» (3.19.0) |
+| Con la salida perdida o dañada | No habían cambiado, pero se han vuelto a convertir; solo con «Rehacer salidas perdidas o dañadas» (3.23.0) |
 | Avisos | Carpetas que ya no existen y otros avisos (en «Avisos» del detalle) |
 
 Un escaneo que convierte algo deja entre sus ficheros `tiempos_por_documento.csv`, con los segundos de cada documento en
@@ -107,6 +124,8 @@ cualquier miembro la ve con la siguiente franja y cómo fue la última.
   exclusiones vigentes). Si ya no puede, no se lanza y se le avisa en la campana; si su cuenta se desactiva, la
   programación se apaga y se avisa a los propietarios del proyecto.
 - Nunca «fuerza la reconversión»: eso pide la vista previa y la confirmación de una persona.
+- Usa las opciones por defecto (con OCR). La tarjeta no deja elegir otras; la API sí (`scan`), también
+  `repair_outputs` para [rehacer las salidas perdidas](#salidas-perdidas-o-dañadas).
 - Si a esa hora hay otra escritura en el proyecto, esa franja se salta (no se acumula). Si el servidor estuvo parado,
   se lanza una sola vez al volver y sigue con la siguiente franja.
 - Avisa solo si falla o si encontró cambios (documentos nuevos, cambiados o con errores de conversión).

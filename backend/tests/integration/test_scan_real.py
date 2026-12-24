@@ -67,6 +67,33 @@ def test_real_scan_is_incremental(tmp_path: Path, models_dir: Path) -> None:
     assert len(first.reports) == 1 and first.reports[0]["completed"] is True
 
 
+def test_repair_outputs_only_redoes_what_was_lost(tmp_path: Path, models_dir: Path) -> None:
+    """web 3.23.0 (doc_organize 4.3.0, G85): sin la opción, un escaneo no echa en falta la salida."""
+    source = tmp_path / "origen"
+    source.mkdir()
+    for name in ("perdido", "cortado", "intacto"):
+        (source / f"{name}.html").write_text(f"<html><body><p>Texto {name}</p></body></html>", encoding="utf-8")
+    (tmp_path / "salidas").mkdir()
+
+    def scan(**options: bool) -> ScanOutcome:
+        request = _request(tmp_path, models_dir, use_ocr=False, **options)
+        return run_scan(request, on_progress=lambda _: None, is_cancelled=lambda: False)
+
+    assert scan().summary["converted"] == 3
+    (markdown,) = (tmp_path / "salidas").rglob("perdido.md")
+    (cut,) = (tmp_path / "salidas").rglob("cortado.json")
+    markdown.unlink()
+    cut.write_text(cut.read_text(encoding="utf-8")[:40], encoding="utf-8")
+
+    plain = scan()
+    assert plain.summary["converted"] == 0 and not markdown.exists()
+    repaired = scan(repair_outputs=True)
+    assert repaired.summary["converted"] == repaired.summary["broken_outputs"] == 2
+    assert "Texto perdido" in markdown.read_text(encoding="utf-8")
+    assert len(repaired.warnings) == 1 and "intacto" not in repaired.warnings[0]
+    assert scan(repair_outputs=True).summary["broken_outputs"] == 0
+
+
 def test_cancel_stops_between_documents_and_keeps_the_cache(tmp_path: Path, models_dir: Path) -> None:
     source = tmp_path / "origen"
     source.mkdir()

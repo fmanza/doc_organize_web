@@ -212,9 +212,9 @@ reorganizada y construir el sitio. Reconstruir sustituye el contexto anterior.
 
 **Solo se copia lo que cambió**: la web compara el tamaño y la fecha de cada copia con los de su origen y conserva las que
 coinciden. Un origen que cambie sin cambiar de tamaño ni de fecha no se detecta: para copiarlo todo de nuevo,
-[borra el contexto](#borrar-el-contexto) y construye. Si el sistema de
-ficheros del destino redondea las fechas, se copia todo cada vez, como antes: pasa con una carpeta de Windows montada en
-Docker Desktop y puede pasar en carpetas de red.
+[borra el contexto](#borrar-el-contexto) y construye. Desde la 3.23.0 también
+se ahorra la copia con el destino en una carpeta de Windows montada en Docker Desktop, que guarda las fechas sin fracciones
+de segundo. No se ha medido en carpetas de red: si alguna guarda las fechas con otra precisión, se copia todo cada vez.
 
 **Se puede cancelar** mientras reúne, clasifica (también en la fase semántica) y copia, no mientras construye el sitio y guarda. Al cancelar siguen el
 contexto y el sitio anteriores, pero la carpeta reorganizada puede quedar con copias nuevas y antiguas, también de algún
@@ -312,8 +312,8 @@ sale vacío: no puede haber desacuerdo con lo aplicado.
 En **Sin clasificar**, la columna **Motivo** dice por qué cada documento se quedó fuera:
 
 - **Conversión incompleta**: la conversión falló, o su Markdown o su JSON falta o no se puede leer. Si falló, vuelve a
-  escanear la carpeta. Si es el fichero el que falta o está dañado, un escaneo normal no lo vuelve a crear: restáuralo
-  desde una copia o usa [«Forzar reconversión»](escaneo.md#forzar-reconversión).
+  escanear la carpeta. Si es el fichero el que falta o está dañado, un escaneo normal no lo vuelve a crear: escanea con
+  [«Rehacer salidas perdidas o dañadas»](escaneo.md#salidas-perdidas-o-dañadas), que convierte solo esos documentos.
 - **Por debajo del umbral**: las reglas no llegaron al umbral y la IA (si se usó) no le asignó dominio. «Cómo se
   clasificó» muestra el dominio que propusieron las reglas y con qué confianza: bajar el umbral o ajustar las palabras
   clave puede bastar.
