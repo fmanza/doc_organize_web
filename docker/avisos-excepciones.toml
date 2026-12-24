@@ -1,0 +1,10 @@
+# Avisos de la imagen que no bloquean el CI (backend/scripts/check_image_advisories.py), aunque sean altos o críticos y
+# tengan corrección publicada. Solo valen para la versión exacta y hasta `revisar` incluido; después vuelven a bloquear.
+# Un aviso que se esté explotando activamente bloquea siempre: aquí no se puede exceptuar.
+
+[[excepcion]]
+paquete = "ffmpeg"
+version = "9.0.2"
+revisar = 2027-03-31
+motivo = """Va dentro de opencv-python-headless 5.1.0.95, la última publicada: no se puede actualizar por separado. Sirve
+para abrir vídeo y ni la web ni doc_organize abren vídeo con OpenCV."""

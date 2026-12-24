@@ -384,3 +384,6 @@ convertido, migración de `config.db` a PostgreSQL.
 > **Hecha (web 3.23, requiere doc_organize 4.3.0)**: rehacer solo las salidas perdidas o dañadas (G85), recuentos por tipo y
 > subcarpeta con «Solo convertidos a medias» (G80), y copia del contexto que también ahorra en Docker Desktop (G88). Por
 > dentro, el contexto se guarda con `ContextBuilder.save` (G87).
+>
+> **Hecha (web 3.23.1)**: la imagen pasa a Debian 13, los avisos de la imagen con corrección publicada bloquean el CI de
+> `develop` y se corrige el alta simultánea de ubicaciones.

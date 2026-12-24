@@ -44,11 +44,16 @@ sigue en `pytorch-cu130` (2.14.1)**, porque torch 2.15 solo está en cu132 y exi
 Node se queda en la major 24 (la 26 LTS, aparte). TypeScript 7 sigue bloqueado (ADR-001 §5).
 
 **Controles (2026-12-23)**: el CI ejecuta `npm audit --audit-level=high` (bloquea) y publica como artefactos el
-inventario SPDX de la imagen (Syft) y sus avisos conocidos (Grype), que de momento **solo informan**. Pendiente: revisar
-la primera pasada y decidir a partir de qué gravedad bloquean. Las imágenes base van escritas en el `FROM` y no en un
+inventario SPDX de la imagen (Syft) y sus avisos conocidos (Grype). Las imágenes base van escritas en el `FROM` y no en un
 `ARG`: el código de Dependabot (consultado ese día) actualiza la etiqueta y el digest de un `FROM`, pero los de un `ARG`
 solo con una opción experimental que no se puede comprobar desde fuera. La imagen de `clamav` va solo con etiqueta: el
 proyecto la vuelve a publicar con firmas nuevas, y Dependabot vigila `docker/`, no el compose de la raíz.
+
+**Avisos de la imagen que bloquean (2026-12-24)**: los altos y críticos con corrección publicada y los que consten como
+explotados activamente, de cualquier gravedad. El resto informa. En un PR el paso solo avisa; en `develop` tumba el job
+`image`, y sin él `main` no avanza. Si el análisis falla, también. Las excepciones van en `docker/avisos-excepciones.toml`, con la versión
+exacta, el motivo y una fecha de revisión: pasada esa fecha vuelven a bloquear, y nunca cubren un aviso explotado activamente. Decide
+`backend/scripts/check_image_advisories.py`. Solo se analiza la imagen CPU sin LibreOffice ni ffmpeg: la de GPU no se construye en el CI.
 
 ## Backend (`backend/pyproject.toml`)
 
@@ -94,8 +99,8 @@ Nota: `python-multipart` solo si se aprueba la subida de documentos desde el nav
 
 | Paquete | Imagen | Para qué |
 |---|---|---|
-| `python:3.14.11-slim-bookworm` (etiqueta y digest) | runtime (CPU y GPU) | Base |
-| `libgl1`, `libglib2.0-0` | runtime | OpenCV/Docling (PENDIENTE DE VERIFICAR con `-headless`) |
+| `python:3.14.11-slim-trixie` (etiqueta y digest) | runtime (CPU y GPU) | Base |
+| `libgl1`, `libglib2.0-0t64` | runtime | OpenCV/Docling (PENDIENTE DE VERIFICAR con `-headless`) |
 | `cifs-utils` / `nfs-common` | **host**, no imagen | Los montajes se hacen fuera del contenedor (ADR-007) |
 | `libreoffice-calc-nogui` | `WITH_LIBREOFFICE` | `.xls` legado |
 | `ffmpeg` | `WITH_AV` | Audio/vídeo |

@@ -144,8 +144,8 @@ jobs:
           npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
           npm run e2e
-      # Inventario de la imagen (SPDX) y avisos conocidos, como artefactos. Solo informan: ni un aviso ni un fallo del
-      # análisis tumban el job. Bloquearán cuando se haya revisado la primera pasada (docs/plan/DEPENDENCIAS.md).
+      # Inventario de la imagen (SPDX) y avisos conocidos, como artefactos. Qué bloquea lo decide el paso «Avisos que
+      # bloquean», después de subirlos (docs/plan/DEPENDENCIAS.md).
       - name: Inventario de la imagen (Syft)
         id: sbom
         continue-on-error: true
@@ -186,6 +186,14 @@ jobs:
           name: imagen-avisos
           path: avisos-imagen.json
           retention-days: 30
+      # En un PR solo avisa: los avisos cambian cada día y pararían cambios que no tienen relación. En develop bloquea, y
+      # con él la publicación: main exige este job en verde. Sin informe (falló el análisis) también bloquea.
+      - name: Avisos que bloquean
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
+        run: |
+          set -o pipefail
+          python3 backend/scripts/check_image_advisories.py avisos-imagen.json docker/avisos-excepciones.toml 2>&1 \
+            | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Logs de la aplicación
         if: failure()
         run: docker compose logs
