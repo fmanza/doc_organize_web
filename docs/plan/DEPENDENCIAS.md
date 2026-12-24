@@ -94,8 +94,8 @@ Nota: `python-multipart` solo si se aprueba la subida de documentos desde el nav
 
 | Paquete | Imagen | Para qué |
 |---|---|---|
-| `python:3.14.11-slim-bookworm` (etiqueta y digest) | runtime (CPU y GPU) | Base |
-| `libgl1`, `libglib2.0-0` | runtime | OpenCV/Docling (PENDIENTE DE VERIFICAR con `-headless`) |
+| `python:3.14.11-slim-trixie` (etiqueta y digest) | runtime (CPU y GPU) | Base |
+| `libgl1`, `libglib2.0-0t64` | runtime | OpenCV/Docling (PENDIENTE DE VERIFICAR con `-headless`) |
 | `cifs-utils` / `nfs-common` | **host**, no imagen | Los montajes se hacen fuera del contenedor (ADR-007) |
 | `libreoffice-calc-nogui` | `WITH_LIBREOFFICE` | `.xls` legado |
 | `ffmpeg` | `WITH_AV` | Audio/vídeo |

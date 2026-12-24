@@ -5,6 +5,11 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+### Changed
+
+- **La imagen pasa de Debian 12 a Debian 13**, con la misma versión de Python: Debian 12 dejó su soporte normal en julio de 2026. Con las
+  opciones de la imagen, ffmpeg pasa de la 5.1 a la 7.1 y LibreOffice de la 7.4 a la 26.8. No cambian los volúmenes ni los datos.
+
 ## [3.23.0] - 2026-12-24
 
 Sin migraciones. API ampliada y compatible. La opción nueva del escaneo viene apagada.

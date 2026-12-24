@@ -15,7 +15,7 @@ ARG WITH_AV=false
 #   docker buildx imagetools inspect <imagen>:<etiqueta> --format '{{.Manifest.Digest}}'
 FROM ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af AS uv
 FROM node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS node-base
-FROM python:3.14.11-slim-bookworm@sha256:4d84f2ac464feeb211ba2fdc3e8766446938404b01ab71b16171404119d20b85 AS python-base
+FROM python:3.14.11-slim-trixie@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0 AS python-base
 
 # ---------- 1. Frontend ----------
 FROM node-base AS frontend-build
@@ -70,14 +70,14 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --no-group cpu --group gpu $([ "$WITH_AV" = true ] && echo --group av)
 
 # ---------- 3. Base común de runtime ----------
-# libgl1 y libglib2.0-0: OpenCV, que llega con RapidOCR (y EasyOCR en GPU).
+# libgl1 y libglib2.0-0t64 (el nombre en Debian 13): OpenCV, que llega con RapidOCR (y EasyOCR en GPU).
 # Modelos sin Internet (ADR-011): el worker no descarga nada (HF_HUB_OFFLINE=1); los modelos van al volumen /models
 # con el servicio models-init (python -m app.integrations.doc_organize.models download), que sí tiene red.
 FROM python-base AS runtime-base
 ARG WITH_LIBREOFFICE
 ARG WITH_AV
 RUN apt-get update \
- && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 \
+ && apt-get install -y --no-install-recommends libgl1 libglib2.0-0t64 \
     $([ "$WITH_LIBREOFFICE" = true ] && echo libreoffice-calc-nogui) \
     $([ "$WITH_AV" = true ] && echo ffmpeg) \
  && rm -rf /var/lib/apt/lists/* \
