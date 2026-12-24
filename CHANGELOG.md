@@ -16,6 +16,11 @@ ROADMAP (`0.<fase+1>.0`).
   recibe el aviso de siempre (409). Tampoco se pueden registrar ya a la vez dos carpetas una dentro de otra, ni dos nombres que
   solo cambian en las mayúsculas. Al cambiar el nombre a la vez, el mismo aviso.
 
+### Security
+
+- El CI de `develop` falla si la imagen tiene un aviso alto o crítico con corrección publicada, o uno que se esté explotando activamente. Las
+  excepciones, con motivo y fecha de revisión, están en `docker/avisos-excepciones.toml` ([dependencias](docs/plan/DEPENDENCIAS.md)).
+
 ## [3.23.0] - 2026-12-24
 
 Sin migraciones. API ampliada y compatible. La opción nueva del escaneo viene apagada.
