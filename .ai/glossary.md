@@ -3,7 +3,7 @@
 | Término | Significado |
 |---|---|
 | **doc_organize** | Librería + CLI consumida (wheel fijado): escanea, convierte con Docling (OCR), deduplica, cachea y genera contexto |
-| **Web integrada** | `src/doc_organize/web/` (FastAPI + Jinja): congelada, referencia de paridad; se retira en doc_organize 1.0.0 |
+| **Web integrada** | `src/doc_organize/web/` (FastAPI + Jinja): referencia de paridad; retirada en doc_organize 1.0.0 |
 | **Paridad** | Inventario `docs/plan/PARIDAD.md` de pantallas, endpoints y opciones de la web integrada con la fase que los cubre |
 | **Ubicación** | Carpeta raíz registrada por un admin bajo `/mnt`, local o de red, con uso (origen/destino) y acceso (`ro`/`rw`) |
 | **Origen / destino** | Ubicación de la que un proyecto lee documentos / en la que escribe sus salidas |
