@@ -32,6 +32,7 @@ import {
   isActive,
   isOperation,
   isPreview,
+  LOG_KEPT,
   type RunOf,
   type RunOut as Run,
   type RunLogEntry,
@@ -227,7 +228,7 @@ export function RunDetailPage() {
       )}
       <RunExclusions run={run} />
       {(run.ai_usage ?? []).length > 0 && <AiUsageCard rows={run.ai_usage ?? []} />}
-      {live.log.length > 0 && <RunLog log={live.log} />}
+      {live.log.length > 0 && <RunLog run={run} log={live.log} trimmed={live.logTrimmed} />}
       <Card withBorder>
         <Title order={3} size="h4" mb="sm">
           {t('runs.artifactsTitle')}
@@ -381,16 +382,30 @@ function ContinueScan({ run }: { run: RunOf<'scan'> }) {
   );
 }
 
-/** Avisos del run: los últimos `LOG_VISIBLE` y, a petición, todos. */
-function RunLog({ log }: { log: RunLogEntry[] }) {
+/**
+ * Avisos del run: los últimos `LOG_VISIBLE` y, a petición, todos los que se guardan. Si se han descartado antiguos, lo
+ * dice y ofrece el registro (`run.log`), que también los lleva y existe cuando el run termina y hasta que se purga.
+ */
+function RunLog({ run, log, trimmed }: { run: Run; log: RunLogEntry[]; trimmed: boolean }) {
   const { t } = useTranslation();
   const [all, setAll] = useState(false);
   const hidden = all ? 0 : Math.max(0, log.length - LOG_VISIBLE);
+  const file = run.workspace_purged ? undefined : run.artifacts.find((artifact) => artifact.kind === 'log');
   return (
     <Card withBorder>
       <Title order={3} size="h4" mb="sm">
         {t('runs.logTitle')}
       </Title>
+      {trimmed && (
+        <Text size="sm" c="dimmed" mb="xs">
+          {t('runs.logTrimmed', { kept: formatCount(LOG_KEPT) })}{' '}
+          {file && (
+            <Anchor href={artifactUrl(run.id, file.id)} download inherit>
+              {t('runs.logDownload', { name: file.name })}
+            </Anchor>
+          )}
+        </Text>
+      )}
       {hidden > 0 && (
         <Button variant="subtle" size="xs" mb="xs" onClick={() => setAll(true)}>
           {t('runs.logShowAll', { count: hidden })}

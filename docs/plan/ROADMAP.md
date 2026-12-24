@@ -377,3 +377,6 @@ convertido, migración de `config.db` a PostgreSQL.
 > etiquete más preguntas de control, y partes a la vez al resumir y analizar, apagadas por defecto
 > ([ADR-019 §14](../adr/ADR-019-chat-documental.md)). Quedan para cuando haya medidas reales: activar las partes a la vez,
 > un modelo de reordenación y la búsqueda en proyectos muy grandes.
+>
+> **Hecha (web 3.22.1)**: avisos en vivo acotados y guardados también en `run.log`, y cabecera adaptada a pantallas
+> estrechas. Por dentro, datos y presentación separados en el chat, los duplicados y el contexto.

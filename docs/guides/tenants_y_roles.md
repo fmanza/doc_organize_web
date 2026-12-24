@@ -32,7 +32,7 @@ predeterminado, y los usuarios pasan al rol «Usuario».
 El administrador de la instancia elige en la cabecera el **tenant activo**, o pulsa **Actuar en él** en la lista.
 Desde ese momento, todo lo que ve y hace en esa sesión es de ese tenant: proyectos, ubicaciones, usuarios, roles,
 plantillas y auditoría. El cambio queda en la auditoría. El resto de usuarios ve en la cabecera el nombre de su
-tenant.
+tenant. En pantallas estrechas (menos de 768 px), las dos cosas están en el menú de usuario.
 
 ### Mover a un usuario de tenant
 

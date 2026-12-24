@@ -7,6 +7,7 @@ segundos).
 
 from __future__ import annotations
 
+import logging
 import mimetypes
 import threading
 import time
@@ -26,6 +27,13 @@ from app.domain.runs.results import RunResult
 
 PROGRESS_MIN_INTERVAL: Final = 1.0
 CANCEL_POLL_SECONDS: Final = 2.0
+
+#: Avisos del run para su ``run.log``. No se propagan al log del contenedor: pueden llevar nombres de documentos.
+notices: Final = logging.getLogger("app.run_notices")
+notices.propagate = False
+notices.setLevel(logging.INFO)
+notices.addHandler(logging.NullHandler())
+_LEVELS: Final = {"warning": logging.WARNING, "error": logging.ERROR}
 
 
 class JobCancelled(Exception):
@@ -159,9 +167,13 @@ class JobContext:
             events.append(db, self.run_id, "progress", data)
 
     def log(self, message: str, *, level: str = "info") -> None:
-        """Aviso para el usuario en el detalle del run (sin rutas del contenedor ni texto de excepciones)."""
+        """Aviso para el usuario en el detalle del run (sin rutas del contenedor ni texto de excepciones).
+
+        Va también al ``run.log``: la página del run solo guarda los últimos.
+        """
         with self.session_factory() as db:
             events.append(db, self.run_id, "log", {"level": level, "message": message})
+        notices.log(_LEVELS.get(level, logging.INFO), "%s", message)
 
     def add_artifact(self, rel_path: str, *, name: str | None = None, kind: ArtifactKind = "output") -> None:
         """Registra un fichero de la carpeta del run como artefacto descargable."""

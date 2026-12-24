@@ -27,7 +27,7 @@ from app.domain.runs.operations import RUN_PARAMS
 from app.domain.runs.results import RunResult
 from app.domain.settings.service import effective_settings
 from app.jobs import queue
-from app.jobs.context import RECYCLE_EXIT, JobCancelled, JobContext, JobFailed, JobRecycle
+from app.jobs.context import RECYCLE_EXIT, JobCancelled, JobContext, JobFailed, JobRecycle, notices
 from app.jobs.operations import REGISTRY
 from app.workspace import runs as workspace
 
@@ -98,13 +98,14 @@ def main(run_id: str) -> None:
 
     workdir = workspace.ensure(settings, run_id)
     # `run.log` se descarga (cualquier miembro del proyecto): sin rutas del contenedor ni trazas, solo los registros de
-    # la aplicación y los avisos de las librerías, y con un tamaño máximo.
+    # la aplicación, los avisos del run y los de las librerías, y con un tamaño máximo.
     file_handler = logging.handlers.RotatingFileHandler(
         workdir / workspace.LOG_REL, maxBytes=RUN_LOG_MAX_BYTES, backupCount=1, encoding="utf-8"
     )
     file_handler.setFormatter(RedactingJsonFormatter(container_redactor(settings)))
     file_handler.addFilter(RunLogFilter())
     logging.getLogger().addHandler(file_handler)
+    notices.addHandler(file_handler)
     logger.info("Run iniciado", extra={"run_id": run_id, "operation": run.operation})
     workspace.write_run_json(settings, run_id, _summary(run, "running", None, None))
 
@@ -146,6 +147,7 @@ def main(run_id: str) -> None:
         logger.info("Run en pausa para seguir en un proceso nuevo", extra={"run_id": run_id})
         file_handler.close()
         logging.getLogger().removeHandler(file_handler)
+        notices.removeHandler(file_handler)
         with factory() as db:
             db.execute(update(Run).where(Run.id == run_id).values(result=stored))
             db.commit()
@@ -154,6 +156,7 @@ def main(run_id: str) -> None:
     logger.info("Run terminado", extra={"run_id": run_id, "status": status})
     file_handler.close()
     logging.getLogger().removeHandler(file_handler)
+    notices.removeHandler(file_handler)
     workspace.write_run_json(settings, run_id, _summary(run, status, stored, code))
     if (workdir / workspace.LOG_REL).is_file():
         ctx.add_artifact(workspace.LOG_REL, name="run.log", kind="log")

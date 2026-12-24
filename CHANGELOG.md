@@ -5,6 +5,26 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.22.1] - 2026-12-24
+
+Sin migraciones ni cambios en la API.
+
+### Added
+
+- **`run.log` lleva también los avisos de la ejecución**, con las rutas internas enmascaradas. No van al log del
+  contenedor, porque pueden llevar nombres de documentos ([Ejecuciones](docs/guides/ejecuciones.md#detalle)).
+
+### Changed
+
+- **En pantallas estrechas** (menos de 768 px), el tenant activo se ve y se cambia en el menú de usuario. La cabecera cabe
+  a 390 y a 320 px sin tapar el título ni el usuario ([Tenants y roles](docs/guides/tenants_y_roles.md)).
+- La página de una ejecución guarda los 1000 últimos avisos. Si hubo más, lo dice y enlaza `run.log`.
+
+### Fixed
+
+- La página de una ejecución con miles de avisos se quedaba bloqueada mientras llegaban.
+- Al pasar de una ejecución a otra ya no se mezclan los avisos de la primera.
+
 ## [3.22.0] - 2026-12-24
 
 Sin migraciones. **Las respuestas del chat no cambian** con los ajustes por defecto.

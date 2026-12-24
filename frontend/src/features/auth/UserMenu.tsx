@@ -1,9 +1,11 @@
-import { Avatar, Badge, Button, Group, Menu } from '@mantine/core';
+import { Avatar, Badge, Box, Button, Group, Menu, Text, useMantineTheme } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 
 import { COLOR_SCHEMES } from '../../app/colorScheme';
+import { useTenantChoice } from '../../app/useTenantChoice';
 import { ICON_STROKE, COLOR_SCHEME_ICONS, NAV_ICON_SIZE, SelectedIcon } from '../../components/icons';
 import { ToastStack } from '../../components/Toasts';
 import { useToasts } from '../../components/useToasts';
@@ -18,6 +20,12 @@ export function UserMenu() {
   const updateScheme = useUpdateColorScheme();
   const updateLanguage = useUpdateLanguage();
   const { toasts, push, dismiss } = useToasts();
+  const tenantChoice = useTenantChoice();
+  // Sin CSS (`hiddenFrom`): las flechas del menú pasarían por opciones ocultas, que no pueden recibir el foco.
+  const theme = useMantineTheme();
+  const wide = useMediaQuery(`(min-width: ${theme.breakpoints.sm})`, false, {
+    getInitialValueInEffect: false,
+  });
   const [permission, setPermission] = useState(() =>
     typeof window.Notification === 'undefined' ? 'denied' : window.Notification.permission,
   );
@@ -42,6 +50,14 @@ export function UserMenu() {
     updateLanguage.mutate(language, {
       onError: () => push({ color: 'red', title: t('auth.language.saveFailed') }),
     });
+  };
+
+  const chooseTenant = (id: number) => {
+    // Mientras se cambia no se deshabilitan las opciones: la elegida perdería el foco.
+    if (id === tenantChoice.activeId || tenantChoice.switchTenant.isPending) {
+      return;
+    }
+    tenantChoice.choose(id, () => push({ color: 'red', title: t('tenants.switchFailed') }));
   };
 
   const adminBadge = me.is_instance_admin ? (
@@ -74,19 +90,55 @@ export function UserMenu() {
               aria-hidden
             />
             <Group gap={8} wrap="nowrap" visibleFrom="sm">
-              {me.display_name}
+              {/* Entre `sm` y `md`, un nombre largo dejaba sin sitio al título. */}
+              <Text span inherit truncate maw={{ sm: 120, md: 'none' }}>
+                {me.display_name}
+              </Text>
               {adminBadge}
             </Group>
           </Button>
         </Menu.Target>
-        <Menu.Dropdown>
-          <Group hiddenFrom="sm" gap={8} px="sm" py={6} wrap="nowrap">
-            {me.display_name}
+        {/* En pantallas bajas o con zoom no cabe entero: se desplaza (WCAG 1.4.10). */}
+        <Menu.Dropdown maw="calc(100vw - 16px)" mah="calc(100dvh - 64px)" style={{ overflowY: 'auto' }}>
+          <Group hiddenFrom="sm" gap={8} px="sm" py={6}>
+            <Text span inherit style={{ overflowWrap: 'anywhere' }}>
+              {me.display_name}
+            </Text>
             {adminBadge}
           </Group>
-          <Menu.Label>
+          <Menu.Label style={{ overflowWrap: 'anywhere' }}>
             {me.username} · {me.tenant.name}
           </Menu.Label>
+          {!wide && me.is_instance_admin && (
+            <>
+              <div role="group" aria-label={t('tenants.switch')}>
+                <Menu.Label>{t('tenants.switch')}</Menu.Label>
+                {/* Con muchos tenants se desplaza la lista, no el menú entero. */}
+                <Box mah={195} style={{ overflowY: 'auto' }}>
+                  {tenantChoice.tenants.map((tenant) => {
+                    const selected = tenant.id === tenantChoice.activeId;
+                    return (
+                      <Menu.Item
+                        key={tenant.id}
+                        aria-current={selected ? 'true' : undefined}
+                        closeMenuOnClick={false}
+                        onClick={() => chooseTenant(tenant.id)}
+                        rightSection={
+                          selected ? (
+                            <SelectedIcon size={NAV_ICON_SIZE} stroke={ICON_STROKE} aria-hidden />
+                          ) : null
+                        }
+                        style={{ overflowWrap: 'anywhere' }}
+                      >
+                        {tenant.name}
+                      </Menu.Item>
+                    );
+                  })}
+                </Box>
+              </div>
+              <Menu.Divider />
+            </>
+          )}
           <Menu.Item component={Link} to="/account/password">
             {t('auth.changePassword')}
           </Menu.Item>

@@ -814,6 +814,8 @@
     "announceNoTotal": "{{phase}}: {{processed}} processed",
     "resultTitle": "Result",
     "logTitle": "Messages",
+    "logTrimmed": "Only the last {{kept}} messages are kept.",
+    "logDownload": "Download the log ({{name}})",
     "artifactsTitle": "Files",
     "noArtifacts": "This run did not leave any files.",
     "purged": "The files were deleted when the retention period expired.",

@@ -195,6 +195,7 @@
     "deleteBody": "Se borra el tenant «{{name}}» con sus roles. Su auditoría pasa al tenant predeterminado.",
     "notEmpty": "Solo se borra si no tiene usuarios, proyectos, ubicaciones ni plantillas.",
     "switch": "Tenant activo",
+    "switchFailed": "No se pudo cambiar de tenant",
     "current": "Tenant: {{name}}",
     "pages": "Páginas de tenants",
     "search": "Buscar tenants"
