@@ -63,7 +63,7 @@ ejecuciones y la cuota por usuario. Cada ajuste indica su origen: cambiado aquí
 El **worker** sondea todas las ubicaciones cada `location_probe_interval_minutes` (5 por defecto), así que el estado
 se mantiene al día sin pulsar «Comprobar».
 
-Desde la 1.6, los ajustes se agrupan en «Sesión e inicio de sesión», «Ubicaciones» y «Retención y cuotas»; los de la
+Desde la 1.6, los ajustes se agrupan en «Sesión e inicio de sesión», «Ubicaciones» y «Retención, cuotas y copias»; los de la
 IA están en **Administración → IA → Parámetros** ([IA](ia.md)).
 
 En **Administración → Información** (hasta la 1.5, al final de Ajustes), la **ficha de capacidades** muestra si esta instalación puede hacer OCR con GPU, convertir audio y vídeo y leer `.xls`

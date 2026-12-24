@@ -5,6 +5,33 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.21.0] - 2026-12-24
+
+Sin migraciones. Las copias de seguridad periódicas vienen apagadas.
+
+### Added
+
+- **Copia de seguridad periódica**, apagada por defecto: cada cuántas horas y cuántas se conservan, en Administración →
+  Ajustes, con el resultado del último intento (`GET /api/v1/admin/backup`). La hace un worker, la comprueba antes de
+  borrar las antiguas y avisa en la campana si falla o no hay espacio
+  ([Despliegue](docs/guides/despliegue.md#copias-periódicas)).
+- **Tiempos por documento**: cada escaneo que convierte algo deja `tiempos_por_documento.csv` y un resumen en los avisos,
+  para elegir el tiempo máximo por documento, que sigue sin límite por defecto.
+
+### Changed
+
+- **Los proyectos se turnan en la cola**: uno con muchas ejecuciones ya no hace esperar a los demás hasta terminarlas
+  todas ([Despliegue](docs/guides/despliegue.md#varios-proyectos-a-la-vez)).
+- **Construir el contexto solo copia lo que cambió** y **se puede cancelar mientras copia**. Al cancelar siguen el contexto
+  y el sitio anteriores ([Contexto](docs/guides/contexto.md#construir)). Con el destino en una carpeta de Windows montada
+  en Docker Desktop se sigue copiando todo, porque redondea las fechas (G88).
+- Si construir el contexto falla al copiar, `context.json` y el historial se quedan como estaban. Antes guardaban ya la
+  construcción nueva.
+
+### Fixed
+
+- Una copia de seguridad hecha mientras se borra un proyecto ya no vuelve a crear vacía su caché.
+
 ## [3.20.0] - 2026-12-24
 
 Migración `3012` (automática al arrancar). **Al reconstruir, los documentos excluidos que habían vuelto al contexto por

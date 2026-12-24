@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import { ErrorAlert } from '../../components/ErrorAlert';
+import { BackupStatusLine } from './BackupStatusLine';
 import { SettingsTable } from './SettingsTable';
 import { type SettingOut, useAdminSettings } from './useSettings';
 
@@ -45,6 +46,7 @@ export function SettingsPage() {
                   {t(`settings.sections.${section}`)}
                 </Title>
                 <SettingsTable settings={items} />
+                {section === 'storage' && <BackupStatusLine />}
               </Stack>
             )
           );

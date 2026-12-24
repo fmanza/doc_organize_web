@@ -11,7 +11,7 @@ import doc_organize
 import pytest
 from doc_organize import ScanEventType
 
-from app.integrations.doc_organize import DocOrganizeOperationError, EmptySourceError, ScanRequest, run_scan
+from app.integrations.doc_organize import DocOrganizeOperationError, EmptySourceError, ScanRequest, ScanTiming, run_scan
 from app.integrations.doc_organize.cache import COLLISION_PREFIX, web_message
 
 
@@ -178,3 +178,31 @@ def test_messages_name_the_setting_of_the_web() -> None:
     empty = "No se marcan como borrados. Si la has vaciado a propósito, escanea con `allow_empty_roots`."
     assert web_message(empty).endswith("Si la has vaciado a propósito, usa «Vaciar histórico» y vuelve a escanear.")
     assert web_message("PDF dañado.") == "PDF dañado."
+
+
+def test_every_document_and_pass_is_timed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """3.21.0: el tiempo de cada pasada, también si falla, que es lo que limita el tiempo máximo por documento."""
+
+    class FakeScanCommand:
+        async def run_streaming(self, *args: Any, **kwargs: Any) -> AsyncIterator[_Event]:
+            yield _Event(ScanEventType.FILE_STARTED, {"path": "/o/a.pdf", "index": 1, "total": 2})
+            yield _Event(
+                ScanEventType.FILE_CONVERTED,
+                {"path": "/o/a.pdf", "success": True, "ocr_required": True, "duration_seconds": 2.5},
+            )
+            yield _Event(
+                ScanEventType.FILE_CONVERTED,
+                {"path": "/o/b.pdf", "success": False, "ocr_required": False, "duration_seconds": 0},
+            )
+            yield _Event(ScanEventType.OCR_PROCESSED, {"path": "/o/a.pdf", "success": True, "duration_seconds": 30.0})
+            yield _Event(ScanEventType.COMPLETED, {"scanned": 2})
+
+    monkeypatch.setitem(vars(doc_organize), "ScanCommand", FakeScanCommand)
+
+    outcome = run_scan(_request(tmp_path), on_progress=lambda _: None, is_cancelled=lambda: False)
+
+    assert outcome.timings == [
+        ScanTiming("/o/a.pdf", "conversion", 2.5, True),
+        ScanTiming("/o/b.pdf", "conversion", 0.0, False),
+        ScanTiming("/o/a.pdf", "ocr", 30.0, True),
+    ]

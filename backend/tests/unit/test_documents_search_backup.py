@@ -112,3 +112,18 @@ def test_backup_keeps_the_newest(migrated: Settings, tmp_path: Path) -> None:
     newest = backup.create_backup(migrated, destination=root, keep=2)
 
     assert [p.name for p in backup.backups(root)] == ["20260102T000000Z", newest.name]
+
+
+def test_backup_skips_a_cache_deleted_meanwhile_without_creating_it_again(
+    migrated: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """3.21.0: con copias periódicas es fácil que coincida con «Vaciar histórico» o con borrar un proyecto."""
+    gone = migrated.data_dir / "projects" / "1" / "cache.db"
+    gone.parent.mkdir(parents=True)
+    monkeypatch.setattr(backup, "databases", lambda _: [migrated.data_dir / "config.db", gone])
+
+    created = backup.create_backup(migrated, destination=tmp_path / "copias")
+
+    assert [p.name for p in created.rglob("*.db")] == ["config.db"]
+    assert backup.verify_backup(created) == []
+    assert not gone.exists()

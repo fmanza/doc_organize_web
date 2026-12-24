@@ -88,6 +88,7 @@ from app.api.v1.schemas.documents import (
 )
 from app.api.v1.schemas.duplicates import DuplicateGroupOut, DuplicateGroupPage, DuplicateMemberOut, DuplicatesLastOut
 from app.api.v1.schemas.instance import (
+    BackupStatusOut,
     CapabilitiesOut,
     InstanceCapabilities,
     ScanOptionsAvailability,
@@ -246,6 +247,7 @@ __all__ = [
     "ArtifactOut",
     "AuditEntryOut",
     "AuditPage",
+    "BackupStatusOut",
     "AuditPurgeIn",
     "AuditPurgeOut",
     "AxisValueOut",

@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.api.v1.schemas._common import _Out
+from app.domain.backups import BackupState
 
 
 class CapabilitiesOut(BaseModel):
@@ -84,3 +85,16 @@ class WorkerList(BaseModel):
     """Workers registrados."""
 
     items: list[WorkerOut]
+
+
+class BackupStatusOut(_Out):
+    """Estado de la copia de seguridad periódica (solo admin); las copias hechas a mano no cuentan."""
+
+    enabled: bool = Field(description="Si las copias periódicas están activadas (backup_interval_hours > 0)")
+    state: BackupState = Field(
+        description="Último intento: never (ninguno), running (en marcha), ok (dejó copia) o failed (no la dejó)"
+    )
+    last_attempt_at: datetime | None = Field(description="Cuándo empezó el último intento")
+    last_copy_at: datetime | None = Field(description="Cuándo empezó la copia más reciente que se conserva")
+    last_copy_bytes: int | None = Field(description="Tamaño de esa copia; null si no se puede leer su manifiesto")
+    copies: int = Field(description="Copias periódicas que se conservan")

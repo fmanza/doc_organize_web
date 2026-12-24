@@ -84,3 +84,18 @@ perfil `worker`.
   las librerías, sin rutas del contenedor (`app/core/redact.py`) ni trazas (solo el tipo de excepción), y rota a 20 MB.
   Los mensajes de error de conversión que se guardan en `scan_errors` pasan por el mismo enmascarado (máx. 10 000 por
   run).
+
+## Turno entre proyectos y cancelación del contexto (3.21.0)
+
+- **Reclamo por turnos**: ya no gana siempre el run más antiguo. Va antes el proyecto que lleva más tiempo sin empezar
+  ninguno en las colas del worker (el que no ha empezado ninguno, el primero) y, dentro de él, el más antiguo. Lo que no
+  es de un proyecto cuenta como uno más. Con `a1 a2 a3 b1` en cola salen `a1 b1 a2 a3`. No interrumpe lo que está en
+  marcha.
+- Sigue siendo una sola sentencia para SQLite y PostgreSQL, sin índices ni migración. Con 100 000 runs y 50 en cola, unos
+  0,1 s por reclamo en SQLite y 26 ms en PostgreSQL 17; con la cola vacía, menos de 3 ms. Agrupa la tabla una vez: una
+  subconsulta por run en cola tardaba 0,8 s en SQLite.
+- **Construir el contexto**: copiar sale de la fase que no se interrumpe, y la copia es incremental (G86). Dentro quedan
+  el sitio y el guardado, que cambian lo publicado. `ContextBuilder.build` guarda el contexto antes de que la web copie
+  (G87), así que la web le pasa un `ContextRegistry` propio que copia y construye el sitio justo antes de guardar.
+- **Copia de seguridad periódica**: tarea de `periodic_tasks`, apagada por defecto, en un hilo aparte para no retrasar el
+  resto del mantenimiento.

@@ -315,10 +315,41 @@ describe('SettingsPage', () => {
     ],
   };
 
+  const BACKUP = {
+    enabled: true,
+    state: 'failed',
+    last_attempt_at: '2026-12-24T03:00:00Z',
+    last_copy_at: '2026-12-23T03:00:00Z',
+    last_copy_bytes: 2048,
+    copies: 3,
+  };
+
+  it.each([
+    [BACKUP, ['Fallida', /Último intento/, /\(2 KB\)\. Se conservan 3/]],
+    [
+      { ...BACKUP, enabled: false, state: 'never', last_attempt_at: null, last_copy_at: null, copies: 0 },
+      ['Ninguna todavía', 'Copias desactivadas', 'No hay ninguna copia periódica.'],
+    ],
+  ])('muestra el estado de la última copia periódica', async (body, texts) => {
+    stubApi({
+      ...session(ADMIN),
+      'GET /api/v1/admin/settings': { body: SETTINGS },
+      'GET /api/v1/admin/backup': { body },
+    });
+
+    renderRoute('/admin/settings');
+
+    const line = within(await screen.findByRole('group', { name: 'Última copia periódica' }));
+    for (const text of texts) {
+      expect(line.getByText(text)).toBeVisible();
+    }
+  });
+
   it('guarda un ajuste y restablece otro', async () => {
     const fetchMock = stubApi({
       ...session(ADMIN),
       'GET /api/v1/admin/settings': { body: SETTINGS },
+      'GET /api/v1/admin/backup': { body: BACKUP },
       'PATCH /api/v1/admin/settings': { body: SETTINGS },
     });
     const user = userEvent.setup();
@@ -334,6 +365,30 @@ describe('SettingsPage', () => {
     const [save, reset] = callsTo(fetchMock, 'PATCH', '/api/v1/admin/settings');
     expect(await save?.json()).toEqual({ values: { login_max_attempts: 3 } });
     expect(await reset?.json()).toEqual({ values: { password_min_length: null } });
+  });
+
+  it('activa la copia de seguridad periódica (3.21.0)', async () => {
+    const items = [
+      { key: 'backup_interval_hours', value: 0, default: 0, source: 'default', group: 'storage' },
+      { key: 'backup_keep', value: 7, default: 7, source: 'default', group: 'storage' },
+    ];
+    const fetchMock = stubApi({
+      ...session(ADMIN),
+      'GET /api/v1/admin/settings': { body: { items } },
+      'PATCH /api/v1/admin/settings': { body: { items } },
+    });
+    const user = userEvent.setup();
+
+    renderRoute('/admin/settings');
+    const input = await screen.findByRole('textbox', { name: 'Copia de seguridad cada (horas)' });
+    expect(screen.getByRole('textbox', { name: 'Copias periódicas que se conservan' })).toHaveValue('7');
+    await user.clear(input);
+    await user.type(input, '24');
+    await user.click(screen.getByRole('button', { name: 'Guardar Copia de seguridad cada (horas)' }));
+
+    await waitFor(() => expect(callsTo(fetchMock, 'PATCH', '/api/v1/admin/settings')).toHaveLength(1));
+    const [save] = callsTo(fetchMock, 'PATCH', '/api/v1/admin/settings');
+    expect(await save?.json()).toEqual({ values: { backup_interval_hours: 24 } });
   });
 
   it('cambia un ajuste booleano con un interruptor (chat, 3.9.0)', async () => {
@@ -364,7 +419,7 @@ describe('SettingsPage', () => {
     renderRoute('/admin/settings');
 
     expect(await screen.findByRole('heading', { name: 'Sesión e inicio de sesión' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Retención y cuotas' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Retención, cuotas y copias' })).toBeInTheDocument();
     // Sin ajustes de esa sección, su título no aparece.
     expect(screen.queryByRole('heading', { name: 'Ubicaciones' })).not.toBeInTheDocument();
     expect(

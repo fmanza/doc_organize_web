@@ -347,6 +347,14 @@
         "label": "File quota per user (MB)",
         "hint": "Artefact space per user in the workspace; 0 = unlimited."
       },
+      "backup_interval_hours": {
+        "label": "Backup every (hours)",
+        "hint": "The worker copies the database and the caches to the data volume (backups/auto) and verifies the copy; if it fails, the bell shows a notice. 0 = never."
+      },
+      "backup_keep": {
+        "label": "Periodic backups to keep",
+        "hint": "Each new backup deletes the oldest ones; those made by hand are never touched. There must be room for one more. Also move them off the server."
+      },
       "ai_timeout_seconds": {
         "label": "Maximum time per AI request (s)",
         "hint": "Each classify, describe and embeddings request (context and duplicates) (120 s by default; with a local 14B model, some classifications take more than 30 s). The usage panel waits at most 10 s (5–300)."
@@ -482,10 +490,24 @@
     },
     "aiMoved": "AI timeouts, retries and limits are now in",
     "aiMovedLink": "AI › Parameters",
+    "backup": {
+      "title": "Last periodic backup",
+      "off": "Backups off",
+      "state": {
+        "never": "None yet",
+        "running": "Running",
+        "ok": "Successful",
+        "failed": "Failed"
+      },
+      "attempt": "Last attempt: {{date}}.",
+      "copy_one": "The most recent is from {{date}} ({{size}}). {{count}} is kept.",
+      "copy_other": "The most recent is from {{date}} ({{size}}). {{count}} are kept.",
+      "none": "There are no periodic backups."
+    },
     "sections": {
       "security": "Session and sign-in",
       "locations": "Locations",
-      "storage": "Retention and quotas",
+      "storage": "Retention, quotas and backups",
       "chat": "Document chat"
     },
     "usedIn": "Used in:",
@@ -775,7 +797,7 @@
     "preview": "(preview)",
     "backToProject": "{{name}}",
     "backToProjects": "Projects",
-    "queuedHint": "Queued: it will start when a worker is free.",
+    "queuedHint": "Queued: it will start when a worker is free. Projects take turns, so a later run from another project may start first.",
     "failed": "The run failed",
     "cancel": "Cancel run",
     "cancelRequested": "Cancellation requested",
@@ -2940,6 +2962,13 @@
       "succeeded": "The scheduled scan found changes.",
       "failed": "The scheduled scan failed.",
       "cancelled": "The scheduled scan was cancelled."
+    },
+    "openSettings": "Open the settings",
+    "backupFailed": "The periodic backup was not made: {{reason}}",
+    "backupReasons": {
+      "backup_no_space": "there is not enough free space in the data volume.",
+      "backup_invalid": "the copy did not pass verification and was deleted.",
+      "backup_failed": "error while copying; the reason is in the worker log."
     },
     "scheduleFailed": "The scheduled scan could not start: {{reason}}",
     "reasons": {

@@ -1,4 +1,4 @@
-"""Cola sobre la tabla ``runs`` (ADR-002): reclamo atómico, latido, huérfanos y cierre de runs.
+"""Cola sobre la tabla ``runs`` (ADR-002): reclamo atómico por turnos, latido, huérfanos y cierre de runs.
 
 El reclamo es el **único SQL crudo** de la aplicación (``UPDATE … RETURNING``, SQLite ≥ 3.35 y PostgreSQL): dos
 workers nunca reclaman el mismo run. El resto usa el ORM.
@@ -6,7 +6,7 @@ workers nunca reclaman el mismo run. El resto usa el ORM.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Final
 
 from sqlalchemy import bindparam, select, text, update
@@ -19,22 +19,44 @@ from app.domain.chat import followup
 from app.domain.notifications import service as notifications
 from app.domain.runs import events
 
+#: Turno de un proyecto sin ningún run empezado: antes que cualquiera. Una fecha y no ``NULL``, que SQLite ordena al
+#: principio y PostgreSQL al final.
+NEVER: Final = datetime(1970, 1, 1, tzinfo=UTC)
+
+#: Primero el proyecto que lleva más tiempo sin empezar un run en estas colas y, dentro de él, el run más antiguo. Los
+#: runs sin proyecto cuentan como un proyecto más (``IS NOT DISTINCT FROM``: con ``=``, dos ``NULL`` no casan).
+#: ``+project_id`` es el mismo valor, pero hace que SQLite lea la tabla de una pasada en vez de saltar por el índice del
+#: proyecto: con 100 000 runs, 100-140 ms por reclamo en vez de 250-600. Con la cola vacía no llega a leerla.
 _CLAIM: Final = text(
     """
     UPDATE runs
        SET status = 'running', worker_id = :worker_id, started_at = :now, heartbeat_at = :now
-     WHERE id = (SELECT id FROM runs
-                  WHERE status = 'queued' AND queue IN :queues
-                  ORDER BY created_at, id
+     WHERE id = (SELECT queued.id
+                   FROM runs AS queued
+                   LEFT JOIN (SELECT +project_id AS project_id, max(started_at) AS started_at
+                                FROM runs
+                               WHERE queue IN :queues
+                               GROUP BY +project_id) AS last
+                     ON last.project_id IS NOT DISTINCT FROM queued.project_id
+                  WHERE queued.status = 'queued' AND queued.queue IN :queues
+                  ORDER BY coalesce(last.started_at, :never), queued.created_at, queued.id
                   LIMIT 1)
        AND status = 'queued'
     RETURNING id
     """
-).bindparams(bindparam("queues", expanding=True), bindparam("now", type_=UTCDateTime()))
+).bindparams(
+    bindparam("queues", expanding=True),
+    bindparam("now", type_=UTCDateTime()),
+    bindparam("never", NEVER, type_=UTCDateTime()),
+)
 
 
 def claim_next(db: Session, worker_id: str, queues: tuple[str, ...]) -> str | None:
-    """Reclama el run en cola más antiguo de ``queues`` y emite su evento ``running``; ``None`` si no hay."""
+    """Reclama el siguiente run en cola de ``queues`` y emite su evento ``running``; ``None`` si no hay.
+
+    Los proyectos se turnan y cada uno conserva su orden de llegada: con ``a1 a2 a3 b1`` en cola salen ``a1 b1 a2 a3``.
+    El turno decide quién va después; no interrumpe lo que ya está en marcha.
+    """
     run_id = db.execute(_CLAIM, {"worker_id": worker_id, "now": utcnow(), "queues": list(queues)}).scalar()
     db.commit()
     if run_id is not None:

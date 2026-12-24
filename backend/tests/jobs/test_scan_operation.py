@@ -17,15 +17,27 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings
-from app.db.models import AuditEntry, Location, Project, Run, RunEvent, ScanError, ScannedFolder, Worker, utcnow
+from app.db.models import (
+    Artifact,
+    AuditEntry,
+    Location,
+    Project,
+    Run,
+    RunEvent,
+    ScanError,
+    ScannedFolder,
+    Worker,
+    utcnow,
+)
 from app.db.session import get_engine
 from app.domain.runs.operations import ScanParams
 from app.domain.scan.state import read_output_naming, write_output_naming
 from app.integrations import doc_organize as library
-from app.integrations.doc_organize import ScanFailure, ScanOutcome, ScanProgress, ScanRequest
+from app.integrations.doc_organize import ScanFailure, ScanOutcome, ScanProgress, ScanRequest, ScanTiming
 from app.jobs import queue
 from app.jobs.context import JobCancelled, JobContext, JobFailed, JobRecycle
 from app.jobs.operations import scan as scan_op
+from app.jobs.operations._scan_times import TIMES_REL
 from app.jobs.operations.scan import folder_state
 from tests.conftest import project_payload
 
@@ -634,3 +646,91 @@ def test_collisions_are_not_counted_again_when_resuming(
     result = scan_op.run(ctx, ScanParams(), project).stored()
 
     assert result["output_collisions"] == 1 and result["errors"] == 2
+
+
+def _times(ctx: JobContext) -> list[str]:
+    return (ctx.workdir / TIMES_REL).read_text(encoding="utf-8-sig").splitlines()
+
+
+def test_document_times_are_saved_across_segments_and_summed_up_at_the_end(
+    ctx: JobContext, project: Project, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """3.21.0: el CSV sigue de un tramo a otro y solo se registra, con su resumen, cuando el escaneo termina."""
+    calls = 0
+
+    def fake(request: ScanRequest, **_: Any) -> ScanOutcome:
+        nonlocal calls
+        calls += 1
+        outcome = _outcome(request)
+        path = f"{request.folders[0].as_posix()}/doc{calls}.pdf"
+        outcome.timings = [ScanTiming(path, "conversion", float(calls), True)]
+        if calls == 1:
+            outcome.timings.append(ScanTiming(path, "ocr", 40.0, False))
+            outcome.recycled = True
+        return outcome
+
+    monkeypatch.setattr(library, "run_scan", fake)
+
+    with pytest.raises(JobRecycle) as segment:
+        scan_op.run(ctx, ScanParams(), project)
+    assert db.scalar(select(Artifact).where(Artifact.run_id == ctx.run_id)) is None
+    db.execute(update(Run).where(Run.id == ctx.run_id).values(result=segment.value.result.stored()))
+    db.commit()
+    scan_op.run(ctx, ScanParams(), project)
+
+    header, *rows = _times(ctx)
+    assert header == "documento;pasada;segundos;convertido"
+    assert [row.split(";")[1:] for row in rows] == [
+        ["conversion", "1.00", "sí"],
+        ["ocr", "40.00", "no"],
+        ["conversion", "2.00", "sí"],
+        ["conversion", "3.00", "sí"],
+    ]
+    artifact = db.scalars(select(Artifact).where(Artifact.run_id == ctx.run_id)).one()
+    assert (artifact.name, artifact.rel_path) == ("tiempos_por_documento.csv", TIMES_REL)
+    logs = [e.data["message"] for e in db.scalars(select(RunEvent).where(RunEvent.type == "log"))]
+    assert (
+        "Segundos por documento y pasada: mediana 2.0, percentil 95 40.0, percentil 99 40.0, máximo 40.0 (4 medidas)."
+        in logs
+    )
+
+
+@pytest.mark.posix_paths
+def test_document_times_have_no_server_paths_nor_formulas(
+    ctx: JobContext, project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fake(request: ScanRequest, **_: Any) -> ScanOutcome:
+        outcome = _outcome(request)
+        outcome.timings = [ScanTiming(f"{request.folders[0]}/a.pdf", "conversion", 1.0, True)]
+        return outcome
+
+    monkeypatch.setattr(library, "run_scan", fake)
+    scan_op.run(ctx, ScanParams(folders=["2024"]), project)
+
+    assert _times(ctx)[1] == "2024/a.pdf;conversion;1.00;sí"
+
+
+def test_a_cancelled_scan_keeps_its_times(
+    ctx: JobContext, project: Project, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fake(request: ScanRequest, **_: Any) -> ScanOutcome:
+        outcome = _outcome(request)
+        outcome.timings = [ScanTiming("=cmd.pdf", "conversion", 1.0, True)]
+        outcome.cancelled = True
+        return outcome
+
+    monkeypatch.setattr(library, "run_scan", fake)
+    with pytest.raises(JobCancelled):
+        scan_op.run(ctx, ScanParams(), project)
+
+    assert _times(ctx)[1] == "'=cmd.pdf;conversion;1.00;sí"
+    assert db.scalars(select(Artifact).where(Artifact.run_id == ctx.run_id)).one().rel_path == TIMES_REL
+
+
+def test_a_scan_without_conversions_leaves_no_times(
+    ctx: JobContext, project: Project, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(library, "run_scan", lambda request, **_: _outcome(request))
+    scan_op.run(ctx, ScanParams(), project)
+
+    assert db.scalar(select(Artifact).where(Artifact.run_id == ctx.run_id)) is None

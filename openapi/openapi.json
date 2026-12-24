@@ -3233,6 +3233,80 @@
         "title": "AxisValueOut",
         "type": "object"
       },
+      "BackupStatusOut": {
+        "description": "Estado de la copia de seguridad periódica (solo admin); las copias hechas a mano no cuentan.",
+        "properties": {
+          "copies": {
+            "description": "Copias periódicas que se conservan",
+            "title": "Copies",
+            "type": "integer"
+          },
+          "enabled": {
+            "description": "Si las copias periódicas están activadas (backup_interval_hours > 0)",
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "last_attempt_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cuándo empezó el último intento",
+            "title": "Last Attempt At"
+          },
+          "last_copy_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cuándo empezó la copia más reciente que se conserva",
+            "title": "Last Copy At"
+          },
+          "last_copy_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Tamaño de esa copia; null si no se puede leer su manifiesto",
+            "title": "Last Copy Bytes"
+          },
+          "state": {
+            "description": "Último intento: never (ninguno), running (en marcha), ok (dejó copia) o failed (no la dejó)",
+            "enum": [
+              "never",
+              "running",
+              "ok",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "state",
+          "last_attempt_at",
+          "last_copy_at",
+          "last_copy_bytes",
+          "copies"
+        ],
+        "title": "BackupStatusOut",
+        "type": "object"
+      },
       "CapabilitiesOut": {
         "description": "Capacidades de la instancia para convertir documentos.",
         "properties": {
@@ -21859,7 +21933,7 @@
   },
   "info": {
     "title": "doc_organize_web",
-    "version": "3.20.0"
+    "version": "3.21.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -22125,6 +22199,34 @@
         "summary": "Uso y coste de IA",
         "tags": [
           "ai"
+        ]
+      }
+    },
+    "/api/v1/admin/backup": {
+      "get": {
+        "description": "Cómo acabó el último intento de copia de seguridad periódica y qué copias se conservan.",
+        "operationId": "backup_status_api_v1_admin_backup_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Sin rol de administrador o token CSRF no válido"
+          }
+        },
+        "summary": "Ver el estado de la copia periódica",
+        "tags": [
+          "admin"
         ]
       }
     },

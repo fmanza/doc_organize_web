@@ -347,6 +347,14 @@
         "label": "Cuota de ficheros por usuario (MB)",
         "hint": "Espacio de artefactos por usuario en el workspace; 0 = sin límite."
       },
+      "backup_interval_hours": {
+        "label": "Copia de seguridad cada (horas)",
+        "hint": "El worker copia la base de datos y las cachés en el volumen de datos (backups/auto) y comprueba la copia; si falla, avisa en la campana. 0 = nunca."
+      },
+      "backup_keep": {
+        "label": "Copias periódicas que se conservan",
+        "hint": "Al hacer una nueva se borran las más antiguas; las hechas a mano no se tocan. Hace falta sitio para una más. Llévalas también fuera del servidor."
+      },
       "ai_timeout_seconds": {
         "label": "Tiempo máximo por petición de IA (s)",
         "hint": "Cada petición de clasificar, describir y embeddings (contexto y duplicados) (120 s por defecto; con un modelo local de 14B, algunas clasificaciones pasan de 30 s). El panel de uso espera como mucho 10 s (5–300)."
@@ -482,10 +490,24 @@
     },
     "aiMoved": "Los tiempos, reintentos y límites de la IA están ahora en",
     "aiMovedLink": "IA › Parámetros",
+    "backup": {
+      "title": "Última copia periódica",
+      "off": "Copias desactivadas",
+      "state": {
+        "never": "Ninguna todavía",
+        "running": "En marcha",
+        "ok": "Correcta",
+        "failed": "Fallida"
+      },
+      "attempt": "Último intento: {{date}}.",
+      "copy_one": "La más reciente es del {{date}} ({{size}}). Se conserva {{count}}.",
+      "copy_other": "La más reciente es del {{date}} ({{size}}). Se conservan {{count}}.",
+      "none": "No hay ninguna copia periódica."
+    },
     "sections": {
       "security": "Sesión e inicio de sesión",
       "locations": "Ubicaciones",
-      "storage": "Retención y cuotas",
+      "storage": "Retención, cuotas y copias",
       "chat": "Chat documental"
     },
     "usedIn": "Se usa en:",
@@ -775,7 +797,7 @@
     "preview": "(vista previa)",
     "backToProject": "{{name}}",
     "backToProjects": "Proyectos",
-    "queuedHint": "En cola: empezará cuando haya un worker libre.",
+    "queuedHint": "En cola: empezará cuando haya un worker libre. Los proyectos se turnan, así que puede empezar antes una ejecución posterior de otro proyecto.",
     "failed": "La ejecución ha fallado",
     "cancel": "Cancelar ejecución",
     "cancelRequested": "Cancelación pedida",
@@ -2940,6 +2962,13 @@
       "succeeded": "El escaneo programado encontró cambios.",
       "failed": "El escaneo programado falló.",
       "cancelled": "El escaneo programado se canceló."
+    },
+    "openSettings": "Ver los ajustes",
+    "backupFailed": "No se hizo la copia de seguridad periódica: {{reason}}",
+    "backupReasons": {
+      "backup_no_space": "no hay espacio libre suficiente en el volumen de datos.",
+      "backup_invalid": "la copia no pasó la comprobación y se ha borrado.",
+      "backup_failed": "error al copiar; el motivo está en el registro del worker."
     },
     "scheduleFailed": "No se pudo lanzar el escaneo programado: {{reason}}",
     "reasons": {

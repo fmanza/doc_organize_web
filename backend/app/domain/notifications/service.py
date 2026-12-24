@@ -14,12 +14,14 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.db.models import Notification, Run, ScanSchedule, utcnow
+from app.db.models import Notification, Run, ScanSchedule, User, utcnow
 
 logger = logging.getLogger(__name__)
 
 #: Colas cuyos runs no notifican: los turnos del chat ya se ven en la conversación.
 SILENT_QUEUES: Final = frozenset({"chat"})
+#: ``operation`` de los avisos de la copia de seguridad periódica, que no es un run.
+BACKUP_OPERATION: Final = "backup"
 SCAN_CHANGE_COUNTS: Final = ("new", "modified", "conversion_errors", "failed_folders")
 
 
@@ -94,6 +96,31 @@ def notify_schedule_failed(db: Session, schedule: ScanSchedule, user_id: int, co
             scheduled=True,
         )
     )
+
+
+def notify_backup_failed(db: Session, code: str) -> int:
+    """Avisa a quienes administran la instancia de que la copia de seguridad periódica no se hizo; a cuántas personas.
+
+    Quien ya tiene un aviso igual sin leer no recibe otro: una copia que falla cada hora no llena la bandeja. Se guarda
+    como un ``run_finished`` sin run (``operation`` = ``backup``): ``kind`` está limitado en la BD y no hay migración.
+    """
+    admins = list(db.scalars(select(User.id).where(User.is_instance_admin.is_(True), User.is_active.is_(True))))
+    pending = set(
+        db.scalars(
+            select(Notification.user_id).where(
+                Notification.operation == BACKUP_OPERATION,
+                Notification.error_code == code,
+                Notification.read_at.is_(None),
+            )
+        )
+    )
+    targets = [user_id for user_id in admins if user_id not in pending]
+    db.add_all(
+        Notification(user_id=user_id, kind="run_finished", operation=BACKUP_OPERATION, status="failed", error_code=code)
+        for user_id in targets
+    )
+    db.commit()
+    return len(targets)
 
 
 def unread_count(db: Session, user_id: int) -> int:

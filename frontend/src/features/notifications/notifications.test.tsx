@@ -75,6 +75,38 @@ describe('Notificaciones (campana de la cabecera)', () => {
   });
 });
 
+describe('Aviso de la copia de seguridad periódica (3.21.0)', () => {
+  it.each([
+    ['backup_no_space', /no hay espacio libre suficiente/],
+    ['otro_motivo', /error al copiar/],
+  ])('explica el motivo %s y lleva a los ajustes', async (code, reason) => {
+    const user = userEvent.setup();
+    const failed = {
+      ...FINISHED,
+      operation: 'backup',
+      project_id: null,
+      run_id: null,
+      error_code: code,
+    };
+    stubApi(
+      base({
+        'GET /api/v1/notifications/unread-count': { body: { unread: 1 } },
+        'GET /api/v1/notifications': { body: { items: [failed], total: 1 } },
+      }),
+    );
+
+    renderRoute('/projects/7');
+    await user.click(await screen.findByRole('button', { name: 'Notificaciones: 1 sin leer' }));
+    const panel = await screen.findByRole('region', { name: 'Notificaciones' });
+
+    expect(within(panel).getByText(/No se hizo la copia de seguridad periódica/)).toHaveTextContent(reason);
+    expect(within(panel).getByRole('link', { name: 'Ver los ajustes' })).toHaveAttribute(
+      'href',
+      '/admin/settings',
+    );
+  });
+});
+
 describe('Escaneo programado del proyecto', () => {
   it('un editor programa un escaneo semanal', async () => {
     const user = userEvent.setup();

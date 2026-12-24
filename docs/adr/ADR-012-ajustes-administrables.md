@@ -27,3 +27,9 @@ Los ajustes de sesión, bloqueo y contraseñas (Fase 1) y los umbrales del sonde
 
 - Si un admin cambió un ajuste, editar la variable `DOW_*` no tiene efecto hasta restablecerlo en la web.
 - `DOW_ENVIRONMENT`, rutas de volúmenes y secretos siguen siendo solo variables o Docker secrets.
+
+## Copias de seguridad periódicas (3.21.0)
+
+- Dos claves: `backup_interval_hours` (0 = apagada, hasta 720) y `backup_keep` (7, de 1 a 365).
+- `GET /api/v1/admin/backup` da el estado: cómo acabó el último intento y qué copia es la más reciente. Se deduce de
+  `periodic_tasks` y de las copias que hay en `/data/backups/auto`, sin guardar nada nuevo.

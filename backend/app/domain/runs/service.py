@@ -86,7 +86,7 @@ from app.domain.scan.options import check_options
 #: Vigencia de una vista previa para lanzar la operación real.
 PREVIEW_TTL: Final = timedelta(minutes=15)
 MB: Final = 1024 * 1024
-#: Runs en cola o en marcha por usuario: uno solo no puede acaparar la cola (FIFO) del worker.
+#: Runs en cola o en marcha por usuario: uno solo no puede llenar la cola del worker.
 MAX_ACTIVE_RUNS_PER_USER: Final = 5
 
 
