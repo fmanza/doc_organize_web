@@ -44,14 +44,20 @@ uv run --frozen python scripts/measure_chat_baseline.py --conversion "//nas.exam
   --queries consultas.json --out ../build/logs/chat_baseline.json
 ```
 
-Con el motor por defecto (`--engine passages`, el de la fase 12) el script construye el índice de pasajes en una
-carpeta temporal local (nunca junto a las salidas, que pueden estar en red) y mide recall@k, MRR, latencia y tamaño.
-`--engine legacy` mide el `search.db` de la fase 11, con `--search-db` (y `--cache-db` por carpeta) o
-`--build-index` para construirlo también en una carpeta temporal; solo sirve para comparar con la línea base antigua.
+El script construye el índice de pasajes en una carpeta temporal local (nunca junto a las salidas, que pueden estar en
+red) y mide recall@k, MRR, latencia y tamaño.
 
 `consultas.json` es un `QuerySet` (`app/domain/search/evaluation.py`): `{"version": 1, "queries": [{"id", "question",
 "expected_sources": [".md relativos a Conversión/"], "answerable", "language", "split", "tags"}]}`. Guárdalo fuera
-del repositorio si sale de documentos reales.
+del repositorio si sale de documentos reales. Para que una persona escriba y etiquete preguntas nuevas:
+[Etiquetar preguntas de control](etiquetado_chat.md).
+
+`scripts/measure_chat_answers.py` mide las respuestas con IA. Con `--synthetic` usa el corpus de los tests, pero también
+llama al modelo configurado en `DOC_ORGANIZE_LITELLM_*`: con un proveedor externo cuesta dinero, y con `--conversion` le
+envía texto de los documentos. Con `--retrieval-only` no se llama al modelo de respuestas (con `--rerank` sí se llama al
+de embeddings). El informe da dos cifras de fuentes citadas: `expected_cited_recall`, la que se compara con el umbral, y
+`expected_cited_or_copy_recall`, que también acepta la cita de una copia
+([ADR-019 §14](../adr/ADR-019-chat-documental.md)).
 
 La prueba del §2.6 (PDF nativo, escaneado y mixto con Docling y OCR reales) va fuera del CI y necesita los modelos;
 con el volumen `models` de compose:

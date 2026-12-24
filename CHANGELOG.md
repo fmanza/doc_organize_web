@@ -5,6 +5,30 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.22.0] - 2026-12-24
+
+Sin migraciones. **Las respuestas del chat no cambian** con los ajustes por defecto.
+
+### Added
+
+- **Partes a la vez al resumir y analizar** en el chat, de 1 a 4, en Administración → Ajustes. Viene en 1 (de una en una,
+  como hasta ahora): falta medirlo con un proveedor real ([Chat](docs/guides/chat.md#partes-a-la-vez)).
+- **Libro para etiquetar preguntas de control**: `heldout_labeling.py template` lo crea y la guía explica cómo rellenarlo
+  ([Etiquetar preguntas de control](docs/guides/etiquetado_chat.md)).
+- La medida de respuestas del chat dice también cuántas fuentes esperadas se citan **contando sus copias**. Es otra forma
+  de medir, no una mejora del chat, y el umbral sigue comparándose con la cifra de siempre
+  ([ADR-019 §14](docs/adr/ADR-019-chat-documental.md)).
+
+### Changed
+
+- **doc_organize 4.2.0** (antes 4.1.0): la clasificación semántica del contexto es más rápida y se puede cancelar. Si se
+  corta a medias, al repetirla solo se piden los vectores que faltan. Las asignaciones no cambian.
+
+### Removed
+
+- La búsqueda por documento anterior a la 3.9.0 (`domain/search/index.py`), que ya solo usaba un script de medición, y la
+  opción `--engine legacy` de ese script.
+
 ## [3.21.0] - 2026-12-24
 
 Sin migraciones. Las copias de seguridad periódicas vienen apagadas.

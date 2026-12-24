@@ -372,3 +372,8 @@ convertido, migración de `config.db` a PostgreSQL.
 >
 > **Hecha (web 3.21, requiere doc_organize 4.1.0)**: turno entre proyectos en la cola, copia de seguridad periódica con su
 > estado en Ajustes, contexto que se cancela y solo copia lo que cambió (G86), y tiempos de conversión por documento.
+>
+> **Hecha (web 3.22, con doc_organize 4.2.0)**: medida de citas que reconoce las copias, libro para que una persona
+> etiquete más preguntas de control, y partes a la vez al resumir y analizar, apagadas por defecto
+> ([ADR-019 §14](../adr/ADR-019-chat-documental.md)). Quedan para cuando haya medidas reales: activar las partes a la vez,
+> un modelo de reordenación y la búsqueda en proyectos muy grandes.

@@ -47,6 +47,7 @@ contenido (mismo texto o, con IA, contenido parecido), y la IA se configura y se
 ## Desarrollo
 
 - [Entorno de desarrollo](guides/desarrollo.md): backend, frontend, documentación e imagen.
+- [Etiquetar preguntas de control](guides/etiquetado_chat.md): cómo ampliar las preguntas con que se mide el chat.
 - Decisiones: [ADR-001](adr/ADR-001-stack-y-proyecto-aparte.md) a
   [ADR-006](adr/ADR-006-integracion-doc-organize.md), [ADR-007](adr/ADR-007-ubicaciones.md),
   [ADR-008](adr/ADR-008-progreso-sse.md), [ADR-009](adr/ADR-009-duplicados-en-dos-pasos.md),

@@ -1073,19 +1073,6 @@ def test_streamed_compare_leaves_a_draft(
     assert user_client.get(f"{url}/turns/{turn['id']}/draft").json()["claims"] == []
 
 
-def test_accumulated_draft_keeps_the_last_claims() -> None:
-    from app.jobs.operations import chat as chat_op
-
-    got: list[list[str]] = []
-    written = [f"parte {i}" for i in range(library_answer.MAX_DRAFT_CLAIMS)]
-    write = chat_op.load._accumulating(got.append, written)
-
-    assert chat_op.load._accumulating(None, written) is None
-    assert write is not None
-    write(["nueva"])
-    assert len(got[0]) == library_answer.MAX_DRAFT_CLAIMS and got[0][-1] == "nueva" and got[0][0] == "parte 1"
-
-
 @pytest.mark.parametrize(("skip_copies", "sent"), [(False, 4), (True, 3)])
 def test_copies_of_the_same_text_can_leave_their_slot(
     user_client: TestClient,

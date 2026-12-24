@@ -42,6 +42,7 @@ nav = [
   ] },
   { "Desarrollo" = [
     "guides/desarrollo.md",
+    "guides/etiquetado_chat.md",
     { "Decisiones (ADR)" = [
       "adr/ADR-001-stack-y-proyecto-aparte.md",
       "adr/ADR-002-ejecucion-de-jobs.md",

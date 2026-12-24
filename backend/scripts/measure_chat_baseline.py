@@ -1,24 +1,19 @@
-"""Línea base del chat documental (fase 11): artefactos de conversión y búsqueda actual, **solo cifras agregadas**.
+"""Línea base del chat documental: artefactos de conversión e índice de pasajes, **solo cifras agregadas**.
 
 Repite la revisión del §2.5 de ``docs/plan/PROMPT_CHAT_DOCUMENTAL.md`` sobre la carpeta ``Conversión/`` que se le
-indique y mide la búsqueda de texto completo (§3.2): tamaño del índice, truncados, no indexados, latencias y, con un
-conjunto de consultas etiquetado, Recall@k, nDCG@k y MRR. Propone los umbrales del §8.1 (tope de ventana y umbral de
-texto repetido) para fijarlos en el ADR-019.
+indique. Además construye el índice de pasajes del chat en una carpeta temporal local y mide su tamaño, sus no
+indexados y, con un conjunto de consultas etiquetado, la latencia, Recall@k, nDCG@k y MRR de ``search_passages`` (lo
+mismo que usan ``/search`` y el chat). Propone los umbrales del §8.1 (tope de ventana y umbral de texto repetido).
+
+La comparación con la búsqueda por documento de la fase 11 se retiró con ella; su resultado está en el ADR-019 (§5 y §7).
 
 **Privacidad**: el informe solo contiene números, extensiones y nombres de métricas; nunca texto, títulos ni rutas de
-los documentos (lo comprueba ``tests/unit/test_measure_chat_baseline.py``). Lee los JSON y Markdown como ficheros y
-``cache.db`` en solo lectura (tabla ``cache_entries`` de doc_organize 2.15.2); no importa doc_organize ni escribe nada
-fuera de ``--out``.
+los documentos (lo comprueba ``tests/unit/test_measure_chat_baseline.py``). No escribe nada fuera de ``--out``.
 
     uv run --frozen python scripts/measure_chat_baseline.py --conversion /ruta/salidas/Conversión \
-        --search-db /ruta/estado/search.db --cache-db /ruta/estado/2024/cache.db \
         --queries consultas.json --out ../build/logs/chat_baseline.json
 
 Sin ``--conversion`` mide el corpus sintético de los tests (``--synthetic``), útil para comprobar el script.
-
-``--engine passages`` (fase 12, por omisión) construye el índice de pasajes del chat en una carpeta temporal local y
-mide su tamaño, sus no indexados, la latencia y la evaluación con ``search_passages`` (lo mismo que ``/search`` y el
-chat). ``--engine legacy`` repite la medición de la fase 11 sobre ``search.db`` (esquema 2), para comparar.
 """
 
 from __future__ import annotations
@@ -26,15 +21,13 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import sqlite3
 import statistics
 import sys
 import tempfile
 import time
 import unicodedata
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Iterator, Sequence
-from contextlib import closing
+from collections.abc import Iterator, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -44,7 +37,6 @@ if str(BACKEND) not in sys.path:
     sys.path.insert(0, str(BACKEND))
 
 from app.domain.search.evaluation import QuerySet, evaluate, percentile  # noqa: E402
-from app.domain.search.index import SCHEMA_VERSION, search  # noqa: E402
 
 #: Formato del informe (cambia si cambian las claves).
 REPORT_VERSION = 1
@@ -54,7 +46,6 @@ LONG_CHARS = 8000
 CHARS_PER_TOKEN = 4
 WINDOW_CANDIDATES = (256, 384, 512, 768, 1024)
 REPEAT_GRID = ((30, 3), (30, 5), (30, 10), (60, 5))
-TRIGRAM_SAMPLE = 2000
 _TRIPLET = re.compile(r"[^,.\n]{1,200}, [^=\n]{1,200} = [^.\n]*\.")
 _LEADER = re.compile(r"(\.{5,}|…{3,}|(\s\.){4,})\s*\d+\s*$", re.MULTILINE)
 _SPACES = re.compile(r"\s+")
@@ -266,132 +257,6 @@ def propose_thresholds(artifacts: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-# --- búsqueda actual (§3.2) --------------------------------------------------------------------------------------
-
-
-def _cache_statuses(cache_dbs: Iterable[Path]) -> dict[str, int]:
-    statuses: Counter[str] = Counter()
-    for path in cache_dbs:
-        with closing(sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)) as conn:
-            for status, count in conn.execute(
-                "SELECT coalesce(conversion_status, 'none'), count(*) FROM cache_entries GROUP BY 1"
-            ):
-                statuses[str(status)] += int(count)
-    return dict(statuses)
-
-
-def measure_search(
-    index: Path, conversion: Path | None, cache_dbs: Sequence[Path], queries: QuerySet | None
-) -> dict[str, Any]:
-    """Tamaño, estado, truncados, no indexados y, con consultas, calidad y latencia de ``/search``."""
-    result: dict[str, Any] = {"index_exists": index.is_file()}
-    if index.is_file():
-        sizes = [p.stat().st_size for p in (index, Path(f"{index}-wal")) if p.is_file()]
-        result["index_bytes"] = sum(sizes)
-        with closing(sqlite3.connect(f"file:{index.as_posix()}?mode=ro", uri=True)) as conn:
-            version = conn.execute("PRAGMA user_version").fetchone()[0]
-            result["schema_version"] = version
-            if version == SCHEMA_VERSION:
-                result["indexed"] = conn.execute("SELECT count(*) FROM docs").fetchone()[0]
-                result["truncated"] = conn.execute("SELECT count(*) FROM docs WHERE truncated = 1").fetchone()[0]
-                result["degraded_no_source"] = conn.execute(
-                    "SELECT count(*) FROM docs WHERE source IS NULL"
-                ).fetchone()[0]
-                indexed_paths = {row[0] for row in conn.execute("SELECT path FROM files")}
-                if conversion is not None and conversion.is_dir():
-                    outputs = {md.relative_to(conversion).as_posix() for md, _ in _pairs(conversion)}
-                    result["not_indexed_outputs"] = len(outputs - indexed_paths)
-    if cache_dbs:
-        statuses = _cache_statuses(cache_dbs)
-        result["cache_conversion_status"] = statuses
-        result["not_indexed_by_conversion"] = sum(n for s, n in statuses.items() if s != "success")
-    if result.get("schema_version") == SCHEMA_VERSION:
-        result["latency_probe"] = latency_probe(index)
-    if queries is not None and result.get("schema_version") == SCHEMA_VERSION:
-
-        def retrieve(question: str) -> list[str]:
-            return [hit.output_path for hit in search(index, question, limit=10, offset=0).hits]
-
-        result["evaluation"] = evaluate(queries, retrieve).as_dict()
-    return result
-
-
-PROBE_TERMS = 60
-
-
-def latency_probe(index: Path, *, terms: int = PROBE_TERMS) -> dict[str, Any]:
-    """Latencia de ``search()`` con términos del propio índice repartidos por frecuencia (raros, medios y comunes, y
-    pares de ellos). Solo devuelve tiempos y recuentos: los términos no salen del proceso."""
-    with closing(sqlite3.connect(f"file:{index.as_posix()}?mode=ro", uri=True)) as conn:
-        conn.execute("CREATE VIRTUAL TABLE temp.vocab USING fts5vocab(main, docs, 'row')")
-        rows = conn.execute("SELECT term, doc FROM vocab WHERE length(term) >= 4 ORDER BY doc").fetchall()
-    if not rows:
-        return {"measured": False}
-    step = max(1, len(rows) // terms)
-    picked = rows[::step][:terms]
-    groups: dict[str, list[str]] = {
-        "rare": [t for t, _ in picked[: len(picked) // 3]],
-        "medium": [t for t, _ in picked[len(picked) // 3 : 2 * len(picked) // 3]],
-        "common": [t for t, _ in picked[2 * len(picked) // 3 :]],
-    }
-    groups["pairs"] = [f"{a} {b}" for a, b in zip(groups["common"], groups["medium"], strict=False)]
-    out: dict[str, Any] = {"measured": True, "vocabulary_terms": len(rows)}
-    for name, queries in groups.items():
-        seconds: list[float] = []
-        totals: list[float] = []
-        too_broad = 0
-        for query in queries:
-            start = time.perf_counter()
-            try:
-                found = search(index, query, limit=10, offset=0)
-            except Exception:  # noqa: BLE001 - SearchTooBroadError u otro: se cuenta
-                too_broad += 1
-                continue
-            seconds.append(time.perf_counter() - start)
-            totals.append(found.total)
-        out[name] = {
-            "queries": len(queries),
-            "too_broad": too_broad,
-            "seconds_p50": round(percentile(seconds, 0.5), 4),
-            "seconds_p95": round(percentile(seconds, 0.95), 4),
-            "matches_p50": percentile(totals, 0.5),
-        }
-    return out
-
-
-def measure_trigram(index: Path, *, sample: int = TRIGRAM_SAMPLE) -> dict[str, Any]:
-    """Coste de un FTS5 ``trigram`` (§3.2): rutas y títulos de todo el índice y cuerpos de una muestra."""
-    if not index.is_file():
-        return {"measured": False}
-    with closing(sqlite3.connect(f"file:{index.as_posix()}?mode=ro", uri=True)) as source:
-        if source.execute("PRAGMA user_version").fetchone()[0] != SCHEMA_VERSION:
-            return {"measured": False}
-        rows = source.execute("SELECT path, title, body FROM docs").fetchall()
-    if not rows:
-        return {"measured": False}
-    with tempfile.TemporaryDirectory() as tmp:
-        out: dict[str, Any] = {"measured": True, "documents": len(rows), "body_sample": min(sample, len(rows))}
-        for name, columns, data in (
-            ("titles", "path, title", [(r[0], r[1]) for r in rows]),
-            ("bodies_sample", "body", [(r[2],) for r in rows[:sample]]),
-        ):
-            target = Path(tmp) / f"{name}.db"
-            start = time.perf_counter()
-            with closing(sqlite3.connect(target)) as conn:
-                conn.execute(f"CREATE VIRTUAL TABLE t USING fts5({columns}, tokenize='trigram')")
-                marks = ", ".join("?" for _ in columns.split(","))
-                conn.executemany(f"INSERT INTO t VALUES ({marks})", data)  # noqa: S608 - fijo
-                conn.commit()
-                build = time.perf_counter() - start
-                probe = time.perf_counter()
-                conn.execute("SELECT count(*) FROM t WHERE t MATCH ?", ['"SEG-004"']).fetchone()
-                query = time.perf_counter() - probe
-            size = target.stat().st_size
-            out[name] = {"bytes": size, "build_seconds": round(build, 3), "query_seconds": round(query, 4)}
-        out["bodies_bytes_per_document"] = round(out["bodies_sample"]["bytes"] / max(1, out["body_sample"]))
-        return out
-
-
 # --- índice de pasajes (fase 12) ---------------------------------------------------------------------------------
 
 
@@ -432,28 +297,6 @@ def measure_passages(conversion: Path, state: Path, queries: QuerySet | None) ->
 # --- informe -----------------------------------------------------------------------------------------------------
 
 
-def build_report(
-    conversion: Path,
-    *,
-    index: Path | None,
-    cache_dbs: Sequence[Path] = (),
-    queries: QuerySet | None = None,
-    corpus: str,
-) -> dict[str, Any]:
-    artifacts = measure_artifacts(conversion)
-    report: dict[str, Any] = {
-        "report_version": REPORT_VERSION,
-        "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
-        "corpus": corpus,
-        "artifacts": artifacts,
-        "thresholds": propose_thresholds(artifacts),
-    }
-    if index is not None:
-        report["search"] = measure_search(index, conversion, cache_dbs, queries)
-        report["trigram"] = measure_trigram(index)
-    return report
-
-
 def summary_markdown(report: dict[str, Any]) -> str:
     """Resumen legible del informe (mismas cifras)."""
     art = report["artifacts"]
@@ -478,10 +321,7 @@ def summary_markdown(report: dict[str, Any]) -> str:
         f"- Texto repetido: {art['repeated']}",
         f"- Umbrales propuestos: {report['thresholds']}",
     ]
-    if "search" in report:
-        lines += ["", f"- Búsqueda: {report['search']}", f"- Trigram: {report['trigram']}"]
-    if "passages" in report:
-        lines += ["", f"- Índice de pasajes: {report['passages']}"]
+    lines += ["", f"- Índice de pasajes: {report['passages']}"]
     return "\n".join(lines) + "\n"
 
 
@@ -489,69 +329,27 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--conversion", type=Path, help="Carpeta Conversión/ del proyecto")
     parser.add_argument("--synthetic", action="store_true", help="Medir el corpus sintético de los tests")
-    parser.add_argument("--search-db", type=Path, help="search.db del proyecto (esquema 2)")
-    parser.add_argument(
-        "--build-index",
-        action="store_true",
-        help="Construir un search.db de esquema 2 temporal y local a partir de --conversion (en lugar de --search-db)",
-    )
-    parser.add_argument("--cache-db", type=Path, action="append", default=[], help="cache.db de cada carpeta")
     parser.add_argument("--queries", type=Path, help="Conjunto de consultas (JSON de QuerySet)")
-    parser.add_argument(
-        "--engine",
-        choices=("passages", "legacy"),
-        default="passages",
-        help="passages: índice de pasajes del chat (fase 12); legacy: search.db de la fase 11",
-    )
     parser.add_argument("--out", type=Path, default=BACKEND.parent / "build" / "logs" / "chat_baseline.json")
     args = parser.parse_args(argv)
     queries = QuerySet.model_validate_json(args.queries.read_text(encoding="utf-8")) if args.queries else None
     with tempfile.TemporaryDirectory() as tmp:
-        if args.engine == "passages":
-            synthetic = args.synthetic or args.conversion is None
-            conversion = Path(tmp) / "Conversión" if synthetic else Path(args.conversion)
-            if synthetic:
-                from tests.chat_corpus import write_corpus
-
-                queries = queries or write_corpus(conversion)
-            artifacts = measure_artifacts(conversion)
-            report = {
-                "report_version": REPORT_VERSION,
-                "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
-                "corpus": "sintético" if synthetic else "proporcionado",
-                "artifacts": artifacts,
-                "thresholds": propose_thresholds(artifacts),
-                # Siempre en una carpeta temporal local: nunca SQLite en una ubicación de red (ADR-005).
-                "passages": measure_passages(conversion, Path(tmp) / "state", queries),
-            }
-        elif args.synthetic or args.conversion is None:
-            from app.domain.search.index import reindex
+        synthetic = args.synthetic or args.conversion is None
+        conversion = Path(tmp) / "Conversión" if synthetic else Path(args.conversion)
+        if synthetic:
             from tests.chat_corpus import write_corpus
 
-            conversion = Path(tmp) / "Conversión"
-            synthetic_queries = write_corpus(conversion)
-            index = Path(tmp) / "search.db"
-            reindex(index, conversion)
-            report = build_report(conversion, index=index, queries=queries or synthetic_queries, corpus="sintético")
-        else:
-            index = args.search_db
-            if args.build_index:
-                from app.domain.search.index import reindex
-
-                # Siempre en una carpeta temporal local: nunca SQLite en una ubicación de red (ADR-005).
-                index = Path(tmp) / "search.db"
-                start = time.perf_counter()
-                reindex(index, args.conversion)
-                index_seconds = time.perf_counter() - start
-            report = build_report(
-                args.conversion,
-                index=index,
-                cache_dbs=args.cache_db,
-                queries=queries,
-                corpus="proporcionado",
-            )
-            if args.build_index:
-                report["search"]["built_by_script_seconds"] = round(index_seconds, 2)
+            queries = queries or write_corpus(conversion)
+        artifacts = measure_artifacts(conversion)
+        report = {
+            "report_version": REPORT_VERSION,
+            "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
+            "corpus": "sintético" if synthetic else "proporcionado",
+            "artifacts": artifacts,
+            "thresholds": propose_thresholds(artifacts),
+            # Siempre en una carpeta temporal local: nunca SQLite en una ubicación de red (ADR-005).
+            "passages": measure_passages(conversion, Path(tmp) / "state", queries),
+        }
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     args.out.with_suffix(".md").write_text(summary_markdown(report), encoding="utf-8")

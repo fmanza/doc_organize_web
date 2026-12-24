@@ -10,7 +10,7 @@ umbrales (D4 del plan de la fase 13) están fijados aquí, antes de medir; no se
 
 Uso (desde ``backend/``)::
 
-    uv run --frozen python scripts/measure_chat_answers.py --synthetic            # corpus sintético + LiteLLM falso
+    uv run --frozen python scripts/measure_chat_answers.py --synthetic            # corpus sintético, con el modelo configurado
     uv run --frozen python scripts/measure_chat_answers.py --conversion "//nas.example.internal/salidas/Conversión" \\
         --queries consultas.json --destination external --out ../build/private/chat_answers.json
 """
@@ -93,6 +93,8 @@ class _Row:
     expected_candidates: int = 0
     #: F1, diagnóstico: esperadas entregadas al modelo, o con una copia equivalente entregada en su lugar.
     expected_supplied_or_copy: int = 0
+    #: Esperadas citadas, o con una copia equivalente citada en su lugar (3.22.0). Una versión distinta no es una copia.
+    expected_cited_or_copy: int = 0
     #: F1, mejora C: similitud (coseno) del pasaje más parecido a la pregunta, si hubo reordenación.
     top_similarity: float | None = None
 
@@ -151,6 +153,7 @@ def _settings(
                 "chat_ai_agent",
                 "chat_ai_agent_max_steps",
                 "chat_ai_agent_passages",
+                "chat_ai_parallel_calls",
             )
         }
         | (overrides or {}),
@@ -195,14 +198,46 @@ def context_scope(documents: Sequence[dict[str, Any]], *, versions: str = "curre
 COPY_SHARE: Final = 0.8
 
 
+def version_groups(documents: Iterable[Mapping[str, Any]]) -> dict[str, set[str]]:
+    """Por salida, las demás versiones del mismo documento según el contexto (``version_group`` de sus filas
+    ``context_documents``). Cada fila cuenta con los dos nombres que puede tener su salida (``acta.md`` y, si el
+    proyecto conserva la extensión, ``acta.pdf.md``).
+
+    >>> rows = [{"path": "A/x_v1.pdf", "version_group": "x"}, {"path": "A/x_v2.pdf", "version_group": "x"}]
+    >>> sorted(version_groups([*rows, {"path": "A/y.pdf", "version_group": None}])["A/x_v2.md"])
+    ['A/x_v1.md', 'A/x_v1.pdf.md']
+    """
+    groups: dict[str, list[set[str]]] = {}
+    for document in documents:
+        if group := document.get("version_group"):
+            path = str(document["path"])
+            outputs = nfc_paths((str(PurePosixPath(path).with_suffix(".md")), f"{path}.md"))
+            groups.setdefault(str(group), []).append(outputs)
+    versions: dict[str, set[str]] = {}
+    for members in groups.values():
+        for own in members:
+            others = set().union(*(m for m in members if m is not own)) - own
+            for output in own:
+                versions.setdefault(output, set()).update(others)
+    return versions
+
+
 def covered_by_copies(
-    expected: set[str], supplied: set[str], hashes: dict[str, set[str]], *, share: float = COPY_SHARE
+    expected: set[str],
+    supplied: set[str],
+    hashes: dict[str, set[str]],
+    *,
+    share: float = COPY_SHARE,
+    versions: Mapping[str, set[str]] | None = None,
 ) -> int:
     """Esperadas entregadas o con una copia entregada en su lugar (comparten al menos ``share`` de las huellas de
-    pasaje del más corto).
+    pasaje del más corto). Con ``versions`` (salida → sus otras versiones), otra versión del mismo documento no vale
+    como copia aunque casi todo su texto sea igual.
 
     >>> covered_by_copies({"a", "b", "c"}, {"a", "b2"}, {"b": {"1", "2"}, "b2": {"1", "2", "3"}, "c": {"9"}})
     2
+    >>> covered_by_copies({"v2"}, {"v1"}, {"v1": {"1"}, "v2": {"1"}}, versions={"v2": {"v1"}})
+    0
     """
     covered = 0
     for wanted in expected:
@@ -210,7 +245,7 @@ def covered_by_copies(
             covered += 1
             continue
         own = hashes.get(wanted, set())
-        for other in supplied:
+        for other in supplied - (versions or {}).get(wanted, set()):
             theirs = hashes.get(other, set())
             if own and theirs and len(own & theirs) >= share * min(len(own), len(theirs)):
                 covered += 1
@@ -395,8 +430,9 @@ def measure(
     rerank_candidates: int | None = None,
     rerank_k: int | None = None,
     overrides: dict[str, Any] | None = None,
+    versions: Mapping[str, set[str]] | None = None,
 ) -> dict[str, Any]:
-    """Construye el índice en ``work`` y responde cada consulta. Solo cifras."""
+    """Construye el índice en ``work`` y responde cada consulta. Solo cifras. ``versions``: :func:`version_groups`."""
     from app.domain.passages.store import update
     from app.integrations.doc_organize.conversion_json import read_conversion_json
 
@@ -452,6 +488,7 @@ def measure(
             stream,
             visible,
             similarity_seen,
+            versions or {},
         )
     finally:
         setattr(chat_operation, "retrieve_passages", original_retrieve)  # noqa: B010
@@ -470,6 +507,7 @@ def _answer_all(
     stream: bool,
     visible: Callable[..., bool] | None,
     similarity_seen: list[float],
+    versions: Mapping[str, set[str]],
 ) -> None:
     from app.domain.chat.answer import final_status, has_coverage_warning
 
@@ -514,7 +552,10 @@ def _answer_all(
         cited = nfc_paths(outcome.sources[sid].passage.output for claim in outcome.claims for sid, _ in claim.citations)
         supplied = nfc_paths(source.passage.output for source in outcome.sources.values())
         found = nfc_paths(candidates)
-        copies = _hashes(project_state, expected | supplied) if expected - supplied else {}
+        copies = _hashes(project_state, expected | supplied) if expected - cited else {}
+        # Las versiones anteriores etiquetadas tampoco son copias de la vigente, aunque el contexto no las conozca.
+        superseded = nfc_paths(query.superseded_sources)
+        other_versions = {source: versions.get(source, set()) | superseded for source in expected}
         rows.append(
             _row(
                 query,
@@ -529,6 +570,7 @@ def _answer_all(
                 retried=outcome.retried,
                 expected=len(expected),
                 expected_cited=len(expected & cited),
+                expected_cited_or_copy=covered_by_copies(expected, cited, copies, versions=other_versions),
                 expected_supplied=len(expected & supplied),
                 expected_candidates=len(expected & found),
                 expected_supplied_or_copy=covered_by_copies(expected, supplied, copies),
@@ -611,6 +653,7 @@ def summarize(rows: Sequence[_Row]) -> dict[str, Any]:
         statuses[row.status] = statuses.get(row.status, 0) + 1
     abstention = sum(1 for r in unanswerable if r.status in ABSTENTION) / len(unanswerable) if unanswerable else None
     recall = sum(r.expected_cited for r in answerable) / expected if expected else None
+    cited_or_copy = sum(r.expected_cited_or_copy for r in answerable) / expected if expected else None
     supplied = sum(r.expected_supplied for r in answerable) / expected if expected else None
     found = sum(r.expected_candidates for r in answerable) / expected if expected else None
     or_copy = sum(r.expected_supplied_or_copy for r in answerable) / expected if expected else None
@@ -630,6 +673,8 @@ def summarize(rows: Sequence[_Row]) -> dict[str, Any]:
         "invalid_citations_published": invalid,
         "abstention_unanswerable": None if abstention is None else round(abstention, 4),
         "expected_cited_recall": None if recall is None else round(recall, 4),
+        # Cambia la medida, no el chat: va siempre al lado de la anterior, que es la que se compara con el umbral.
+        "expected_cited_or_copy_recall": None if cited_or_copy is None else round(cited_or_copy, 4),
         "expected_supplied_recall": None if supplied is None else round(supplied, 4),
         "expected_candidate_recall": None if found is None else round(found, 4),
         "expected_supplied_or_copy_recall": None if or_copy is None else round(or_copy, 4),
@@ -675,15 +720,16 @@ def summary_markdown(report: dict[str, Any]) -> str:
         f"- Reordenación: {report.get('rerank') or 'no (BM25)'}",
         "",
         "| Conjunto | Consultas | Citas inválidas publicadas | Abstención | Fuentes esperadas en el contexto | Fuentes "
-        "esperadas citadas | Retiradas o rebajadas | p95 (s) | p95 recuperación (s) | Llamadas |",
-        "|---|---|---|---|---|---|---|---|---|---|",
+        "esperadas citadas | Citadas ellas o una copia | Retiradas o rebajadas | p95 (s) | p95 recuperación (s) | Llamadas |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for name, data in report["result"].items():
         if name == "index":
             continue
         lines.append(
             f"| {name} | {data['queries']} | {data['invalid_citations_published']} | {data['abstention_unanswerable']} "
-            f"| {data['expected_supplied_recall']} | {data['expected_cited_recall']} | {data['removed_or_downgraded']} "
+            f"| {data['expected_supplied_recall']} | {data['expected_cited_recall']} "
+            f"| {data['expected_cited_or_copy_recall']} | {data['removed_or_downgraded']} "
             f"| {data['latency_seconds']['p95']} | {data['retrieve_p95_seconds']} | {data['usage']['calls']} |"
         )
     if report.get("stream"):
@@ -699,6 +745,11 @@ def summary_markdown(report: dict[str, Any]) -> str:
                 continue
             first = data["first_draft_seconds"]
             lines.append(f"| {name} | {first['turns']} | {first['p50']} | {first['p95']} |")
+    lines += [
+        "",
+        "«Citadas ellas o una copia» da por buena la cita de un documento con el mismo texto; no se compara con ningún "
+        f"umbral. Otra versión no es una copia (versiones conocidas por: {report.get('copy_versions')}).",
+    ]
     lines += ["", f"Umbrales: `{json.dumps(THRESHOLDS)}`", ""]
     return "\n".join(lines)
 
@@ -717,7 +768,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--context-documents",
         type=Path,
-        help="JSON con las filas context_documents del proyecto (path, is_current): mide con el ámbito por omisión de "
+        help="JSON con las filas context_documents del proyecto (path, is_current, version_group): mide con el ámbito por omisión de "
         "la web, contexto organizado y solo versiones vigentes (F1, paso 0)",
     )
     parser.add_argument("--per-document", type=int, choices=range(1, 6), help="Pasajes por documento (F1, mejora A)")
@@ -736,9 +787,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="Sin modelo de respuestas: solo las fuentes que llegarían al modelo (F1, mejora A)",
     )
     args = parser.parse_args(argv)
-    visible = None
+    visible, versions = None, None
     if args.context_documents:
-        visible = context_scope(json.loads(args.context_documents.read_text(encoding="utf-8")))
+        context_rows = json.loads(args.context_documents.read_text(encoding="utf-8"))
+        visible, versions = context_scope(context_rows), version_groups(context_rows)
     connection = connection_from_env(args.destination, rerank=args.rerank)
     rerank_seconds = None
     if args.rerank:
@@ -793,6 +845,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     )
                     if value
                 },
+                versions=versions,
             )
         finally:
             setattr(rerank_module, "fuse", original_fuse)  # noqa: B010
@@ -807,6 +860,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         "rerank": connection.model_for("embed") if args.rerank else None,
         "rerank_max_seconds": rerank_seconds,
         "stream": args.stream,
+        # Sin contexto, solo se conocen las versiones anteriores etiquetadas en las consultas.
+        "copy_versions": "contexto y etiquetas" if versions else "solo etiquetas",
         "scope": "context_current" if visible else "all_converted",
         "per_document": args.per_document,
         "skip_copies": args.skip_copies,

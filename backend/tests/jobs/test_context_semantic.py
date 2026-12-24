@@ -4,15 +4,29 @@ configurada, se construye sin ella y se avisa. Plantilla y documentos sintético
 
 from __future__ import annotations
 
+import threading
+import time
 from typing import Any
 
+import httpx
 import pytest
+from doc_organize.ai.embeddings import EmbeddingIndex
 from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.db.models import AuditEntry, ContextDocument, ContextDocumentAxisValue, Project, RunEvent
+from app.core.config import Settings
+from app.db.models import (
+    AuditEntry,
+    ContextDocument,
+    ContextDocumentAxisValue,
+    Project,
+    ProjectContext,
+    RunEvent,
+)
 from app.integrations.doc_organize import ai as library_ai
+from app.integrations.doc_organize.context import build
+from app.jobs.context import JobCancelled, JobContext
 from app.jobs.operations import context as operation
 from tests.conftest import ADMIN_PASSWORD, login_as
 from tests.fake_litellm import FakeLiteLLM
@@ -84,6 +98,48 @@ def test_semantic_fills_empty_axes_with_embeddings(
             f"/api/v1/projects/{semantic.id}/context/documents", params={"domain": doc.domain_slug}
         )
         assert listed.status_code == 200, listed.text
+
+
+def test_cancel_during_the_embeddings_stops_before_copying(
+    run: Any, semantic: Project, db: Session, migrated: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """doc_organize 4.2.0: al cancelar no se piden más lotes de vectores; antes, hasta terminar la fase."""
+    monkeypatch.setenv("DOC_ORGANIZE_LITELLM_BASE_URL", "https://litellm.example.internal")
+    monkeypatch.setenv("DOC_ORGANIZE_LITELLM_VIRTUAL_KEY", KEY)
+    monkeypatch.setenv("DOC_ORGANIZE_LITELLM_MODEL_EMBED", "embebedor-sintetico")
+    monkeypatch.setattr(build, "CANCEL_POLL_SECONDS", 0.01)
+    monkeypatch.setitem(EmbeddingIndex.matrix.__kwdefaults__, "batch_size", 1)  # varios lotes con pocos documentos
+    proxy = FakeLiteLLM(keys={KEY})
+    asked = threading.Event()
+    noticed = threading.Event()
+    copies: list[object] = []
+
+    def _cancelled(self: JobContext) -> bool:
+        if asked.is_set():
+            noticed.set()
+        return asked.is_set()
+
+    def _handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/embeddings"):
+            asked.set()
+            assert noticed.wait(10)
+            time.sleep(0.2)  # el hilo que vigila la cancelación avisa a doc_organize justo después de leerla
+        return proxy.handle(request)
+
+    async def _copy(*args: object, **kwargs: object) -> None:
+        copies.append(args)
+
+    monkeypatch.setattr(library_ai, "_transport", lambda _: httpx.MockTransport(_handle))
+    monkeypatch.setattr(JobContext, "cancelled", property(_cancelled))
+    monkeypatch.setattr("doc_organize.Reorganizer.reorganize", _copy)
+    ctx, params = run(TEMPLATE_RUN)
+
+    with pytest.raises(JobCancelled):
+        operation.run_build(ctx, params, semantic)
+
+    assert len(proxy.sent(path="/embeddings")) == 1 and copies == []
+    assert not (migrated.locations_root / "salidas" / "Proyecto A" / "context.json").exists()
+    assert db.get(ProjectContext, semantic.id) is None
 
 
 def test_without_ai_configured_it_builds_without_semantic(run: Any, semantic: Project, db: Session) -> None:

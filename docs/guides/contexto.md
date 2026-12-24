@@ -216,7 +216,7 @@ coinciden. Un origen que cambie sin cambiar de tamaño ni de fecha no se detecta
 ficheros del destino redondea las fechas, se copia todo cada vez, como antes: pasa con una carpeta de Windows montada en
 Docker Desktop y puede pasar en carpetas de red.
 
-**Se puede cancelar** mientras reúne, clasifica y copia, no mientras construye el sitio y guarda. Al cancelar siguen el
+**Se puede cancelar** mientras reúne, clasifica (también en la fase semántica) y copia, no mientras construye el sitio y guarda. Al cancelar siguen el
 contexto y el sitio anteriores, pero la carpeta reorganizada puede quedar con copias nuevas y antiguas, también de algún
 documento que acabas de excluir. Cada documento queda entero, y la construcción siguiente lo pone todo al día.
 

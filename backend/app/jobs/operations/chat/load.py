@@ -16,7 +16,6 @@ from app.domain.projects import service as projects
 from app.domain.projects.errors import ProjectForbiddenError, ProjectNotFoundError
 from app.domain.runs.operations import ChatAnswerParams
 from app.domain.settings.service import effective_settings
-from app.integrations.doc_organize import answer as library
 from app.jobs.context import JobContext
 from app.jobs.operations.chat.state import _Loaded, _TurnFailed, logger
 
@@ -136,17 +135,5 @@ def _draft_writer(ctx: JobContext, turn_id: int) -> Callable[[list[str]], None]:
                 db.commit()
         except SQLAlchemyError as exc:
             logger.warning("No se pudo guardar el borrador del turno %s: %s", turn_id, type(exc).__name__)
-
-    return _write
-
-
-def _accumulating(draft: Callable[[list[str]], None] | None, written: list[str]) -> Callable[[list[str]], None] | None:
-    """Borrador de un resumen por partes: lo ya validado de las partes anteriores (``written``, que el llamador va
-    ampliando) seguido de lo que llega de la parte en curso; si pasa del tope, las últimas afirmaciones."""
-    if draft is None:
-        return None
-
-    def _write(claims: list[str]) -> None:
-        draft([*written, *claims][-library.MAX_DRAFT_CLAIMS :])
 
     return _write

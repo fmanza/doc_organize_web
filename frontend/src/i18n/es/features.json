@@ -451,6 +451,10 @@
         "label": "Duración máxima de un análisis (s)",
         "hint": "Al llegar a este tiempo, el análisis se detiene y deja un resultado parcial con lo recorrido."
       },
+      "chat_ai_parallel_calls": {
+        "label": "Partes a la vez al resumir y analizar",
+        "hint": "Cuántas partes de un resumen o de un análisis se piden al modelo a la vez (1 = de una en una). No aumenta el número de llamadas. Con un modelo local en una sola GPU puede no ahorrar tiempo."
+      },
       "chat_ai_stream": {
         "label": "Mostrar la respuesta mientras se escribe",
         "hint": "En las preguntas, resúmenes y comparaciones con IA, el texto aparece según lo escribe el modelo, marcado «Sin verificar», y se sustituye por la respuesta con las citas comprobadas al terminar. No cambia la respuesta ni su coste."

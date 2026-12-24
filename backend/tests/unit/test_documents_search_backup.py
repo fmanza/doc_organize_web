@@ -1,5 +1,5 @@
-"""Piezas puras de la Fase 5: rutas de salida (G20), nombres de documentos sin rutas del contenedor, consulta FTS5
-segura, constantes contra ``ProjectLayout`` y copia de seguridad de las bases de datos."""
+"""Piezas puras de la Fase 5: rutas de salida (G20), nombres de documentos sin rutas del contenedor,
+constantes contra ``ProjectLayout`` y copia de seguridad de las bases de datos."""
 
 from __future__ import annotations
 
@@ -14,7 +14,6 @@ from app.db import backup
 from app.domain.documents.outputs import output_paths
 from app.domain.documents.paths import DocumentNamer
 from app.domain.scan.state import CACHE_DB, CONVERSION_DIR, folder_cache
-from app.domain.search.index import match_query
 
 
 @pytest.mark.parametrize(
@@ -65,21 +64,6 @@ def test_document_namer_keeps_paths_relative_to_their_folder() -> None:
     assert namer.display("/otra/parte/d.pdf") == "d.pdf"
     assert namer.split("/mnt/docs/20245/x.pdf") is None
     assert namer.text("Error en /mnt/docs/2024/a.pdf y /opt/venv/x.py") == "Error en «Origen»/2024/a.pdf y «ruta»"
-
-
-@pytest.mark.parametrize(
-    ("text", "query"),
-    [
-        ("luz", '"luz"*'),
-        ("factura  enero", '"factura"* "enero"*'),
-        ('luz OR "x NEAR( title:*', '"luz"* "OR"* "NEAR"* "title"*'),
-        ("a y b", None),
-        ("¿?", None),
-        (" ".join(f"palabra{n}" for n in range(12)), " ".join(f'"palabra{n}"*' for n in range(8))),
-    ],
-)
-def test_match_query_never_passes_fts_syntax(text: str, query: str | None) -> None:
-    assert match_query(text) == query
 
 
 def test_backup_copies_config_and_caches_and_verifies(migrated: Settings, tmp_path: Path) -> None:

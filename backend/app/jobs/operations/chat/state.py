@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
@@ -62,6 +63,30 @@ class _OutOfCalls(Exception):
     """No quedan llamadas o tiempo para otra (solo corta el resumen por partes)."""
 
 
+class _CallPool:
+    """Llamadas al modelo que quedan para las partes que van a la vez (:mod:`.parts`)."""
+
+    def __init__(self, available: int) -> None:
+        self._available = max(0, available)
+        self._lock = threading.Lock()
+
+    @property
+    def available(self) -> int:
+        return self._available
+
+    def take(self, wanted: int) -> int:
+        """Aparta ``wanted`` llamadas o las que queden; devuelve cuántas."""
+        with self._lock:
+            granted = min(wanted, self._available)
+            self._available -= granted
+            return granted
+
+    def give(self, unused: int) -> None:
+        """Devuelve las apartadas que no se usaron."""
+        with self._lock:
+            self._available += max(0, unused)
+
+
 @dataclass
 class _State:
     """Lo que acumula un turno: llamadas, uso, avisos y tiempos (nada de texto)."""
@@ -102,8 +127,49 @@ class _State:
     agent_searches: int = 0
     #: Afirmaciones por llamada como mucho (el análisis exhaustivo pide más, F3).
     max_claims: int = library.MAX_CLAIMS
+    #: Solo en el estado de una parte que va a la vez que otras (:meth:`for_part`): llamadas comunes y aviso de parar.
+    pool: _CallPool | None = None
+    stop: threading.Event | None = None
+
+    def for_part(self, reserved: int, pool: _CallPool, stop: threading.Event) -> _State:
+        """Estado de una parte que va en otro hilo: los mismos controles, sus ``reserved`` llamadas y su propio uso."""
+        return replace(
+            self,
+            max_calls=reserved,
+            calls=0,
+            prompt_tokens=0,
+            completion_tokens=0,
+            estimated=False,
+            served_model=None,
+            response_format=None,
+            phases={},
+            info_requests=0,
+            pool=pool,
+            stop=stop,
+        )
+
+    def absorb(self, part: _State) -> None:
+        """Suma al turno el uso de una parte (:meth:`for_part`)."""
+        self.calls += part.calls
+        self.info_requests += part.info_requests
+        self.prompt_tokens += part.prompt_tokens
+        self.completion_tokens += part.completion_tokens
+        self.estimated = self.estimated or part.estimated
+        if part.response_format is not None:  # respondió el modelo al menos una vez
+            self.model, self.served_model = part.model, part.served_model
+            self.response_format = part.response_format
+
+    def calls_left(self) -> int:
+        """Llamadas que quedan: las propias y, en una parte, las comunes sin reservar."""
+        own = max(0, self.max_calls - self.calls)
+        return own if self.pool is None else own + self.pool.available
 
     def _count(self) -> None:
+        """Una petición a punto de salir. Una parte sin reserva pide otra a las comunes; si no quedan, no sale."""
+        if self.pool is not None and self.calls >= self.max_calls:
+            if not self.pool.take(1):
+                raise _OutOfCalls()
+            self.max_calls += 1
         self.calls += 1
 
     def _count_info(self) -> None:
@@ -121,7 +187,10 @@ class _State:
         )
 
     def phase(self, name: str) -> None:
-        """Cierra el tiempo de la fase anterior y publica el progreso de la nueva."""
+        """Cierra el tiempo de la fase anterior y publica el progreso de la nueva. Una parte que va a la vez que otras no
+        tiene fases: cuenta en la del turno."""
+        if self.pool is not None:
+            return
         now = time.monotonic()
         if self._phase is not None:
             self.phases[self._phase] = self.phases.get(self._phase, 0) + int((now - self._phase_started) * 1000)
@@ -170,10 +239,12 @@ class _State:
         """
         if self.ctx.cancelled:
             raise JobCancelled(self.result(turn_status="cancelled"))
+        if self.stop is not None and self.stop.is_set():
+            raise _OutOfCalls()
         if self.recheck is not None:
             self.recheck()
         remaining_time = self.deadline - time.monotonic()
-        if self.calls >= self.max_calls or remaining_time <= 0:
+        if self.calls_left() <= 0 or remaining_time <= 0:
             if soft:
                 raise _OutOfCalls()
             raise _TurnFailed("chat_turn_timeout" if remaining_time <= 0 else "chat_turn_budget")
@@ -190,7 +261,7 @@ class _State:
         before = self.calls
         try:
             generation = library.generate(
-                self.bounded(self.max_calls - self.calls, remaining_time),
+                self.bounded(self.calls_left(), remaining_time),
                 messages,
                 on_request=self._count,
                 on_draft=self.draft if stream else None,

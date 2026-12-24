@@ -72,6 +72,7 @@ ADMIN_KEYS: Final[tuple[str, ...]] = (
     "chat_analysis_max_passages",
     "chat_analysis_max_calls",
     "chat_analysis_timeout_seconds",
+    "chat_ai_parallel_calls",
     "chat_ai_stream",
 )
 
@@ -128,6 +129,7 @@ SETTING_GROUPS: Final[dict[str, SettingGroup]] = {
     "chat_analysis_max_passages": "chat",
     "chat_analysis_max_calls": "chat",
     "chat_analysis_timeout_seconds": "chat",
+    "chat_ai_parallel_calls": "chat",
     "chat_ai_stream": "chat",
 }
 

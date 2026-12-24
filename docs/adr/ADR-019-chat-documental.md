@@ -277,9 +277,9 @@ Lecturas:
    ADR-005). Hay que tenerlo en cuenta al dimensionar ese volumen, y volver a medirlo en la fase 15 si se añaden
    vectores.
 
-Deuda que queda: `app/domain/search/index.py` (el `search.db` de la fase 11) solo lo usan ya el script de medición
-(`--engine legacy`) y sus pruebas; se retira cuando deje de hacer falta comparar, y los `search.db` antiguos del volumen
-`data` se pueden borrar.
+La búsqueda por documento de la fase 11 (`app/domain/search/index.py`) y la comparación con ella en el script de
+medición se retiraron después (§14): el resultado es la tabla de arriba. Los `search.db` antiguos del volumen `data` se
+borran al construir el índice de pasajes.
 
 ### 8. Fase 13 (web 3.10.0): «Responder con IA», implementado y medido
 
@@ -607,6 +607,44 @@ de control. Con el prompt `analysis_v2` (extracción estricta) la cobertura medi
 (puerta: ≥ 0,90 y ≥ 0,80), 0 citas inválidas publicadas, y la petición de control con pasajes candidatos devuelve 10–11
 elementos que no existen. El modelo extrae menciones en vez de los elementos pedidos y el prompt no lo corrige. **No pasa
 su puerta**: queda desactivado, para medirlo con un modelo mejor.
+
+### 14. Web 3.22.0: medida de las citas, partes a la vez y limpieza
+
+**Una medida más, no un chat mejor.** El diagnóstico del §8 ya decía que muchas fuentes esperadas que no se citan son
+copias de otra que sí se cita. `measure_chat_answers.py` da ahora dos cifras, siempre juntas:
+
+| Cifra | Qué cuenta | Uso |
+|---|---|---|
+| `expected_cited_recall` | La fuente esperada, citada tal cual | La de siempre. Se compara con el umbral de 0,70 y con las tablas de este ADR |
+| `expected_cited_or_copy_recall` | Lo anterior, o citada una copia: comparten al menos el 80 % de los pasajes del documento más corto | Informativa, sin umbral |
+
+- La segunda nunca es menor que la primera. Si sale más alta, **ha cambiado la forma de medir, no la calidad del chat**:
+  las respuestas son las mismas. No se puede comparar con las cifras anteriores de este ADR.
+- **Una versión distinta no es una copia**, aunque comparta casi todo el texto. Se excluyen las versiones anteriores
+  etiquetadas en cada consulta (`superseded_sources`) y, con `--context-documents`, los grupos de versiones del
+  contexto (`version_group`). Sin contexto, una versión sin etiquetar puede pasar por copia; el informe dice de dónde
+  salen las versiones (`copy_versions`).
+- Un documento muy corto contenido en otro más largo también cuenta como copia.
+- **Sin medir todavía con el corpus real**: no hay ninguna cifra nueva que dar.
+
+**Ampliar el conjunto de control.** Con 21 preguntas, una sola cambia el resultado casi 5 puntos. `heldout_labeling.py
+template` crea un libro vacío para que una persona escriba y etiquete más (objetivo: 60 o más), con las instrucciones de
+[Etiquetar preguntas de control](../guides/etiquetado_chat.md). Hasta tenerlo no se prueba un modelo específico de
+reordenación.
+
+**Partes a la vez.** Un resumen o un análisis pedía sus partes de una en una. `chat_ai_parallel_calls` (1 a 4, **1 por
+defecto**) permite pedir varias:
+
+- Los identificadores de fuente se reparten antes de lanzar: dos partes nunca comparten uno.
+- Las llamadas se reservan antes de lanzar, dos por parte (generar y el reintento de validación), y lo no usado vuelve
+  al total. Ninguna petición sale sin reserva, tampoco los reintentos de la librería.
+- El resultado y el borrador salen en el orden de las partes, no en el que acaban.
+- Si una parte falla, no se lanzan más y se espera a las que están en marcha para contar su uso. Cancelar tampoco corta
+  una petición ya enviada, como en serie.
+
+**Puerta para activarlo**: con el proveedor real, un resumen largo tarda al menos un 30 % menos y la calidad no baja.
+**Sin medir**: solo está probado con un modelo simulado, que no dice nada de los tiempos ni de los límites de peticiones
+de un proveedor. Con un modelo local en una sola GPU puede no haber ganancia.
 
 ## Alternativas descartadas
 

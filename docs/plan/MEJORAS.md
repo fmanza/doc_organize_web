@@ -47,5 +47,6 @@ Prioridad: **P1** entra en el plan base · **P2** recomendable en su fase · **P
 | P2 | Que los avisos conocidos de la imagen bloqueen el CI | Hoy Grype solo informa: falta revisar la primera pasada ([dependencias](DEPENDENCIAS.md)). `npm audit` ya bloquea |
 | P3 | Pasar la ficha de seguridad de ASVS 4.0.3 a la 5.0 | La 5.0 reordena y renumera los requisitos: hay que volver a contrastar la ficha entera, no solo cambiar los números ([ASVS_L2.md](../security/ASVS_L2.md)) |
 | P3 | Segundo factor (TOTP) y comprobación de contraseñas filtradas | Riesgos aceptados de ASVS L2 en la 1.0 ([ASVS_L2.md](../security/ASVS_L2.md)) |
+| P3 | Sugerir el umbral semántico de un proyecto a partir de sus decisiones (`suggest_semantic_threshold`, doc_organize 4.2.0) | El 0,75 no vale igual para todos los modelos de embeddings. Pide embeddings: iría en un worker, enseñando cuántos ejemplos usa y sin aplicarlo solo. Falta comprobar con una referencia real que mejora el 0,75 |
 | P3 | Aceptar una propuesta del revisor una sola vez | Dos personas que aceptan a la vez la misma propuesta pueden dejar la decisión repetida en el historial; se aplica igual |
 | P3 | Tokens de API personales | Integraciones sin sesión de navegador |

@@ -200,3 +200,66 @@ def test_similarity_thresholds_count_abstentions_and_losses() -> None:
     table = script.similarity_thresholds([row(True, 0.6), row(False, 0.4), row(True, None)])
     assert table["0.5"] == {"unanswerable_abstained": 1, "answerable_lost": 0}
     assert table["0.8"] == {"unanswerable_abstained": 1, "answerable_lost": 1}
+
+
+def test_citing_a_copy_counts_only_in_the_new_figure() -> None:
+    hashes = {"a.md": {"1", "2"}, "copia.md": {"1", "2"}, "otro.md": {"9"}}
+
+    assert script.covered_by_copies({"a.md"}, {"copia.md"}, hashes) == 1
+    assert script.covered_by_copies({"a.md"}, {"otro.md"}, hashes) == 0
+    # Otra versión, aunque el texto sea casi el mismo, no es una copia.
+    assert script.covered_by_copies({"a.md"}, {"copia.md"}, hashes, versions={"a.md": {"copia.md"}}) == 0
+
+
+def test_version_groups_know_both_output_names() -> None:
+    nfd = unicodedata.normalize("NFD", "A/Guía_v1.docx")
+    versions = script.version_groups(
+        [
+            {"path": nfd, "version_group": "guia", "is_current": False},
+            {"path": "A/Guía_v2.pdf", "version_group": "guia", "is_current": True},
+            {"path": "A/sola.pdf", "version_group": None},
+            {"path": "A/vieja.pdf"},  # exportación sin el campo
+        ]
+    )
+
+    assert versions["A/Guía_v2.md"] == versions["A/Guía_v2.pdf.md"] == {"A/Guía_v1.md", "A/Guía_v1.docx.md"}
+    assert "A/sola.md" not in versions and "A/vieja.md" not in versions
+
+
+@pytest.mark.parametrize(("superseded", "expected"), [([], 1.0), (["corpus/copia.md"], 0.0)])
+def test_measurement_reports_both_citation_figures(
+    litellm: FakeLiteLLM, tmp_path: Path, superseded: list[str], expected: float
+) -> None:
+    """El modelo cita la copia y no el original: la cifra de siempre no la cuenta y la nueva sí, salvo que la
+    etiqueta diga que es una versión anterior."""
+    conversion = tmp_path / "Conversión"
+    for name in ("copia", "original"):
+        folder = conversion / "corpus"
+        folder.mkdir(parents=True, exist_ok=True)
+        text = "La lámpara del faro se revisa cada trimestre."
+        (folder / f"{name}.md").write_text(f"# Faro\n\n{text}\n", encoding="utf-8")
+        chunk = {"text": text, "headings": ["Faro"], "page_numbers": [1]}
+        (folder / f"{name}.json").write_text(
+            json.dumps({"source_path": f"corpus/{name}.pdf", "chunks": [chunk]}), encoding="utf-8"
+        )
+    query = {
+        "id": "q1",
+        "question": "lámpara del faro",
+        "expected_sources": ["corpus/original.md"],
+        "superseded_sources": superseded,
+    }
+    queries = tmp_path / "consultas.json"
+    queries.write_text(json.dumps({"version": 1, "queries": [query]}), encoding="utf-8")
+    out = tmp_path / "answers.json"
+
+    args = ["--conversion", str(conversion), "--queries", str(queries), "--out", str(out)]
+    assert script.main(args) == 0
+
+    report = json.loads(out.read_text(encoding="utf-8"))
+    overall = report["result"]["all"]
+    assert overall["claims"] == 1
+    assert overall["expected_cited_recall"] == 0.0
+    assert overall["expected_cited_or_copy_recall"] == expected
+    assert overall["thresholds"]["expected_cited_recall"] is False  # el umbral sigue con la cifra de siempre
+    assert report["copy_versions"] == "solo etiquetas"
+    assert "Citadas ellas o una copia" in out.with_suffix(".md").read_text(encoding="utf-8")
