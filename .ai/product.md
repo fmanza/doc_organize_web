@@ -2,7 +2,7 @@
 
 - **Qué es**: aplicación web multiusuario (FastAPI + React) que expone la funcionalidad de la librería doc_organize y
   sustituye a su web integrada.
-- **Versión actual**: la de `backend/pyproject.toml`, que fija también la de doc_organize (3.22.1 con doc_organize 4.2.0 el
+- **Versión actual**: la de `backend/pyproject.toml`, que fija también la de doc_organize (3.23.0 con doc_organize 4.3.0 el
   2026-12-24). Qué trae cada una: `CHANGELOG.md`. Plan: `docs/plan/ROADMAP.md`; siguiente: lo que quede en
   `docs/plan/MEJORAS.md`.
 - **Usuarios**: equipos que organizan grandes fondos documentales en una red interna, en tenants aislados; admin de

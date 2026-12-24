@@ -512,7 +512,7 @@ def test_cancel_during_the_copy_keeps_the_published_context(
 def test_the_copy_can_be_interrupted_but_not_the_saving(
     run: Any, project: Project, db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from doc_organize import ContextRegistry, Reorganizer
+    from doc_organize import ContextBuilder, ContextRegistry, Reorganizer
 
     seen: dict[str, bool] = {}
 
@@ -531,11 +531,53 @@ def test_the_copy_can_be_interrupted_but_not_the_saving(
 
     spy(Reorganizer, "reorganize")
     spy(ContextRegistry, "save_context")
+    spy(ContextBuilder, "save")  # incluye la línea del historial (4.3.0, G87)
     ctx, params = run(DOMAINS)
 
     operation.run_build(ctx, params, project)
 
-    assert seen == {"reorganize": False, "save_context": True}
+    assert seen == {"reorganize": False, "save": True, "save_context": True}
+    assert list(seen) == ["reorganize", "save", "save_context"]
+
+
+def test_a_failed_copy_keeps_the_context_and_its_history(
+    run: Any, project: Project, db: Session, migrated: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from doc_organize import Reorganizer
+
+    output = migrated.locations_root / "salidas" / "Proyecto A"
+    ctx, params = run(DOMAINS)
+    operation.run_build(ctx, params, project)
+    _finish(db, ctx)
+    before = (output / "context.json").read_bytes(), _tree(output / "historial_contexto")
+
+    async def fail(*_: Any, **__: Any) -> None:
+        raise OSError("disco lleno")
+
+    monkeypatch.setattr(Reorganizer, "reorganize", fail)
+    ctx, params = run(DOMAINS)
+    with pytest.raises(JobFailed):
+        operation.run_build(ctx, params, project)
+
+    assert ((output / "context.json").read_bytes(), _tree(output / "historial_contexto")) == before
+
+
+def test_rebuilding_adds_one_history_line_and_keeps_the_creation_date(
+    run: Any, project: Project, db: Session, migrated: Settings
+) -> None:
+    output = migrated.locations_root / "salidas" / "Proyecto A"
+    contexts: list[dict[str, Any]] = []
+    for _ in range(2):
+        ctx, params = run(DOMAINS)
+        operation.run_build(ctx, params, project)
+        _finish(db, ctx)
+        contexts.append(json.loads((output / "context.json").read_text(encoding="utf-8")))
+
+    history = (output / "historial_contexto" / "CONTEXT_HISTORY.jsonl").read_text(encoding="utf-8").splitlines()
+    assert len(history) == 2
+    assert contexts[0]["created_at"] == contexts[1]["created_at"]
+    assert contexts[0]["updated_at"] < contexts[1]["updated_at"]
+    assert contexts[1]["reorganized"] is True
 
 
 def test_rebuilding_copies_only_what_changed(run: Any, project: Project, db: Session, migrated: Settings) -> None:

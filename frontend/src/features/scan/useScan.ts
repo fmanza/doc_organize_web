@@ -12,7 +12,12 @@ export type ScanOptionsAvailability = components['schemas']['ScanOptionsAvailabi
 
 /** Opciones del escaneo que elige el usuario (las de `ScanOptions` de doc_organize). */
 export type ScanOptionKey =
-  'use_ocr' | 'use_gpu' | 'include_audio_video' | 'extract_images' | 'use_picture_description';
+  | 'use_ocr'
+  | 'use_gpu'
+  | 'include_audio_video'
+  | 'extract_images'
+  | 'use_picture_description'
+  | 'repair_outputs';
 export type ScanOptions = Record<ScanOptionKey, boolean>;
 
 export const SCAN_OPTION_KEYS: readonly ScanOptionKey[] = [
@@ -21,6 +26,7 @@ export const SCAN_OPTION_KEYS: readonly ScanOptionKey[] = [
   'include_audio_video',
   'extract_images',
   'use_picture_description',
+  'repair_outputs',
 ];
 
 /** Valores por defecto de doc_organize: OCR activado, el resto desactivado. */
@@ -30,6 +36,7 @@ export const DEFAULT_SCAN_OPTIONS: ScanOptions = {
   include_audio_video: false,
   extract_images: false,
   use_picture_description: false,
+  repair_outputs: false,
 };
 
 /** Cuerpo de un escaneo sin forzar (el cliente generado exige todos los campos con valor por defecto). */

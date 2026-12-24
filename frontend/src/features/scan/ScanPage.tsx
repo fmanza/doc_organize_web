@@ -325,7 +325,8 @@ export function ScanPage() {
         <DangerousOperationModal
           project={data}
           operation="scan_force"
-          scanOptions={effectiveOptions()}
+          // Forzar ya lo convierte todo: rehacer salidas no añade nada.
+          scanOptions={{ ...effectiveOptions(), repair_outputs: false }}
           onClose={() => setForcing(false)}
         />
       )}

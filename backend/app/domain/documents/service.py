@@ -277,6 +277,7 @@ def mime_types(
     conversion_status: str | None = None,
     subfolder: str | None = None,
     exclusion: EffectiveExclusion | None = None,
+    partial: bool | None = None,
 ) -> list[tuple[str, int]]:
     """Tipos MIME de los documentos del proyecto (o de una carpeta) con cuántos hay de cada uno, para el filtro de la
     lista (doc_organize 1.6.0, G43): suma los de cada caché, de más a menos documentos y, con empate, por tipo.
@@ -300,6 +301,7 @@ def mime_types(
             subfolder=subfolder,
             excluded=_excluded(exclusion, subpath, root),
             patterns=list(exclusion.patterns) if exclusion else [],
+            partial=partial,
         ):
             totals[mime] = totals.get(mime, 0) + count
     return sorted(totals.items(), key=lambda item: (-item[1], item[0]))
@@ -315,6 +317,7 @@ def subfolders(
     conversion_status: str | None = None,
     mime_type: list[str] | None = None,
     exclusion: EffectiveExclusion | None = None,
+    partial: bool | None = None,
 ) -> list[tuple[str, str, int]]:
     """Subcarpetas inmediatas de ``parent`` en la carpeta de origen (``folder``, o la única del proyecto) con cuántos
     documentos cuelgan de cada una, con los filtros de la lista (3.4.0, doc_organize 2.9.0): ``(nombre, ruta, total)``.
@@ -342,6 +345,7 @@ def subfolders(
         mime_type=list(dict.fromkeys(mime_type or [])) or None,
         excluded=_excluded(exclusion, subpath, root),
         patterns=list(exclusion.patterns) if exclusion else [],
+        partial=partial,
     )
     return [(name, f"{clean}/{name}" if clean else name, count) for name, count in found]
 

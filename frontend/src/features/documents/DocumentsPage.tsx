@@ -81,7 +81,13 @@ export function DocumentsPage() {
   const { paging } = list;
   const filters = { search: debounced, folder, conversionStatus, mimeTypes, subfolder, partialOnly };
   const documents = useDocuments(projectId, filters, list.query);
-  const types = useMimeTypes(projectId, { search: debounced, folder, conversionStatus, subfolder });
+  const types = useMimeTypes(projectId, {
+    search: debounced,
+    folder,
+    conversionStatus,
+    subfolder,
+    partialOnly,
+  });
   // Cada carpeta de origen tiene sus subcarpetas: con varias, se navega después de elegir una.
   const sourceCount = project.data?.source_subpaths.length ?? 0;
   const canBrowse = sourceCount === 1 || folder !== null;

@@ -44,6 +44,9 @@ SubfolderQuery = Annotated[
     str | None,
     Query(max_length=4096, description="Solo esta subcarpeta de la carpeta de origen y lo que cuelga de ella (3.4.0)"),
 ]
+PartialQuery = Annotated[
+    bool | None, Query(description="Solo los convertidos a medias (o, con false, solo los demás; 3.19.0)")
+]
 
 _ERRORS: dict[int | str, dict[str, Any]] = {
     401: {"description": "No autenticado"},
@@ -97,9 +100,7 @@ def list_documents(
         ),
     ] = None,
     subfolder: SubfolderQuery = None,
-    partial: Annotated[
-        bool | None, Query(description="Solo los convertidos a medias (o, con false, solo los demás; 3.19.0)")
-    ] = None,
+    partial: PartialQuery = None,
 ) -> DocumentPage:
     """Documentos de la caché de doc_organize (por carpeta de origen y ruta si no se pide otro orden), con su estado
     de conversión. La búsqueda mira la ruta relativa a la carpeta, nunca la del servidor. Lo excluido del proyecto que
@@ -189,6 +190,7 @@ def list_mime_types(
     folder: Annotated[str | None, Query(max_length=4096, description="Solo esta carpeta de origen")] = None,
     conversion_status: Annotated[ConversionFilter | None, Query(description="Solo este estado de conversión")] = None,
     subfolder: SubfolderQuery = None,
+    partial: PartialQuery = None,
 ) -> MimeTypeList:
     """Tipos MIME de los documentos con cuántos hay de cada uno, para el filtro por tipo (doc_organize 1.6.0, G43).
     Admite los mismos filtros que la lista, salvo el propio tipo; los documentos sin tipo no cuentan."""
@@ -201,6 +203,7 @@ def list_mime_types(
         conversion_status=conversion_status,
         subfolder=subfolder,
         exclusion=exclusions.effective(db, access.project),
+        partial=partial,
     )
     return MimeTypeList(items=[MimeTypeOut(mime_type=mime, count=count) for mime, count in found])
 
@@ -238,6 +241,7 @@ def list_subfolders(
         list[str] | None,
         Query(max_length=documents.MAX_MIME_TYPES, description="Solo documentos de alguno de estos tipos MIME"),
     ] = None,
+    partial: PartialQuery = None,
 ) -> SubfolderList:
     """Subcarpetas inmediatas de ``parent`` con cuántos documentos cuelgan de cada una, con los filtros de la lista
     (3.4.0, doc_organize 2.9.0). Para navegar la lista de documentos por carpetas sin leer la caché entera."""
@@ -251,6 +255,7 @@ def list_subfolders(
         conversion_status=conversion_status,
         mime_type=mime_type,
         exclusion=exclusions.effective(db, access.project),
+        partial=partial,
     )
     return SubfolderList(items=[SubfolderOut(name=name, path=path, count=count) for name, path, count in found])
 

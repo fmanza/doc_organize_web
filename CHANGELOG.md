@@ -5,6 +5,29 @@ ROADMAP (`0.<fase+1>.0`).
 
 ## [Unreleased]
 
+## [3.23.0] - 2026-12-24
+
+Sin migraciones. API ampliada y compatible. La opción nueva del escaneo viene apagada.
+
+### Added
+
+- **Rehacer salidas perdidas o dañadas**, opción del escaneo: vuelve a convertir solo los documentos sin cambios cuyo
+  Markdown o JSON falta o está dañado, sin reconvertir el proyecto entero. El resultado dice cuántos fueron. Alarga el escaneo
+  en carpetas de red ([Escaneo](docs/guides/escaneo.md#salidas-perdidas-o-dañadas)). En la API es `repair_outputs`, también
+  en los escaneos programados.
+
+### Changed
+
+- **doc_organize 4.3.0** (antes 4.2.0).
+- Donde se pedía «Forzar reconversión» o volver a escanear por una salida que falta o no se puede leer, se propone la opción
+  nueva.
+- **Reconstruir el contexto con el destino en una carpeta de Windows montada en Docker Desktop** ya no copia todo cada vez,
+  solo lo que cambió ([Contexto](docs/guides/contexto.md#construir)).
+
+### Fixed
+
+- Con «Solo convertidos a medias» en Documentos, los recuentos por tipo y subcarpeta contaban todos los documentos.
+
 ## [3.22.1] - 2026-12-24
 
 Sin migraciones ni cambios en la API.

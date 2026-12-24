@@ -8727,6 +8727,7 @@ export interface components {
          *     run usan esa copia aunque se cambien después. Con ``force``, lo que cubren se borra como si ya no existiera.
          *     ``capture_owner`` (1.5.0) también lo copia la API, del ajuste del proyecto. Desde la 2.7 (ADR-017) las exclusiones
          *     y los patrones son la exclusión efectiva: incluyen los del proyecto y el preset de carpetas de sistema.
+         *     ``repair_outputs`` (3.23.0) no tiene efecto con ``force``, que ya lo reconvierte todo.
          */
         ScanParams: {
             /** Confirm Name */
@@ -8766,6 +8767,12 @@ export interface components {
             operation: "scan";
             /** Preview Run Id */
             preview_run_id?: string | null;
+            /**
+             * Repair Outputs
+             * @description Rehacer los documentos sin cambios cuyo Markdown o JSON falta o está dañado (3.23.0)
+             * @default false
+             */
+            repair_outputs: boolean;
             /**
              * Use Gpu
              * @default false
@@ -8835,6 +8842,12 @@ export interface components {
             /** Preview Run Id */
             preview_run_id?: string | null;
             /**
+             * Repair Outputs
+             * @description Rehacer los documentos sin cambios cuyo Markdown o JSON falta o está dañado (3.23.0)
+             * @default false
+             */
+            repair_outputs: boolean;
+            /**
              * Use Gpu
              * @default false
              */
@@ -8859,6 +8872,8 @@ export interface components {
          *     Los segundos pueden ser enteros (``0``) o decimales: ``int | float`` conserva el tipo guardado.
          */
         ScanResult: {
+            /** Broken Outputs */
+            broken_outputs?: number | null;
             /** Cached */
             cached?: number | null;
             /** Conversion Errors */
@@ -9116,6 +9131,12 @@ export interface components {
              * @default false
              */
             include_audio_video: boolean;
+            /**
+             * Repair Outputs
+             * @description Rehacer los documentos sin cambios cuyo Markdown o JSON falta o está dañado (3.23.0)
+             * @default false
+             */
+            repair_outputs: boolean;
             /**
              * Use Gpu
              * @default false
@@ -15773,6 +15794,8 @@ export interface operations {
                 conversion_status?: ("pending" | "in_progress" | "success" | "error" | "ocr_pending" | "ocr_in_progress") | null;
                 /** @description Solo esta subcarpeta de la carpeta de origen y lo que cuelga de ella (3.4.0) */
                 subfolder?: string | null;
+                /** @description Solo los convertidos a medias (o, con false, solo los demás; 3.19.0) */
+                partial?: boolean | null;
             };
             header?: never;
             path: {
@@ -15827,6 +15850,8 @@ export interface operations {
                 conversion_status?: ("pending" | "in_progress" | "success" | "error" | "ocr_pending" | "ocr_in_progress") | null;
                 /** @description Solo documentos de alguno de estos tipos MIME */
                 mime_type?: string[] | null;
+                /** @description Solo los convertidos a medias (o, con false, solo los demás; 3.19.0) */
+                partial?: boolean | null;
             };
             header?: never;
             path: {

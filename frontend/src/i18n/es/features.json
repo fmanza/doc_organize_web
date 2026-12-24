@@ -1049,6 +1049,7 @@
       "partial": "Convertidos a medias",
       "output_collisions": "Sin convertir por coincidir su salida con la de otro",
       "deleted": "Ya no están en el origen",
+      "broken_outputs": "Con la salida perdida o dañada",
       "sha256": "SHA-256",
       "zip_size_bytes": "Tamaño del ZIP",
       "neutralized_items": "Contenido de terceros neutralizado",
@@ -1241,6 +1242,12 @@
         "help": "Un modelo de visión añade al Markdown una descripción de cada imagen de PDF e imágenes sueltas. Es lento.",
         "example": "Ejemplo: fotografías de obra sin texto que quieres poder buscar.",
         "unavailable": "La instancia no tiene el modelo de visión descargado."
+      },
+      "repair_outputs": {
+        "label": "Rehacer salidas perdidas o dañadas",
+        "help": "Vuelve a convertir solo los documentos sin cambios cuyo Markdown o JSON falta o está dañado. Tiene que comprobar las salidas de cada documento: en carpetas de red alarga el escaneo.",
+        "example": "Ejemplo: alguien borró un .md del destino, o el disco se llenó a mitad de una conversión.",
+        "unavailable": ""
       }
     },
     "force": {
@@ -1355,7 +1362,7 @@
       "json": "JSON",
       "downloadMarkdown": "Descargar Markdown",
       "downloadJson": "Descargar JSON",
-      "missing": "Esta salida ya no existe: puede que se vaciara el histórico o se moviera el proyecto. Vuelve a escanear.",
+      "missing": "Esta salida ya no existe: puede que se vaciara el histórico o se moviera el proyecto. Escanea con «Rehacer salidas perdidas o dañadas».",
       "generatedImage": "Descripción automática de imagen",
       "quoteFound": "La cita de la fuente está resaltada.",
       "quoteMissing": "No se ha encontrado la cita exacta en el documento (pasa a menudo en tablas).",
@@ -1778,7 +1785,7 @@
     "unclassified": {
       "reason": "Motivo",
       "incomplete_artifacts": "Conversión incompleta",
-      "incomplete_artifactsHelp": "La conversión falló, o su Markdown o su JSON falta o no se puede leer. Si falló, vuelve a escanear; si es el fichero, restáuralo desde una copia o usa «Forzar reconversión»: un escaneo normal no lo vuelve a crear.",
+      "incomplete_artifactsHelp": "La conversión falló, o su Markdown o su JSON falta o no se puede leer. Si falló, vuelve a escanear; si es el fichero, escanea con «Rehacer salidas perdidas o dañadas»: un escaneo normal no lo vuelve a crear.",
       "below_threshold": "Por debajo del umbral",
       "below_thresholdHelp": "Las reglas no llegaron al umbral y la IA no le asignó dominio. «Cómo se clasificó» dice qué propusieron.",
       "rebuild": "Reconstruye el contexto para ver por qué no se clasificaron y sus propiedades (contexto anterior a la 1.6)."
@@ -2656,8 +2663,8 @@
         "visual_other": "{{formatted}} documentos solo con imágenes.",
         "unreadable_one": "{{formatted}} documento con una conversión ilegible.",
         "unreadable_other": "{{formatted}} documentos con una conversión ilegible.",
-        "no_json_one": "{{formatted}} documento sin el JSON de la conversión (vuelve a escanear).",
-        "no_json_other": "{{formatted}} documentos sin el JSON de la conversión (vuelve a escanear).",
+        "no_json_one": "{{formatted}} documento sin el JSON de la conversión (escanea con «Rehacer salidas perdidas o dañadas»).",
+        "no_json_other": "{{formatted}} documentos sin el JSON de la conversión (escanea con «Rehacer salidas perdidas o dañadas»).",
         "conversion_error_one": "{{formatted}} documento cuya conversión falló.",
         "conversion_error_other": "{{formatted}} documentos cuya conversión falló.",
         "too_large_one": "{{formatted}} documento demasiado grande para la búsqueda.",

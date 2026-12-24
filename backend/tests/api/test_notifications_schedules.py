@@ -165,6 +165,21 @@ def test_due_schedule_enqueues_one_scan_per_slot(
     assert _due(db, project["id"]) > now  # salta a la siguiente franja
 
 
+def test_a_schedule_can_repair_lost_outputs(
+    user_client: TestClient, db: Session, migrated: Settings, project: dict[str, Any]
+) -> None:
+    """web 3.23.0 (G85): mismas opciones que un escaneo a mano, también apagada por defecto."""
+    body = {"frequency": "daily", "hour": 3}
+    default = user_client.put(_schedule_url(project), json=body).json()
+    saved = user_client.put(_schedule_url(project), json={**body, "scan": {"repair_outputs": True}}).json()
+
+    schedules.fire_due(db, migrated, now=_due(db, project["id"]) + timedelta(minutes=1))
+
+    run = db.scalars(select(Run).where(Run.project_id == project["id"], Run.operation == "scan")).one()
+    assert default["scan"]["repair_outputs"] is False and saved["scan"]["repair_outputs"] is True
+    assert run.params["repair_outputs"] is True
+
+
 def test_stale_claim_loses_to_the_first_worker(
     user_client: TestClient, db: Session, migrated: Settings, project: dict[str, Any]
 ) -> None:

@@ -9,20 +9,15 @@ del chat mientras se escribe; 3.4.1: frescura del contexto con versiones antigua
 Copilot; 3.4.3: frescura del contexto con documentos excluidos; 3.5.0: G76 y Python 3.14 como mínimo; 3.5.1:
 refactor interno; 3.5.2 y 3.5.3: seguridad; 3.6.0: G77 y G78; 3.7.0: G79; todas compatibles hacia atrás con la 3.0.0
 en la API; 4.0.0: G81, incompatible solo en el resultado de buscar duplicados; 4.1.0: G82, G83, G84 y G86; 4.2.0:
-clasificación semántica más rápida y que se cancela, sin cerrar ningún hueco de esta lista). G49 y
-G61 no se hacen tras medirlos, como G50. La 3.13.0 de la web retira los rodeos de G47 y G71. G63–G65 se resolvieron en 2.16.0, G53–G57, G59, G62 y
+clasificación semántica más rápida y que se cancela, sin cerrar ningún hueco de esta lista; 4.3.0: G80, G85, G87 y G88).
+G49 y G61 no se hacen tras medirlos, como G50. La 3.13.0 de la web retira los rodeos de G47 y G71. G63–G65 se resolvieron en 2.16.0, G53–G57, G59, G62 y
 G67–G69 en 2.17.0 (formato de conversión 2) y G70 en 3.0.0. La 3.0 de la web retira los últimos rodeos de huecos ya
 resueltos (G23 y G30). El historial de versiones fijadas desde la 0.9.3 está en la columna «Resuelto en» de la tabla
 «Resueltos» y en el `CHANGELOG.md`.
 
 ## Abiertos
 
-| # | Qué falta | Rodeo en la web |
-|---|---|---|
-| G80 | `list_mime_types` y `list_subfolders` no admiten el filtro `partial` que sí tienen `count_entries` y `load_cache_page` (3.7.0) | Con «Solo convertidos a medias», los recuentos por tipo y subcarpeta de Documentos siguen contando todos los documentos |
-| G85 | Un escaneo normal no vuelve a crear el Markdown o el JSON de un documento sin cambios si falta o está dañado (4.1.0) | El contexto lista los que no se pueden leer y pide restaurarlos o «Forzar reconversión», que reconvierte todo el proyecto |
-| G87 | `ContextBuilder.build` guarda `context.json` y apunta la construcción en el historial antes de que se copien los documentos: cancelar la copia dejaría un contexto nuevo sin copiar (4.1.0) | Se le pasa un `ContextRegistry` propio que copia y construye el sitio justo antes de guardar |
-| G88 | La copia incremental compara las fechas en nanosegundos. Donde el destino las redondea a segundos (una carpeta de Windows montada en Docker Desktop) no conserva ninguna copia (4.1.0). Medido con 300 documentos sin cambios: 0,06 s en disco de Linux, 39 s en esa carpeta | Ninguno: el resultado es correcto, sin ahorro. Haría falta tolerar el redondeo en la librería |
+Ninguno.
 
 ### Chat documental (fases 11 y 12, 2026-12-04)
 
@@ -36,6 +31,10 @@ Todos resueltos en doc_organize 3.1.0–3.3.0, salvo G61, que no se hace (tabla 
 
 | # | Resuelto en | Cómo | Rodeo retirado |
 |---|---|---|---|
+| G88 | doc_organize 4.3.0; web 3.23.0 | La copia incremental acepta también la fecha del original truncada al segundo o a 100 ns, que es lo que guarda una carpeta de Windows montada en Docker Desktop. Medido en la librería con 100 documentos sintéticos sin cambios: de 16,6 a 2,1 s. Sin medir en carpetas de red | No había: llega con la dependencia |
+| G87 | doc_organize 4.3.0; web 3.23.0 | `ContextBuilder.save(project, context)` guarda un contexto de `build(persist=False)` y lo añade al historial | El `ContextRegistry` propio que copiaba y construía el sitio justo antes de guardar. Mismo comportamiento ([ADR-002](../adr/ADR-002-ejecucion-de-jobs.md)) |
+| G85 | doc_organize 4.3.0; web 3.23.0 | `ScanOptions.repair_outputs` (apagada por defecto) y `ScanSummary.broken_outputs`: rehace solo los documentos sin cambios cuyo `.md` o `.json` falta o está dañado | Pedir «Forzar reconversión». Ahora se propone la opción [«Rehacer salidas perdidas o dañadas»](../guides/escaneo.md#salidas-perdidas-o-dañadas) |
+| G80 | doc_organize 4.3.0; web 3.23.0 | `partial=` en `list_mime_types` y `list_subfolders` | Con «Solo convertidos a medias», los recuentos por tipo y subcarpeta contaban todos los documentos |
 | G86 | doc_organize 4.1.0; web 3.21.0 | `Reorganizer.reorganize(incremental=, cancel_token=)`: copia solo lo que difiere en tamaño o fecha de su origen y para entre documentos | La copia ya no va en la fase que no se puede cancelar ([ADR-002](../adr/ADR-002-ejecucion-de-jobs.md)) |
 | G84 | doc_organize 4.1.0; web 3.20.0 | `DecisionsUnreadableError` si `decisions.json` está dañado o no es un fichero normal | La capa anticorrupción la traduce a `decisions_unreadable`, sin la ruta del mensaje original |
 | G83 | doc_organize 4.1.0; web 3.20.0 | `keyword_match` (`substring` o `word`) en `ContextBuilder.build`, `check_taxonomy_rules` y `TaxonomyDesignAgent` | Ajuste del proyecto, con `substring` por defecto ([ADR-021](../adr/ADR-021-decisiones-y-palabras-clave.md)) |

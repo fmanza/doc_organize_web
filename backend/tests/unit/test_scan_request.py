@@ -155,6 +155,17 @@ def test_extension_in_output_reaches_scan_options_only_when_asked(
     assert "extension_in_output" not in seen[1].model_fields_set
 
 
+def test_repair_outputs_reaches_scan_options_only_when_asked(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """web 3.23.0 (doc_organize 4.3.0, G85): apagada, las opciones son las de antes."""
+    seen = _fake(monkeypatch, ScanEventType.COMPLETED, {"broken_outputs": 2})
+
+    outcome = run_scan(_request(tmp_path, repair_outputs=True), on_progress=lambda _: None, is_cancelled=lambda: False)
+    run_scan(_request(tmp_path), on_progress=lambda _: None, is_cancelled=lambda: False)
+
+    assert seen[0].repair_outputs is True and outcome.summary["broken_outputs"] == 2
+    assert seen[1].repair_outputs is False and "repair_outputs" not in seen[1].model_fields_set
+
+
 def test_on_planned_is_called_once_the_walk_is_over(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     calls: list[str] = []
     _fake(monkeypatch, ScanEventType.SCANNED, {"warnings": []})
@@ -177,6 +188,8 @@ def test_messages_name_the_setting_of_the_web() -> None:
     assert "«Conservar la extensión en el nombre de las salidas»" in shown
     empty = "No se marcan como borrados. Si la has vaciado a propósito, escanea con `allow_empty_roots`."
     assert web_message(empty).endswith("Si la has vaciado a propósito, usa «Vaciar histórico» y vuelve a escanear.")
+    unmounted = "no se rehacen, por si es una unidad desmontada. Si se borró a propósito, escanea con `force`."
+    assert web_message(unmounted).endswith("Si se borró a propósito, usa «Forzar reconversión».")
     assert web_message("PDF dañado.") == "PDF dañado."
 
 

@@ -380,3 +380,7 @@ convertido, migración de `config.db` a PostgreSQL.
 >
 > **Hecha (web 3.22.1)**: avisos en vivo acotados y guardados también en `run.log`, y cabecera adaptada a pantallas
 > estrechas. Por dentro, datos y presentación separados en el chat, los duplicados y el contexto.
+>
+> **Hecha (web 3.23, requiere doc_organize 4.3.0)**: rehacer solo las salidas perdidas o dañadas (G85), recuentos por tipo y
+> subcarpeta con «Solo convertidos a medias» (G80), y copia del contexto que también ahorra en Docker Desktop (G88). Por
+> dentro, el contexto se guarda con `ContextBuilder.save` (G87).

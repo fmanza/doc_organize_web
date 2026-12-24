@@ -458,8 +458,9 @@ def _log_unreadable(ctx: JobContext, outcome: ContextOutcome, namer: DocumentNam
     ]
     if paths:
         ctx.log(
-            f"{len(paths)} documento(s) sin clasificar porque no se puede leer el .json de su conversión. Restáuralo "
-            "desde una copia o usa «Forzar reconversión»: un escaneo normal no lo vuelve a crear.",
+            f"{len(paths)} documento(s) sin clasificar porque no se puede leer el .json de su conversión. Escanea "
+            "con «Rehacer salidas perdidas o dañadas»: un escaneo normal no lo vuelve a crear. Si sigue igual, "
+            "restáuralo desde una copia o usa «Forzar reconversión».",
             level="warning",
         )
     for path in paths[:MAX_FAILED_SHOWN]:

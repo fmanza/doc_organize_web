@@ -18,7 +18,8 @@ la fecha de la última actualización y el estado de la conversión:
 Dos insignias completan el estado (3.19.0): **A medias**, si la conversión terminó pero le faltan páginas o hubo
 errores, y **Ya no está en el origen**, si el último escaneo no encontró el original. Su conversión sigue disponible.
 
-- **Solo convertidos a medias** deja en la lista esos documentos.
+- **Solo convertidos a medias** deja en la lista esos documentos. Los recuentos por tipo y subcarpeta cuentan también solo
+  esos (3.23.0).
 - **Buscar por nombre o subcarpeta** filtra por cualquier parte de la ruta dentro de la carpeta de origen, sin
   distinguir mayúsculas.
 - **Estado** muestra solo los documentos convertidos, con error, pendientes…
@@ -67,7 +68,8 @@ guardan ese dato y no aparecen hasta reconvertirlos.
 Encima del texto avisa de las páginas que no se procesaron o no tienen texto (3.19.0).
 
 El visor muestra ficheros de hasta 20 MB; los más grandes se obtienen con el ZIP del proyecto. Si una salida ya no
-existe (se vació el histórico o se movió el proyecto), vuelve a escanear.
+existe (se vació el histórico, se movió el proyecto o alguien borró el fichero), escanea con
+[«Rehacer salidas perdidas o dañadas»](escaneo.md#salidas-perdidas-o-dañadas).
 
 Desde la 3.9.0:
 

@@ -16587,7 +16587,7 @@
       },
       "ScanParams": {
         "additionalProperties": false,
-        "description": "Escanear y convertir carpetas de origen del proyecto (``ScanOptions`` de doc_organize, G13).\n\n``folders`` vacío = todas las carpetas de origen. Con ``force`` (vacía la caché y **borra** las salidas de lo que\nya no está en el origen) son obligatorias todas las carpetas, el rol ``owner`` y el patrón de vista previa\n(``dry_run``, ``preview_run_id``, ``confirm_name``); sin ``force`` no hay vista previa.\n\n``exclusions`` (subcarpetas excluidas de cada carpeta, relativas a ella) e ``ignore_patterns`` (patrones de la\nubicación de origen) los copia la API al encolar (el valor del cliente se descarta, 1.4.0): todos los tramos del\nrun usan esa copia aunque se cambien después. Con ``force``, lo que cubren se borra como si ya no existiera.\n``capture_owner`` (1.5.0) también lo copia la API, del ajuste del proyecto. Desde la 2.7 (ADR-017) las exclusiones\ny los patrones son la exclusión efectiva: incluyen los del proyecto y el preset de carpetas de sistema.",
+        "description": "Escanear y convertir carpetas de origen del proyecto (``ScanOptions`` de doc_organize, G13).\n\n``folders`` vacío = todas las carpetas de origen. Con ``force`` (vacía la caché y **borra** las salidas de lo que\nya no está en el origen) son obligatorias todas las carpetas, el rol ``owner`` y el patrón de vista previa\n(``dry_run``, ``preview_run_id``, ``confirm_name``); sin ``force`` no hay vista previa.\n\n``exclusions`` (subcarpetas excluidas de cada carpeta, relativas a ella) e ``ignore_patterns`` (patrones de la\nubicación de origen) los copia la API al encolar (el valor del cliente se descarta, 1.4.0): todos los tramos del\nrun usan esa copia aunque se cambien después. Con ``force``, lo que cubren se borra como si ya no existiera.\n``capture_owner`` (1.5.0) también lo copia la API, del ajuste del proyecto. Desde la 2.7 (ADR-017) las exclusiones\ny los patrones son la exclusión efectiva: incluyen los del proyecto y el preset de carpetas de sistema.\n``repair_outputs`` (3.23.0) no tiene efecto con ``force``, que ya lo reconvierte todo.",
         "properties": {
           "confirm_name": {
             "anyOf": [
@@ -16674,6 +16674,12 @@
               }
             ],
             "title": "Preview Run Id"
+          },
+          "repair_outputs": {
+            "default": false,
+            "description": "Rehacer los documentos sin cambios cuyo Markdown o JSON falta o está dañado (3.23.0)",
+            "title": "Repair Outputs",
+            "type": "boolean"
           },
           "use_gpu": {
             "default": false,
@@ -16795,6 +16801,12 @@
             ],
             "title": "Preview Run Id"
           },
+          "repair_outputs": {
+            "default": false,
+            "description": "Rehacer los documentos sin cambios cuyo Markdown o JSON falta o está dañado (3.23.0)",
+            "title": "Repair Outputs",
+            "type": "boolean"
+          },
           "use_gpu": {
             "default": false,
             "title": "Use Gpu",
@@ -16818,6 +16830,17 @@
         "additionalProperties": true,
         "description": "Recuentos del escaneo o, con ``force`` y ``dry_run``, de su vista previa (``cached`` … ``output_bytes``).\n\nLos segundos pueden ser enteros (``0``) o decimales: ``int | float`` conserva el tipo guardado.",
         "properties": {
+          "broken_outputs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Broken Outputs"
+          },
           "cached": {
             "anyOf": [
               {
@@ -17726,6 +17749,12 @@
           "include_audio_video": {
             "default": false,
             "title": "Include Audio Video",
+            "type": "boolean"
+          },
+          "repair_outputs": {
+            "default": false,
+            "description": "Rehacer los documentos sin cambios cuyo Markdown o JSON falta o está dañado (3.23.0)",
+            "title": "Repair Outputs",
             "type": "boolean"
           },
           "use_gpu": {
@@ -21933,7 +21962,7 @@
   },
   "info": {
     "title": "doc_organize_web",
-    "version": "3.22.1"
+    "version": "3.23.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -28301,6 +28330,24 @@
               "description": "Solo esta subcarpeta de la carpeta de origen y lo que cuelga de ella (3.4.0)",
               "title": "Subfolder"
             }
+          },
+          {
+            "description": "Solo los convertidos a medias (o, con false, solo los demás; 3.19.0)",
+            "in": "query",
+            "name": "partial",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Solo los convertidos a medias (o, con false, solo los demás; 3.19.0)",
+              "title": "Partial"
+            }
           }
         ],
         "responses": {
@@ -28441,6 +28488,24 @@
               ],
               "description": "Solo documentos de alguno de estos tipos MIME",
               "title": "Mime Type"
+            }
+          },
+          {
+            "description": "Solo los convertidos a medias (o, con false, solo los demás; 3.19.0)",
+            "in": "query",
+            "name": "partial",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Solo los convertidos a medias (o, con false, solo los demás; 3.19.0)",
+              "title": "Partial"
             }
           }
         ],
