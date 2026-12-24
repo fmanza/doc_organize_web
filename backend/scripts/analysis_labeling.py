@@ -250,7 +250,7 @@ def measure(args: argparse.Namespace) -> int:
         data_dir = Path(tmp) / "data"
         state_path = data_dir / "projects" / str(PROJECT_ID)
         _index(args.conversion, state_path)
-        settings = _settings(data_dir)
+        settings = _settings(data_dir, overrides={"chat_ai_parallel_calls": args.parallel})
         from app.core.config import Settings
 
         defaults = Settings.model_fields
@@ -293,6 +293,7 @@ def measure(args: argparse.Namespace) -> int:
     report = {
         "report_version": REPORT_VERSION,
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "parallel": args.parallel,
         "destination": args.destination,
         "model": connection.model_for("answer"),
         "thresholds": THRESHOLDS,
@@ -339,6 +340,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         else:
             command.add_argument("--destination", choices=("local", "external"), default="external")
             command.add_argument("--out", type=Path, required=True)
+            command.add_argument(
+                "--parallel", type=int, choices=range(1, 5), default=1, help="Partes a la vez (chat_ai_parallel_calls)"
+            )
     args = parser.parse_args(argv)
     return candidates(args) if args.command == "candidates" else measure(args)
 

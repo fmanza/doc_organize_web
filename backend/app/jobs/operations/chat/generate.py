@@ -54,7 +54,7 @@ def _validate(
     source_texts = [s.as_source() for s in sources]
     validation = library.validate(answer, source_texts)
     retried = False
-    if compose.needs_retry(validation) and state.calls < state.max_calls and time.monotonic() < state.deadline:
+    if compose.needs_retry(validation) and state.calls_left() > 0 and time.monotonic() < state.deadline:
         state.phase("generate")
         retry = compose.retry_messages(messages, answer, validation)
         try:

@@ -1,1 +1,1 @@
-"""Búsqueda de texto completo sobre el Markdown convertido (Fase 5, SQLite FTS5)."""
+"""Errores de la búsqueda y arnés para evaluarla. El índice está en ``app.domain.passages``."""

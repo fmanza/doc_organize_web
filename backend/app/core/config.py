@@ -89,6 +89,8 @@ class Settings(BaseSettings):
         chat_ai_per_document: Pasajes como mucho de un mismo documento en las preguntas con IA (F1, mejora A).
         chat_ai_skip_copies: En las preguntas con IA, no enviar dos pasajes con el mismo texto (copias de un documento
             en otro) y dar su hueco a otro pasaje (F1, mejora A; desactivado hasta pasar la medición).
+        chat_ai_parallel_calls: Partes de un resumen o de un análisis que se piden al modelo a la vez (1 = de una en una;
+            así hasta pasar la medición). No sube el número de llamadas.
         chat_ai_stream: Mostrar la respuesta de las preguntas, resúmenes y comparaciones con IA mientras el modelo la
             escribe, sin verificar hasta validar las citas (fase 15, iteraciones 2 y 3; doc_organize 3.4.0,
             ``stream_json``).
@@ -184,6 +186,7 @@ class Settings(BaseSettings):
     chat_ai_agent_max_steps: int = Field(default=4, ge=2, le=8)
     chat_ai_agent_passages: int = Field(default=6, ge=1, le=12)
     chat_ai_skip_copies: bool = False
+    chat_ai_parallel_calls: int = Field(default=1, ge=1, le=4)
     chat_ai_stream: bool = True
     user_quota_mb: int = Field(default=0, ge=0, le=10_000_000)
     backup_interval_hours: int = Field(default=0, ge=0, le=24 * 30)

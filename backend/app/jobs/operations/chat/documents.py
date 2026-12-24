@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from dataclasses import dataclass
 from typing import Any
 
 from app.db.models import Project
@@ -13,16 +15,14 @@ from app.domain.passages.query import DocumentPassages, passage_text
 from app.domain.passages.store import is_building
 from app.domain.projects.service import state_dir
 from app.domain.search.errors import SearchTooBroadError
-from app.integrations.doc_organize import answer as library
 from app.jobs.context import JobCancelled
-from app.jobs.operations.chat.generate import _generate_and_validate
-from app.jobs.operations.chat.load import _accumulating
+from app.jobs.operations.chat.generate import _Checked, _generate_and_validate
+from app.jobs.operations.chat.parts import _OrderedDraft, _run_parts
 from app.jobs.operations.chat.state import (
     _budget,
     _instructions,
     _Loaded,
     _Outcome,
-    _OutOfCalls,
     _passage_budget,
     _redactor,
     _State,
@@ -56,6 +56,15 @@ def _document(state: _State, project: Project, loaded: _Loaded, output: str) -> 
     return doc
 
 
+@dataclass(frozen=True)
+class _Part:
+    """Fuentes de una llamada de un resumen o un análisis, con sus identificadores ya repartidos."""
+
+    index: int
+    document: int
+    sources: list[ContextSource]
+
+
 # --- resumen --------------------------------------------------------------------------------------------------------
 
 
@@ -80,30 +89,44 @@ def _summarize(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
     retried = part_partial = False
     gaps: list[str] = []
     # El borrador de cada parte se suma a lo ya validado de las anteriores (fase 15, iteración 3).
-    written: list[str] = []
-    state.draft = _accumulating(state.draft, written)
-    for group in groups:
-        selection = compose.select_sources(
-            group, budget_tokens=budget, max_passages=max_passages, redact=redact, start=len(all_sources) + 1
-        )
-        if selection.dropped_budget:
-            warnings.append("context_budget")
-        if not selection.sources:
-            continue
+    drafts = _OrderedDraft(state.draft) if state.draft is not None else None
+
+    def _parts() -> Iterator[_Part]:
+        index, start = 0, 1
+        for group in groups:
+            selection = compose.select_sources(
+                group, budget_tokens=budget, max_passages=max_passages, redact=redact, start=start
+            )
+            if selection.dropped_budget:
+                warnings.append("context_budget")
+            if not selection.sources:
+                continue
+            yield _Part(index, 0, selection.sources)
+            index += 1
+            start += len(selection.sources)
+
+    def _work(own: _State, part: _Part) -> _Checked:
         messages = compose.messages_for(
-            "summarize", request=instructions, sources=selection.sources, instructions=_instructions(loaded)
+            "summarize", request=instructions, sources=part.sources, instructions=_instructions(loaded)
         )
-        try:
-            checked = _generate_and_validate(state, messages, selection.sources, soft=True, stream=True)
-        except _OutOfCalls:
-            warnings.append("summary_budget")
-            break
-        state.passages += len(selection.sources)
-        all_sources.update({s.source_id: s for s in selection.sources})
+        own.draft = drafts.part(part.index) if drafts is not None else None
+        return _generate_and_validate(own, messages, part.sources, soft=True, stream=True)
+
+    parallel = state.ctx.settings.chat_ai_parallel_calls
+    if parallel > 1:
+        state.phase("generate")
+    for part, checked in _run_parts(state, _parts(), _work, parallel=parallel):
+        if drafts is not None:
+            drafts.finish(part.index, [claim.text for claim in checked.claims] if checked is not None else [])
+        if checked is None:
+            if "summary_budget" not in warnings:
+                warnings.append("summary_budget")
+            continue
+        state.passages += len(part.sources)
+        all_sources.update({s.source_id: s for s in part.sources})
         parts.append(checked.claims)
-        written.extend(claim.text[: library.MAX_DRAFT_CHARS] for claim in checked.claims)
-        covered.update(s.passage.section or "" for s in selection.sources)
-        sent.update(s.passage.passage_id for s in selection.sources)
+        covered.update(s.passage.section or "" for s in part.sources)
+        sent.update(s.passage.passage_id for s in part.sources)
         # Una parte que el modelo no pudo resumir entera (o que pidió aclaración) deja el resumen parcial.
         part_partial = part_partial or checked.validation.answer.status != "complete"
         removed += checked.removed
@@ -139,6 +162,42 @@ def _summarize(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
 
 
 # --- análisis exhaustivo (F3) ---------------------------------------------------------------------------------------
+
+
+@dataclass
+class _Walk:
+    """Lo recorrido de los documentos de un análisis."""
+
+    total: int
+    done: int = 0
+    passages: int = 0
+    generation: str | None = None
+
+
+class _DocumentProgress:
+    """Un documento cuenta como recorrido cuando ya se lanzaron todas sus partes y todas acabaron bien."""
+
+    def __init__(self, state: _State, walk: _Walk) -> None:
+        self._state = state
+        self._walk = walk
+        self._pending: dict[int, int] = {}
+        self._closed: set[int] = set()
+
+    def launched(self, document: int) -> None:
+        self._pending[document] = self._pending.get(document, 0) + 1
+
+    def closed(self, document: int) -> None:
+        self._closed.add(document)
+        self._settle(document)
+
+    def finished(self, document: int) -> None:
+        self._pending[document] -= 1
+        self._settle(document)
+
+    def _settle(self, document: int) -> None:
+        if document in self._closed and not self._pending.get(document):
+            self._walk.done += 1
+            self._state.ctx.progress("analyze", self._walk.done, self._walk.total)
 
 
 def _analyze(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
@@ -179,55 +238,66 @@ def _analyze(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
     parts: list[list[ClaimView]] = []
     removed = downgraded = 0
     retried = stopped = False
-    done = passages_sent = passages_total = 0
-    generation: str | None = None
+    passages_sent = 0
+    walk = _Walk(total=len(documents))
+    progress = _DocumentProgress(state, walk)
     state.phase("analyze")
-    for doc_ref in documents:
-        if state.ctx.cancelled:
-            raise JobCancelled(state.result(turn_status="cancelled"))
-        doc = passage_text(state_dir(state.ctx.settings, project.id), doc_ref.output, doc_ref.passage_ids)
-        if doc is None or not loaded.scope.visible(doc.output, doc.source, doc.context_key):
-            warnings.append("coverage:document_missing")
-            continue
-        generation = generation or doc.generation
-        warnings.extend(_document_warnings(state, project, doc))
-        passages_total += len(doc.passages)
-        for group in compose.plan_groups(doc.passages, budget_tokens=budget, max_passages=max_passages):
-            selection = compose.select_sources(
-                group, budget_tokens=budget, max_passages=max_passages, redact=redact, start=len(all_sources) + 1
-            )
-            if selection.dropped_budget:
-                warnings.append("context_budget")
-            if not selection.sources:
+
+    def _parts() -> Iterator[_Part]:
+        index, start = 0, 1
+        for number, doc_ref in enumerate(documents):
+            if state.ctx.cancelled:
+                raise JobCancelled(state.result(turn_status="cancelled"))
+            doc = passage_text(state_dir(state.ctx.settings, project.id), doc_ref.output, doc_ref.passage_ids)
+            if doc is None or not loaded.scope.visible(doc.output, doc.source, doc.context_key):
+                warnings.append("coverage:document_missing")
                 continue
-            messages = compose.messages_for(
-                "analyze",
-                request=request,
-                sources=selection.sources,
-                instructions=_instructions(loaded),
-                version=analysis.PROMPT_VERSION,
-            )
-            try:
-                checked = _generate_and_validate(state, messages, selection.sources, soft=True)
-            except _OutOfCalls:
-                stopped = True
-                break
-            all_sources.update({s.source_id: s for s in selection.sources})
-            passages_sent += len(selection.sources)
-            parts.append(checked.claims)
-            removed += checked.removed
-            downgraded += checked.downgraded
-            retried = retried or checked.retried
-        if stopped:
-            warnings.append("analysis_budget")
-            break
-        done += 1
-        state.ctx.progress("analyze", done, len(documents))
+            walk.generation = walk.generation or doc.generation
+            warnings.extend(_document_warnings(state, project, doc))
+            walk.passages += len(doc.passages)
+            for group in compose.plan_groups(doc.passages, budget_tokens=budget, max_passages=max_passages):
+                selection = compose.select_sources(
+                    group, budget_tokens=budget, max_passages=max_passages, redact=redact, start=start
+                )
+                if selection.dropped_budget:
+                    warnings.append("context_budget")
+                if not selection.sources:
+                    continue
+                progress.launched(number)
+                yield _Part(index, number, selection.sources)
+                index += 1
+                start += len(selection.sources)
+            progress.closed(number)
+
+    def _work(own: _State, part: _Part) -> _Checked:
+        messages = compose.messages_for(
+            "analyze",
+            request=request,
+            sources=part.sources,
+            instructions=_instructions(loaded),
+            version=analysis.PROMPT_VERSION,
+        )
+        return _generate_and_validate(own, messages, part.sources, soft=True)
+
+    parallel = state.ctx.settings.chat_ai_parallel_calls
+    for part, checked in _run_parts(state, _parts(), _work, parallel=parallel):
+        if checked is None:
+            stopped = True
+            continue
+        all_sources.update({s.source_id: s for s in part.sources})
+        passages_sent += len(part.sources)
+        parts.append(checked.claims)
+        removed += checked.removed
+        downgraded += checked.downgraded
+        retried = retried or checked.retried
+        progress.finished(part.document)
+    if stopped:
+        warnings.append("analysis_budget")
     state.passages = passages_sent
     claims = analysis.merge_elements(parts)
     cited = {sid for claim in claims for sid, _ in claim.citations}
     sources = {sid: source for sid, source in all_sources.items() if sid in cited}
-    if passages_sent < passages_total:
+    if passages_sent < walk.passages:
         warnings.append("coverage:passages_not_sent")
     warnings = list(dict.fromkeys(warnings))
     status = "partial" if removed or compose.has_coverage_warning(warnings) or stopped else "complete"
@@ -240,14 +310,14 @@ def _analyze(state: _State, project: Project, loaded: _Loaded) -> _Outcome:
         clarification=None,
         sources=sources,
         warnings=warnings,
-        generation=generation,
+        generation=walk.generation,
         removed=removed,
         downgraded=downgraded,
         retried=retried,
         extra={
             "analysis": {
-                "documents": {"done": done, "total": len(documents)},
-                "passages": {"sent": passages_sent, "total": passages_total},
+                "documents": {"done": walk.done, "total": walk.total},
+                "passages": {"sent": passages_sent, "total": walk.passages},
                 "elements": len(claims),
                 "local_only_excluded": excluded,
                 "whole_scope": bool(loaded.request.get("whole_scope")),

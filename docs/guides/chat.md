@@ -216,9 +216,23 @@ En **Administración › Ajustes**, sección **Chat documental**:
 | Llamadas por turno | 6 | Incluye el reintento de validación y las llamadas de un resumen |
 | Tiempo por turno (s) | 180 | Pasado ese tiempo, el turno se detiene |
 | Respuestas con IA a la vez por usuario | 2 | Además, solo una en curso por conversación |
+| Partes a la vez al resumir y analizar | 1 | De 1 a 4. Con más de 1, un resumen largo puede tardar menos; las llamadas siguen siendo las mismas como mucho |
 | Mostrar la respuesta mientras se escribe | Activado | En «Preguntar», resumir y comparar, el texto aparece según llega, marcado «Sin verificar» |
 | Reordenar las fuentes con embeddings | Desactivado | En las preguntas con IA, ordena los pasajes también por significado (ver abajo) |
 | Pasajes que se reordenan | 60 | Pasajes de la búsqueda que se envían al modelo de embeddings en cada pregunta |
+
+### Partes a la vez
+
+Un documento largo se resume por partes, una llamada al modelo por cada una; un análisis, igual. Con **Partes a la vez al
+resumir y analizar** en 2 o más se piden varias al mismo tiempo. El resultado sale en el mismo orden y con las mismas
+comprobaciones.
+
+Viene en **1** (de una en una) porque no se ha medido con un proveedor real. Antes de subirlo:
+
+- Con un modelo local en una sola GPU puede no ahorrar nada, o ir peor.
+- Un proveedor externo puede rechazar peticiones por exceso; se reintentan, pero gastan llamadas del turno.
+- Para comprobarlo, resume el mismo documento largo con 1 y con el valor nuevo, y compara la duración de las dos
+  ejecuciones y las respuestas.
 
 ### Reordenar las fuentes con embeddings
 

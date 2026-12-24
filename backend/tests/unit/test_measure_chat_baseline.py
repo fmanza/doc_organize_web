@@ -11,7 +11,6 @@ from types import ModuleType
 import pytest
 
 from app.domain.search.evaluation import EvalQuery, QuerySet, evaluate, ndcg_at, percentile, recall_at
-from app.domain.search.index import reindex, search
 from tests.chat_corpus import DESCRIPTION, WATERMARK, write_corpus
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "measure_chat_baseline.py"
@@ -94,40 +93,10 @@ def test_query_set_rejects_unknown_fields() -> None:
         QuerySet.model_validate({"version": 1, "queries": [{"id": "a", "question": "q", "extra": 1}]})
 
 
-def test_synthetic_corpus_baseline_with_the_current_search(tmp_path: Path) -> None:
-    """Línea base de ``/search`` sobre el corpus sintético: todas las formas del §17 se encuentran por palabras."""
-    conversion = tmp_path / "Conversión"
-    queries = write_corpus(conversion)
-    index = tmp_path / "search.db"
-    reindex(index, conversion)
-
-    report = evaluate(queries, lambda q: [h.output_path for h in search(index, q, limit=10, offset=0).hits])
-
-    assert report.recall[10] == 1.0 and report.errors == 0
-    assert report.unanswerable_with_results == 0
-
-
-def test_script_builds_a_local_index_for_a_given_conversion_folder(tmp_path: Path) -> None:
-    conversion = tmp_path / "Conversión"
-    write_corpus(conversion)
-    out = tmp_path / "real.json"
-
-    assert (
-        _script().main(["--conversion", str(conversion), "--build-index", "--engine", "legacy", "--out", str(out)]) == 0
-    )
-
-    report = json.loads(out.read_text(encoding="utf-8"))
-    assert report["corpus"] == "proporcionado"
-    assert report["search"]["indexed"] == 10 and report["search"]["built_by_script_seconds"] >= 0
-    assert "evaluation" not in report["search"]  # sin consultas etiquetadas no hay recall
-    assert not list(conversion.rglob("*.db"))  # el índice nunca se escribe junto a las salidas
-    assert "Activo 9999" not in out.read_text(encoding="utf-8")
-
-
 def test_script_reports_only_aggregates(tmp_path: Path) -> None:
     out = tmp_path / "base.json"
 
-    assert _script().main(["--synthetic", "--engine", "legacy", "--out", str(out)]) == 0
+    assert _script().main(["--synthetic", "--out", str(out)]) == 0
 
     raw = out.read_text(encoding="utf-8") + out.with_suffix(".md").read_text(encoding="utf-8")
     report = json.loads(out.read_text(encoding="utf-8"))
@@ -142,20 +111,22 @@ def test_script_reports_only_aggregates(tmp_path: Path) -> None:
     assert art["markdown"]["markers"] == {"image": 1, "formula": 1}
     assert art["repeated"][">30c x5"]["documents_pct"] > 0
     assert report["thresholds"]["window_tokens"] in (256, 384, 512, 768, 1024)
-    assert report["search"]["schema_version"] == 2 and report["search"]["degraded_no_source"] == 2
-    assert report["search"]["evaluation"]["recall"]["@10"] == 1.0
-    assert report["trigram"]["measured"] is True
-    assert report["search"]["latency_probe"]["measured"] is True
     # Privacidad: ni texto, ni títulos, ni rutas, ni preguntas del corpus.
     for secret in (WATERMARK, DESCRIPTION, "Licencias", "corpus/", "presupuesto", "PR-SEG-004", "adjuntos", "nas."):
         assert secret not in raw
 
 
 def test_script_measures_the_passage_index_with_only_aggregates(tmp_path: Path) -> None:
-    """Fase 12: el motor por omisión es el índice de pasajes del chat, construido fuera de ``Conversión/``."""
+    """El índice de pasajes del chat se construye fuera de ``Conversión/``."""
     out = tmp_path / "pasajes.json"
+    conversion = tmp_path / "Conversión"
+    queries = tmp_path / "consultas.json"
+    queries.write_text(write_corpus(conversion).model_dump_json(), encoding="utf-8")
 
-    assert _script().main(["--synthetic", "--out", str(out)]) == 0
+    args = ["--conversion", str(conversion), "--queries", str(queries), "--out", str(out)]
+    assert _script().main(args) == 0
+
+    assert not list(conversion.rglob("*.db"))
 
     raw = out.read_text(encoding="utf-8") + out.with_suffix(".md").read_text(encoding="utf-8")
     passages = json.loads(out.read_text(encoding="utf-8"))["passages"]

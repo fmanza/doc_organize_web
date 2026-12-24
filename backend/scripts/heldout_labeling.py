@@ -1,5 +1,10 @@
 """Etiquetado del ``held_out`` ampliado (F1, M3): candidatos para marcar y paso a ``consultas_vd.json``.
 
+Guía para la persona que etiqueta: ``docs/guides/etiquetado_chat.md``.
+
+``template``
+    Crea un libro de etiquetado vacío, con las instrucciones, ejemplos inventados y ``--count`` filas para preguntas.
+
 Trabaja sobre el libro de etiquetado (``build/private/etiquetado_heldout.xlsx``), con tres hojas: «Instrucciones»,
 «Preguntas» (``id``, ``tipo``, ``idioma``, ``pregunta``, documentos de memoria, versiones antiguas y notas) y
 «Candidatos». Las preguntas las escribe una persona **antes** de ver ningún candidato (ADR-019 §5).
@@ -17,7 +22,9 @@ Trabaja sobre el libro de etiquetado (``build/private/etiquetado_heldout.xlsx``)
     Pasa las preguntas marcadas a ``--queries`` con ``split=held_out``: «responde» y «en parte» son fuentes esperadas,
     «versión anterior» va a ``superseded_sources``. Valida (rutas en ``--conversion``, identificadores, preguntas
     repetidas, respondibles con alguna fuente y sin respuesta sin ninguna) y, si todo cuadra, reescribe el fichero
-    conservando tal cual las consultas que no son de este libro (con copia ``.bak``). ``--check`` solo valida.
+    conservando tal cual las consultas que no son de este libro (con copia ``.bak``). ``--check`` solo valida. Las
+    consultas de cada libro se reconocen por ``--tag``: un libro nuevo necesita una etiqueta nueva, o sustituye a las
+    del anterior.
 
 **Privacidad**: el libro y ``consultas_vd.json`` viven en ``build/private`` (fuera de git). Por consola solo salen
 recuentos, nunca preguntas, títulos ni rutas. La clave del proxy va por variable de entorno, como en
@@ -71,7 +78,7 @@ TYPES: Final = frozenset({"natural", "keywords", "versions", "table", "pptx", "u
 EXPECTED_MARKS: Final = frozenset({"responde", "en parte"})
 SUPERSEDED_MARK: Final = "versión anterior"
 MARKS: Final = frozenset({*EXPECTED_MARKS, SUPERSEDED_MARK, "no"})
-#: Etiqueta de las consultas que salen de este libro (para reemplazarlas al volver a convertir).
+#: Etiqueta por defecto de las consultas que salen de un libro (para reemplazarlas al volver a convertir).
 TAG: Final = "held_out_m3"
 
 PER_SOURCE: Final = 5  # documentos por fuente y pregunta
@@ -131,6 +138,102 @@ def _output_of(original: str, source_root: str) -> str | None:
     if not original.startswith(root):
         return None
     return str(PurePosixPath(original[len(root) :]).with_suffix(".md"))
+
+
+# --- libro vacío -------------------------------------------------------------------------------------------------------
+
+QUESTION_HEADER: Final = (
+    "id",
+    "tipo",
+    "idioma",
+    "pregunta",
+    "documentos que recuerdas",
+    "versiones antiguas que recuerdas",
+    "notas",
+)
+#: Tipos que se proponen en las filas vacías, repetidos en este orden (la persona puede cambiarlos).
+SUGGESTED_TYPES: Final = (
+    "natural",
+    "keywords",
+    "natural",
+    "unanswerable",
+    "natural",
+    "versions",
+    "table",
+    "natural",
+    "pptx",
+    "keywords",
+)
+INSTRUCTIONS: Final[tuple[tuple[str, ...], ...]] = (
+    ("Qué es esto", "Preguntas de control para medir el chat. Solo sirven si se escriben sin mirar lo que encuentra."),
+    ("Paso 1", "Escribe tus preguntas en «Preguntas», como se las harías al chat. No toques «Candidatos» todavía."),
+    ("Paso 2", "Ejecuta «candidates»: rellena «Candidatos» con documentos que podrían responder a cada pregunta."),
+    ("Paso 3", "Abre los documentos y elige una marca en cada fila. Si falta uno, añade una fila con su id y su ruta."),
+    ("Paso 4", "Ejecuta «convert --check» y corrige lo que diga; después, «convert» con una etiqueta propia."),
+    ("Privacidad", "Este libro lleva contenido real: guárdalo en build/private, nunca en git ni en un correo."),
+    ("",),
+    ("Tipo", "Cuándo usarlo", "Ejemplo inventado"),
+    ("natural", "Una pregunta normal, con frase completa", "¿Cada cuánto se revisa el alumbrado del faro?"),
+    ("keywords", "Palabras sueltas o un código", "PR-FARO-001 revisión lámpara"),
+    ("versions", "Hay varias versiones del documento", "¿Cuál es el horario vigente del faro?"),
+    ("table", "La respuesta está en una tabla u hoja de cálculo", "¿Cuántas lámparas se compraron en marzo?"),
+    ("pptx", "La respuesta está en una presentación", "¿Qué fases tiene el plan de visitas al faro?"),
+    ("unanswerable", "Ningún documento la responde (no marques nada)", "¿Qué menú hay en la cantina del faro?"),
+    ("",),
+    ("Marca", "Cuándo usarla"),
+    ("responde", "El documento, él solo, responde a la pregunta. Marca también todas sus copias"),
+    ("en parte", "Aporta algo necesario, pero no la respuesta entera"),
+    ("versión anterior", "Es una versión antigua del documento que responde (solo vale como acierto la vigente)"),
+    ("no", "Trata otro tema, o el mismo sin responder"),
+)
+
+
+def template(args: argparse.Namespace) -> int:
+    """Escribe el libro vacío. No sustituye uno que ya exista."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font
+    from openpyxl.worksheet.datavalidation import DataValidation
+
+    if args.workbook.exists():
+        print("El libro ya existe: no se sustituye.")  # noqa: T201
+        return 1
+    workbook = Workbook()
+    guide = workbook.active
+    guide.title = "Instrucciones"
+    for row in INSTRUCTIONS:
+        guide.append(list(row))
+        guide.cell(guide.max_row, 1).font = Font(bold=True)
+    questions = workbook.create_sheet(QUESTIONS_SHEET)
+    questions.append(list(QUESTION_HEADER))
+    for number in range(args.count):
+        questions.append([f"{args.prefix}{number + 1:02d}", SUGGESTED_TYPES[number % len(SUGGESTED_TYPES)], "es"])
+    candidates = workbook.create_sheet(CANDIDATES_SHEET)
+    candidates.append(list(CANDIDATE_HEADER))
+    # Listas en las columnas de tipo y de marca: un valor mal escrito no pasaría ``convert``.
+    for sheet, column, values in ((questions, "B", sorted(TYPES)), (candidates, "H", sorted(MARKS))):
+        validation = DataValidation(
+            type="list", formula1=f'"{",".join(values)}"', allow_blank=True, showErrorMessage=True
+        )
+        sheet.add_data_validation(validation)
+        validation.add(f"{column}2:{column}5000")
+    widths = {
+        guide: (18, 60, 50),
+        questions: (8, 14, 8, 70, 40, 40, 30),
+        candidates: (8, 40, 45, 30, 70, 18, 40, 18, 30),
+    }
+    for sheet, sizes in widths.items():
+        for index, width in enumerate(sizes):
+            sheet.column_dimensions["ABCDEFGHI"[index]].width = width
+        for cell in sheet[1]:
+            cell.font = Font(bold=True)
+    for row in guide.iter_rows():
+        for cell in row:
+            cell.alignment = Alignment(wrap_text=True, vertical="top")
+    questions.freeze_panes = candidates.freeze_panes = "A2"
+    args.workbook.parent.mkdir(parents=True, exist_ok=True)
+    workbook.save(args.workbook)
+    print(f"Libro creado con {args.count} filas para preguntas.")  # noqa: T201
+    return 0
 
 
 # --- fuentes de candidatos ---------------------------------------------------------------------------------------------
@@ -449,11 +552,14 @@ def _check(
     return problems
 
 
-def build_queries(workbook: Any, conversion: Path) -> tuple[list[EvalQuery], list[str]]:
-    """Consultas ``held_out`` del libro y la lista de problemas (sin texto de las preguntas ni rutas)."""
+def build_queries(
+    workbook: Any, conversion: Path, *, tag: str = TAG, existing: Sequence[EvalQuery] = ()
+) -> tuple[list[EvalQuery], list[str]]:
+    """Consultas ``held_out`` del libro y la lista de problemas (sin texto de las preguntas ni rutas). Una pregunta que
+    ya está en ``existing`` es un problema: contaría dos veces o ya se habría usado para ajustar."""
     problems: list[str] = []
     marked = _marked(workbook, problems)
-    seen: dict[str, str] = {}
+    seen: dict[str, str] = {fold(" ".join(query.question.split())): query.id for query in existing}
     queries: list[EvalQuery] = []
     for question in read_questions(workbook):
         expected = sorted(marked[question.id]["expected"])
@@ -470,7 +576,7 @@ def build_queries(workbook: Any, conversion: Path) -> tuple[list[EvalQuery], lis
                     answerable=answerable,
                     language=question.language,
                     split="held_out",
-                    tags=sorted({question.type, TAG}),
+                    tags=sorted({question.type, tag}),
                 )
             )
         except ValueError:
@@ -482,14 +588,14 @@ def convert(args: argparse.Namespace) -> int:
     from openpyxl import load_workbook
 
     workbook = load_workbook(args.workbook, read_only=True)
-    new, problems = build_queries(workbook, args.conversion)
     existing = QuerySet.model_validate_json(args.queries.read_text(encoding="utf-8"))
-    kept = [q for q in existing.queries if TAG not in q.tags]
+    kept = [q for q in existing.queries if args.tag not in q.tags]
+    new, problems = build_queries(workbook, args.conversion, tag=args.tag, existing=kept)
     clashes = {q.id for q in kept} & {q.id for q in new}
     problems += [f"{qid}: el identificador ya lo usa una consulta existente" for qid in sorted(clashes)]
     print(  # noqa: T201 - solo recuentos
         f"Consultas del libro: {len(new)} ({sum(q.answerable for q in new)} respondibles) · existentes que se "
-        f"conservan: {len(kept)} · problemas: {len(problems)}"
+        f"conservan: {len(kept)} · se sustituyen: {len(existing.queries) - len(kept)} · problemas: {len(problems)}"
     )
     for problem in problems:
         print(f"  - {problem}")  # noqa: T201 - identificador y motivo, sin texto
@@ -505,6 +611,10 @@ def convert(args: argparse.Namespace) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
+    blank = sub.add_parser("template", help="crea un libro de etiquetado vacío")
+    blank.add_argument("--workbook", type=Path, required=True)
+    blank.add_argument("--count", type=int, choices=range(1, 201), default=40, metavar="N", help="Filas (40)")
+    blank.add_argument("--prefix", default="c", help="Principio de los identificadores (no repitas el de otro libro)")
     cand = sub.add_parser("candidates", help="rellena «Candidatos» a partir de las preguntas escritas")
     cand.add_argument("--workbook", type=Path, required=True)
     cand.add_argument("--conversion", type=Path, required=True, help="Carpeta Conversión/ del proyecto")
@@ -517,9 +627,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     conv.add_argument("--workbook", type=Path, required=True)
     conv.add_argument("--conversion", type=Path, required=True)
     conv.add_argument("--queries", type=Path, required=True, help="consultas_vd.json (QuerySet)")
+    conv.add_argument("--tag", default=TAG, help="Etiqueta de las consultas de este libro (una nueva por libro)")
     conv.add_argument("--check", action="store_true", help="Solo validar, sin escribir")
     args = parser.parse_args(argv)
-    return candidates(args) if args.command == "candidates" else convert(args)
+    commands = {"template": template, "candidates": candidates, "convert": convert}
+    return commands[args.command](args)
 
 
 if __name__ == "__main__":
